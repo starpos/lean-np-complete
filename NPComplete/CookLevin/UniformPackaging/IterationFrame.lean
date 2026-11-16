@@ -1,6 +1,7 @@
 module
 
 public import NPComplete.CookLevin.UniformPackaging.ClauseFrame
+public import NPComplete.CookLevin.UniformPackaging.Stages
 
 /-!
 # Frame invariants for emitter iterations
@@ -945,7 +946,9 @@ lemma programBoundedIn_uniformEmitIterBody_of_outer_accounting
     simp only [uniformEmitLongValueEnvelope] at ⊢
     omega
   have hwr := uniform_emit_outer_writer_room φ consumed c cs base pref addr hsplit hacc
-  exact programBoundedIn_uniformEmitIterBody_of_cnfEmitRel N inputEnd c cs [] pref addr base σ
-    hrel hb hσ hcell hwin' hinputEnd hend hwr
+  have hstage := uniformEmitIterBody_stage_of_cnfEmitRel N inputEnd c cs [] pref addr base
+    hwin' hinputEnd hend hwr
+  obtain ⟨_, _, hbnd⟩ := hstage σ ⟨⟨hrel, hb, hσ⟩, hcell⟩
+  exact hbnd
 
 end NPComplete.CookLevin
