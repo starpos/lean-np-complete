@@ -2,6 +2,7 @@ module
 
 public import NPComplete.CookLevin.UniformPackaging.DispatchTmp
 public import NPComplete.RAMToTM.Generic.Emit.CanonicalStoreFinalizeBody
+public import NPComplete.RAMToTM.Generic.Api.ValuesLeOn
 
 /-!
 # Bounds through the outer clause loop
@@ -70,12 +71,33 @@ lemma programBoundedIn_uniformEmitIterBody_of_reset
     (uniformEmitIterCoreBody.eval (uniformEmitScratchResetProg.eval σ)) hB
   exact ⟨hreset, hp, hend⟩
 
+/-- Value bounds on a support survive the scratch reset without any index bound:
+the program writes only the constants `0` and `1`, and reads nothing. -/
+lemma valuesLeOn_uniformEmitScratchResetProg (B : ℕ) (σ : Store) (S : Set ℕ)
+    (hB1 : 1 ≤ B) (hσ : ValuesLeOn B S σ) :
+    ValuesLeOn B S (uniformEmitScratchResetProg.eval σ) := by
+  have h0 : (0:Nat) ≤ B := Nat.zero_le B
+  have hz : ∀ (rs : List ℕ) (τ : Store), ValuesLeOn B S τ →
+      ValuesLeOn B S ((zeroRegsProg rs).eval τ) := by
+    intro rs
+    induction rs with
+    | nil => intro τ h; simpa [zeroRegsProg] using h
+    | cons r rs ih =>
+      intro τ h
+      simp only [zeroRegsProg, eval_seq, eval_assign, Expr.eval]
+      exact ih _ (valuesLeOn_writeReg h h0)
+  have hzσ := hz uniformEmitScratchRegs σ hσ
+  simp only [uniformEmitScratchResetProg, eval_seq, eval_assign, Expr.eval]
+  exact valuesLeOn_writeReg (valuesLeOn_writeReg hzσ h0) hB1
+
+set_option linter.unusedVariables false in
+/-- The `25 ≤ B` premise is kept for statement compatibility; the local value-bound
+core needs no index bound, so the wrapper holds on `S = Set.univ` alone. -/
 lemma storeValuesLe_uniformEmitScratchResetProg (B : ℕ) (σ : Store)
     (hB1 : 1 ≤ B) (hσ : StoreValuesLe B σ) (hB25 : 25 ≤ B) :
-    StoreValuesLe B (uniformEmitScratchResetProg.eval σ) := by
-  exact program_eval_storeValuesLe σ uniformEmitScratchResetProg hB1 hσ
-    (programBoundedIn_uniformEmitScratchResetProg B σ hB25)
-    scanFree_uniformEmitScratchResetProg
+    StoreValuesLe B (uniformEmitScratchResetProg.eval σ) :=
+  fun i => valuesLeOn_uniformEmitScratchResetProg B σ Set.univ hB1
+    (valuesLeOn_of_storeValuesLe hσ) i (Set.mem_univ i)
 
 lemma programBoundedIn_uniformControlInitProg (B : ℕ) (σ : Store)
     (hB : 25 ≤ B) :
