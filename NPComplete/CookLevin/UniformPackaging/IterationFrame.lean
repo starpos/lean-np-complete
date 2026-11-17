@@ -683,7 +683,8 @@ lemma uniformEmitIterBody_after_frame_of_rel_scratch_frame
       simpa [uniformEmitScratchResetReserved] using hmem
     norm_num [uniformStartNat, relocateControlGap] at hrstart
     rcases hmem' with hm | heq | heq | hgap
-    · exact absurd (uniformEmitScratchRegs_mem_le r hm) (by omega)
+    · exact absurd (uniformEmitScratchRegs_mem_lt_start r hm)
+        (by simp only [uniformStartNat, relocateControlGap]; omega)
     · simp [uctPosPolReg] at heq
       omega
     · simp [uctNegPolReg] at heq

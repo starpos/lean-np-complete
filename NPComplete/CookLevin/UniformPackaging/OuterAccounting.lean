@@ -316,7 +316,8 @@ lemma OuterEmitAccounting.clause_input_cells_le_one
       omega
     have hxi' : uniformAddrNat N + N ≤ x := by simpa [Set.mem_Ici, inputEnd] using hxi
     rcases hx' with hm | heq | heq | hgap
-    · exact absurd (uniformEmitScratchRegs_mem_le x hm) (by omega)
+    · exact absurd (uniformEmitScratchRegs_mem_lt_start x hm)
+        (by simp only [uniformStartNat, relocateControlGap]; omega)
     · simp [uctPosPolReg] at heq
       omega
     · simp [uctNegPolReg] at heq
@@ -338,7 +339,8 @@ lemma OuterEmitAccounting.clause_input_cells_le_one
     have hs0 : uniformStartNat ≤ addr := hrel.start_at_input
     simp only [uniformStartNat, relocateControlGap] at hs0
     rcases hmem' with hm | heq | heq | hgap
-    · exact absurd (uniformEmitScratchRegs_mem_le (shift + j) hm) (by omega)
+    · exact absurd (uniformEmitScratchRegs_mem_lt_start (shift + j) hm)
+        (by simp only [uniformStartNat, relocateControlGap]; omega)
     · simp [shift, uctPosPolReg] at heq
       omega
     · simp [shift, uctNegPolReg] at heq

@@ -188,11 +188,8 @@ canonical polarity pair, and the free gap below the input window. -/
         (25 ≤ r ∧ r < uniformStartNat) := by
     simp [uniformEmitScratchResetReserved, or_assoc]
   rw [hmem_iff]
-  have hlt : r ∈ uniformEmitScratchRegs → r < uniformStartNat := by
-    intro hx
-    have := uniformEmitScratchRegs_mem_le r hx
-    simp [uniformStartNat, relocateControlGap]
-    omega
+  have hlt : r ∈ uniformEmitScratchRegs → r < uniformStartNat :=
+    uniformEmitScratchRegs_mem_lt_start r
   constructor
   · rintro (⟨ha, _⟩ | hg)
     · exact Or.inl ha

@@ -153,11 +153,12 @@ registers, and the closing scratch reset only touches registers below 25.
 This is what lets the input tail's zero cells and any region above the
 workspace be carried through the outer loop as a separate invariant. -/
 
-lemma uniformEmitScratchRegs_mem_le (r : ℕ) (hr : r ∈ uniformEmitScratchRegs) :
-    r ≤ 20 := by
+lemma uniformEmitScratchRegs_mem_lt_start (r : ℕ) (hr : r ∈ uniformEmitScratchRegs) :
+    r < uniformStartNat := by
   simp [uniformEmitScratchRegs, uctPolReg, uctVarReg, uctDoneReg, uctLengthReg,
     uctRemainingReg, uctPol2Reg, uctVar2Reg, uctPol3Reg, uctVar3Reg, uctCarryPolReg,
     uctCarryValReg] at hr
+  simp only [uniformStartNat, relocateControlGap]
   omega
 
 lemma uniformMNat_ge_25 (N : ℕ) : 25 ≤ uniformMNat N := by
@@ -250,7 +251,8 @@ lemma uniformEmitIterBody_result_of_post
         simp [uniformMNat, uniformStartNat, uniformSlackNat, relocateControlGap]
         omega
       rcases hmem' with hm | heq | heq | hgap
-      · exact absurd (uniformEmitScratchRegs_mem_le r hm) (by omega)
+      · exact absurd (uniformEmitScratchRegs_mem_lt_start r hm)
+          (by simp only [uniformStartNat, relocateControlGap]; omega)
       · simp [uctPosPolReg] at heq
         omega
       · simp [uctNegPolReg] at heq

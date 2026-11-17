@@ -790,7 +790,8 @@ lemma uniformEmitIterBody_tmp_bound_of_rel_body_tmp_eq (N : ℕ) (σ : Store) :
       simp [uniformMNat, uniformStartNat, uniformSlackNat, relocateControlGap]
       omega
     rcases hmem' with hm | heq | heq | hgap
-    · exact absurd (uniformEmitScratchRegs_mem_le _ hm) (by omega)
+    · exact absurd (uniformEmitScratchRegs_mem_lt_start _ hm)
+        (by simp only [uniformStartNat, relocateControlGap]; omega)
     · simp [uctPosPolReg] at heq
       omega
     · simp [uctNegPolReg] at heq
