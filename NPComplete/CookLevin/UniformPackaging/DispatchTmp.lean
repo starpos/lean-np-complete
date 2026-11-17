@@ -355,7 +355,7 @@ lemma uniform_emit_dispatch_three_tmp_value_commit_bound
     omega
   have hne : uctFreshReg ≠ uniformMNat N + uctTmpJ := by
     have hm := uniformMNat_ge_25 N
-    simp [uctFreshReg, uctTmpJ]
+    simp only [uctFreshReg]
     omega
   simpa [emitClauseCommitProg, emitClauseEmptyFreshProg, eval_assign, Expr.eval,
     writeReg_diff _ uctOuterReg _ _ hout.symm, writeReg_diff _ uctFreshReg _ _ hne.symm] using h
@@ -479,7 +479,7 @@ lemma uniform_emit_dispatch_empty_tmp_value
         (uniformMNat N + uctTmpJ) ≤ K := by
     have hne : uctFreshReg ≠ uniformMNat N + uctTmpJ := by
       have hm := uniformMNat_ge_25 N
-      simp [uctFreshReg, uctTmpJ]
+      simp only [uctFreshReg]
       omega
     simpa [emitClauseEmptyFreshProg, eval_assign, Expr.eval,
       writeReg_diff _ uctFreshReg _ _ hne.symm] using htmpLe

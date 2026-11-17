@@ -273,8 +273,8 @@ lemma uniform_startup_bitsFrom_flatten (φ : CNF) (σ : Store)
   refine bitsFrom_of_eq_on ?_ hflat
   intro i hi
   have hhi : M + uctTmpJ < addr + i := by
-    have hlt := uniformMNat_add_two_lt_addr N
-    simp [addr, uctTmpJ, M]
+    have hlt := uniform_layout_inputAbove N
+    simp [addr, M]
     omega
   have hhead := writerAppendHeaderProg_frame_high M uctCurJ uctTmpJ uniformStartNat []
     uctFreshReg uctCountReg (toThreeCNF φ).numVars (toThreeCNF φ).clauses.length
