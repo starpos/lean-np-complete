@@ -1732,13 +1732,13 @@ def EmitOpsListInv (curJ ptrJ M cur0 rowBase cnt : ℕ) (tag : ℕ → Bool) (d 
   (∀ i, i < cnt → τ (rowBase + 2 + 2 * i + 1) = d i) ∧
   τ (M + curJ) = cur0 + ((List.range m).flatMap (fun i => [tag i] ++ encodeNat (d i))).length
 
-/-- The per-iteration correctness `emitListProg_eval_state`/`emit_loop_flatMap` need from
-    `emitRawOpBody`, under `EmitOpsListInv`. It mirrors `emitNatTupleTableProg_hbody`: the
-    separation bounds (`hsepFull` through `hsepPtrAll`) are strict on the whole remaining entry
-    list, not just the current entry. Unlike a lone `encodeNat`, a run of `[tag] ++ encodeNat d`
-    chunks has no uniform spare bit for turning a non-strict global bound into the strict
-    per-entry bound required by `emitRawOpBody_eval_state`. -/
-lemma emitOpsListProg_hbody (curJ tmpJ ptrJ M cur0 rowBase cnt : ℕ) (tag : ℕ → Bool) (d : ℕ → ℕ)
+/-- The per-iteration two-sided obligation `emit_loop_flatMap_frame_two_sided` needs from
+    `emitRawOpBody`, under `EmitOpsListInv`: identical bookkeeping to `emitOpsListProg_hbody`, but
+    exposing `emitRawOpBody_eval_state`'s frame in full instead of narrowing it to the one-sided
+    half. `emitOpsListProg_hbody` is derived from this statement, taking its `BitsAt` conjunct
+    from `emitRawOpBody_eval_state` directly. -/
+lemma emitOpsListProg_hbody_two_sided (curJ tmpJ ptrJ M cur0 rowBase cnt : ℕ)
+    (tag : ℕ → Bool) (d : ℕ → ℕ)
     (hc1 : 1 ≤ curJ) (hc2 : 1 ≤ tmpJ)
     (hct : curJ ≠ tmpJ) (hcp : curJ ≠ ptrJ) (htp : tmpJ ≠ ptrJ)
     (hcur01 : 1 ≤ cur0)
@@ -1751,11 +1751,12 @@ lemma emitOpsListProg_hbody (curJ tmpJ ptrJ M cur0 rowBase cnt : ℕ) (tag : ℕ
     (hloCur : M + curJ < rowBase) (hloTmp : M + tmpJ < rowBase) (hloPtr : M + ptrJ < rowBase) :
     ∀ m, m < cnt → ∀ (τ : Store) (cur' : ℕ),
       EmitOpsListInv curJ ptrJ M cur0 rowBase cnt tag d m τ → τ 0 = M → τ (M + curJ) = cur' →
-      BitsAt ((emitRawOpBody curJ tmpJ ptrJ).eval τ) cur' ([tag m] ++ encodeNat (d m)) ∧
       ((emitRawOpBody curJ tmpJ ptrJ).eval τ) (M + curJ)
         = cur' + ([tag m] ++ encodeNat (d m)).length ∧
       ((emitRawOpBody curJ tmpJ ptrJ).eval τ) 0 = M ∧
-      (∀ r, r < cur' → r ≠ M + curJ → (emitRawOpBody curJ tmpJ ptrJ).eval τ r = τ r) ∧
+      (∀ r, r ≠ M + curJ → r ≠ M + tmpJ → r ≠ M + ptrJ →
+        (r < cur' ∨ cur' + ([tag m] ++ encodeNat (d m)).length ≤ r) →
+        (emitRawOpBody curJ tmpJ ptrJ).eval τ r = τ r) ∧
       EmitOpsListInv curJ ptrJ M cur0 rowBase cnt tag d (m + 1)
         ((emitRawOpBody curJ tmpJ ptrJ).eval τ) := by
   intro m hmcnt τ cur' hInv hM hcur'
@@ -1793,10 +1794,13 @@ lemma emitOpsListProg_hbody (curJ tmpJ ptrJ M cur0 rowBase cnt : ℕ) (tag : ℕ
     emitRawOpBody_eval_state curJ tmpJ ptrJ M cur' (rowBase + 2 + 2 * m) (tag m) (d m) τ
       hc1 hc2 hct hcp htp hM hcur' hcur'1 hptrCell (htagAll m hmcnt) (hdataAll m hmcnt)
       (by omega) (by omega) hsep_v hsepTmp_v hsepPtr_v
-  refine ⟨hbits, ?_, hctl0, ?_, ?_⟩
+  refine ⟨?_, hctl0, ?_, ?_⟩
   · rw [hlenM]; omega
-  · intro r hr1 hr2
-    exact hframe r hr2 (by omega) (by omega) (Or.inl hr1)
+  · intro r hrC hrT hrP hr
+    rw [hlenM] at hr
+    rcases hr with hlt | hge
+    · exact hframe r hrC hrT hrP (Or.inl hlt)
+    · exact hframe r hrC hrT hrP (Or.inr (by omega))
   · refine ⟨?_, ?_, ?_, ?_⟩
     · have heq : rowBase + 2 + 2 * m + 2 = rowBase + 2 + 2 * (m + 1) := by ring
       rw [hptrNew, heq]
@@ -1817,6 +1821,59 @@ lemma emitOpsListProg_hbody (curJ tmpJ ptrJ M cur0 rowBase cnt : ℕ) (tag : ℕ
         hcur'.symm.trans hcurpin
       rw [hcursor, hcur'eq, ← hstep, hlenM]
       omega
+
+/-- The per-iteration correctness `emitListProg_eval_state`/`emit_loop_flatMap` need from
+    `emitRawOpBody`, under `EmitOpsListInv`. It mirrors `emitNatTupleTableProg_hbody`: the
+    separation bounds (`hsepFull` through `hsepPtrAll`) are strict on the whole remaining entry
+    list, not just the current entry. Unlike a lone `encodeNat`, a run of `[tag] ++ encodeNat d`
+    chunks has no uniform spare bit for turning a non-strict global bound into the strict
+    per-entry bound required by `emitRawOpBody_eval_state`. -/
+lemma emitOpsListProg_hbody (curJ tmpJ ptrJ M cur0 rowBase cnt : ℕ) (tag : ℕ → Bool) (d : ℕ → ℕ)
+    (hc1 : 1 ≤ curJ) (hc2 : 1 ≤ tmpJ)
+    (hct : curJ ≠ tmpJ) (hcp : curJ ≠ ptrJ) (htp : tmpJ ≠ ptrJ)
+    (hcur01 : 1 ≤ cur0)
+    (hsepFull : cur0 + ((List.range cnt).flatMap (fun i => [tag i] ++ encodeNat (d i))).length
+      ≤ M + curJ)
+    (hsepTmpAll : cur0 + ((List.range cnt).flatMap (fun i => [tag i] ++ encodeNat (d i))).length
+      ≤ M + tmpJ)
+    (hsepPtrAll : cur0 + ((List.range cnt).flatMap (fun i => [tag i] ++ encodeNat (d i))).length
+      ≤ M + ptrJ)
+    (hloCur : M + curJ < rowBase) (hloTmp : M + tmpJ < rowBase) (hloPtr : M + ptrJ < rowBase) :
+    ∀ m, m < cnt → ∀ (τ : Store) (cur' : ℕ),
+      EmitOpsListInv curJ ptrJ M cur0 rowBase cnt tag d m τ → τ 0 = M → τ (M + curJ) = cur' →
+      BitsAt ((emitRawOpBody curJ tmpJ ptrJ).eval τ) cur' ([tag m] ++ encodeNat (d m)) ∧
+      ((emitRawOpBody curJ tmpJ ptrJ).eval τ) (M + curJ)
+        = cur' + ([tag m] ++ encodeNat (d m)).length ∧
+      ((emitRawOpBody curJ tmpJ ptrJ).eval τ) 0 = M ∧
+      (∀ r, r < cur' → r ≠ M + curJ → (emitRawOpBody curJ tmpJ ptrJ).eval τ r = τ r) ∧
+      EmitOpsListInv curJ ptrJ M cur0 rowBase cnt tag d (m + 1)
+        ((emitRawOpBody curJ tmpJ ptrJ).eval τ) := by
+  intro m hmcnt τ cur' hInv hM hcur'
+  obtain ⟨hcursor, hctl0, hframe, hInv'⟩ :=
+    emitOpsListProg_hbody_two_sided curJ tmpJ ptrJ M cur0 rowBase cnt tag d
+      hc1 hc2 hct hcp htp hcur01 hsepFull hsepTmpAll hsepPtrAll hloCur hloTmp hloPtr
+      m hmcnt τ cur' hInv hM hcur'
+  obtain ⟨hptrCell, htagAll, hdataAll, hcurpin⟩ := hInv
+  have hkey : cur' + ([tag m] ++ encodeNat (d m)).length
+      ≤ cur0 + ((List.range cnt).flatMap (fun i => [tag i] ++ encodeNat (d i))).length := by
+    have hsplit := flatMap_range_length_split (fun i => [tag i] ++ encodeNat (d i)) cnt m
+      (le_of_lt hmcnt)
+    have hnm : cnt - m = (cnt - m - 1) + 1 := by omega
+    have hrsplit : List.range' m (cnt - m) = m :: List.range' (m + 1) (cnt - m - 1) := by
+      conv_lhs => rw [hnm]
+      rw [List.range'_succ]
+    rw [hrsplit, List.flatMap_cons, List.length_append] at hsplit
+    omega
+  have hlenM : ([tag m] ++ encodeNat (d m)).length = d m + 2 := by simp [encodeNat_length]
+  have hsep_v : cur' + 1 + d m < M + curJ := by omega
+  have hsepTmp_v : cur' + 1 + d m + 1 ≤ M + tmpJ := by omega
+  have hsepPtr_v : cur' + 1 + d m + 1 ≤ M + ptrJ := by omega
+  obtain ⟨hbits, _, _, _, _⟩ :=
+    emitRawOpBody_eval_state curJ tmpJ ptrJ M cur' (rowBase + 2 + 2 * m) (tag m) (d m) τ
+      hc1 hc2 hct hcp htp hM hcur' (by omega) hptrCell (htagAll m hmcnt) (hdataAll m hmcnt)
+      (by omega) (by omega) hsep_v hsepTmp_v hsepPtr_v
+  exact ⟨hbits, hcursor, hctl0,
+    fun r hr1 hr2 => hframe r hr2 (by omega) (by omega) (Or.inl hr1), hInv'⟩
 
 /-- Bundled correctness of `emitOpsListProg`. Directly chains `emitNatProg_eval_state` (the length
     prefix) with `emit_loop_flatMap` (the loop) rather than going through `emitListProg_eval_state`'s
@@ -2429,95 +2486,6 @@ lemma emit_loop_flatMap_frame_two_sided (curJ M : ℕ) (body : Program) (f : ℕ
       have hr2 : cur + (f k).length + ((List.range' (k + 1) t).flatMap f).length ≤ r := by omega
       rw [ih (k + 1) hk1t (body.eval τ) (cur + (f k).length) hInv' h0' hcursor r hCtl (Or.inr hr2)]
       exact hframe r hCtl (Or.inr (by omega))
-
-/-- The per-iteration two-sided obligation `emit_loop_flatMap_frame_two_sided` needs from
-    `emitRawOpBody`, under `EmitOpsListInv`: identical bookkeeping to `emitOpsListProg_hbody`, but
-    exposing `emitRawOpBody_eval_state`'s frame in full instead of narrowing it to the one-sided
-    half. -/
-lemma emitOpsListProg_hbody_two_sided (curJ tmpJ ptrJ M cur0 rowBase cnt : ℕ)
-    (tag : ℕ → Bool) (d : ℕ → ℕ)
-    (hc1 : 1 ≤ curJ) (hc2 : 1 ≤ tmpJ)
-    (hct : curJ ≠ tmpJ) (hcp : curJ ≠ ptrJ) (htp : tmpJ ≠ ptrJ)
-    (hcur01 : 1 ≤ cur0)
-    (hsepFull : cur0 + ((List.range cnt).flatMap (fun i => [tag i] ++ encodeNat (d i))).length
-      ≤ M + curJ)
-    (hsepTmpAll : cur0 + ((List.range cnt).flatMap (fun i => [tag i] ++ encodeNat (d i))).length
-      ≤ M + tmpJ)
-    (hsepPtrAll : cur0 + ((List.range cnt).flatMap (fun i => [tag i] ++ encodeNat (d i))).length
-      ≤ M + ptrJ)
-    (hloCur : M + curJ < rowBase) (hloTmp : M + tmpJ < rowBase) (hloPtr : M + ptrJ < rowBase) :
-    ∀ m, m < cnt → ∀ (τ : Store) (cur' : ℕ),
-      EmitOpsListInv curJ ptrJ M cur0 rowBase cnt tag d m τ → τ 0 = M → τ (M + curJ) = cur' →
-      ((emitRawOpBody curJ tmpJ ptrJ).eval τ) (M + curJ)
-        = cur' + ([tag m] ++ encodeNat (d m)).length ∧
-      ((emitRawOpBody curJ tmpJ ptrJ).eval τ) 0 = M ∧
-      (∀ r, r ≠ M + curJ → r ≠ M + tmpJ → r ≠ M + ptrJ →
-        (r < cur' ∨ cur' + ([tag m] ++ encodeNat (d m)).length ≤ r) →
-        (emitRawOpBody curJ tmpJ ptrJ).eval τ r = τ r) ∧
-      EmitOpsListInv curJ ptrJ M cur0 rowBase cnt tag d (m + 1)
-        ((emitRawOpBody curJ tmpJ ptrJ).eval τ) := by
-  intro m hmcnt τ cur' hInv hM hcur'
-  obtain ⟨hptrCell, htagAll, hdataAll, hcurpin⟩ := hInv
-  have hkey : cur' + ([tag m] ++ encodeNat (d m)).length
-      ≤ cur0 + ((List.range cnt).flatMap (fun i => [tag i] ++ encodeNat (d i))).length := by
-    have hsplit := flatMap_range_length_split (fun i => [tag i] ++ encodeNat (d i)) cnt m
-      (le_of_lt hmcnt)
-    have hnm : cnt - m = (cnt - m - 1) + 1 := by omega
-    have hrsplit : List.range' m (cnt - m) = m :: List.range' (m + 1) (cnt - m - 1) := by
-      conv_lhs => rw [hnm]
-      rw [List.range'_succ]
-    have hlen_remaining :
-        ((List.range' m (cnt - m)).flatMap (fun i => [tag i] ++ encodeNat (d i))).length
-        = ([tag m] ++ encodeNat (d m)).length
-          + ((List.range' (m + 1) (cnt - m - 1)).flatMap
-            (fun i => [tag i] ++ encodeNat (d i))).length := by
-      rw [hrsplit, List.flatMap_cons, List.length_append]
-    omega
-  have hlenM : ([tag m] ++ encodeNat (d m)).length = d m + 2 := by simp [encodeNat_length]
-  rw [hlenM] at hkey
-  have hstep : ((List.range m).flatMap (fun i => [tag i] ++ encodeNat (d i))).length
-      + ([tag m] ++ encodeNat (d m)).length
-      = ((List.range (m + 1)).flatMap (fun i => [tag i] ++ encodeNat (d i))).length := by
-    have hsplit2 := flatMap_range_length_split (fun i => [tag i] ++ encodeNat (d i)) (m + 1) m
-      (by omega)
-    have h1 : (m + 1) - m = 1 := by omega
-    rw [h1, List.range'_one] at hsplit2
-    simpa using hsplit2
-  have hsep_v : cur' + 1 + d m < M + curJ := by omega
-  have hsepTmp_v : cur' + 1 + d m + 1 ≤ M + tmpJ := by omega
-  have hsepPtr_v : cur' + 1 + d m + 1 ≤ M + ptrJ := by omega
-  have hcur'1 : 1 ≤ cur' := by omega
-  obtain ⟨hbits, hcursor, hctl0, hptrNew, hframe⟩ :=
-    emitRawOpBody_eval_state curJ tmpJ ptrJ M cur' (rowBase + 2 + 2 * m) (tag m) (d m) τ
-      hc1 hc2 hct hcp htp hM hcur' hcur'1 hptrCell (htagAll m hmcnt) (hdataAll m hmcnt)
-      (by omega) (by omega) hsep_v hsepTmp_v hsepPtr_v
-  refine ⟨?_, hctl0, ?_, ?_⟩
-  · rw [hlenM]; omega
-  · intro r hrC hrT hrP hr
-    rw [hlenM] at hr
-    rcases hr with hlt | hge
-    · exact hframe r hrC hrT hrP (Or.inl hlt)
-    · exact hframe r hrC hrT hrP (Or.inr (by omega))
-  · refine ⟨?_, ?_, ?_, ?_⟩
-    · have heq : rowBase + 2 + 2 * m + 2 = rowBase + 2 + 2 * (m + 1) := by ring
-      rw [hptrNew, heq]
-    · intro i hi
-      have hne1 : rowBase + 2 + 2 * i ≠ M + curJ := by omega
-      have hne2 : rowBase + 2 + 2 * i ≠ M + tmpJ := by omega
-      have hne3 : rowBase + 2 + 2 * i ≠ M + ptrJ := by omega
-      have hrange : cur' + 1 + d m + 1 ≤ rowBase + 2 + 2 * i := by omega
-      exact (hframe (rowBase + 2 + 2 * i) hne1 hne2 hne3 (Or.inr hrange)).trans (htagAll i hi)
-    · intro i hi
-      have hne1 : rowBase + 2 + 2 * i + 1 ≠ M + curJ := by omega
-      have hne2 : rowBase + 2 + 2 * i + 1 ≠ M + tmpJ := by omega
-      have hne3 : rowBase + 2 + 2 * i + 1 ≠ M + ptrJ := by omega
-      have hrange : cur' + 1 + d m + 1 ≤ rowBase + 2 + 2 * i + 1 := by omega
-      exact (hframe (rowBase + 2 + 2 * i + 1) hne1 hne2 hne3 (Or.inr hrange)).trans (hdataAll i hi)
-    · have hcur'eq : cur' = cur0
-          + ((List.range m).flatMap (fun i => [tag i] ++ encodeNat (d i))).length :=
-        hcur'.symm.trans hcurpin
-      rw [hcursor, hcur'eq, ← hstep, hlenM]
-      omega
 
 /-- Two-sided frame companion for `emitOpsListProg`: cells other than `curJ`/`tmpJ`/`ptrJ` outside
     the whole entry list's write window survive. Chains `emitNatProg_eval_state`'s own
