@@ -501,15 +501,14 @@ lemma loadPrefixProg_reg0 (p time : Polynomial ℕ) (d : TableauDescriptor)
   rw [writeReg_diff _ _ _ 0 (by omega)]
   exact hσ3_0
 
-/-- Every input cell `1 .. N` survives `loadPrefixProg` unchanged: the loop
-    only ever touches the prefix region `generatorPrefBase - 2 ..
-    generatorPrefBase + 2N`, which sits strictly above the input by
-    `generatorPrefBase_ge`. -/
-lemma loadPrefixProg_input_frame (p time : Polynomial ℕ) (d : TableauDescriptor)
-    (allowedIdx : List ℕ) (bits : List Bool)
-    (i : ℕ) (hi : i < bits.length) :
-    (loadPrefixProg p time d allowedIdx).eval (bitInputStore bits) (i + 1)
-      = bitInputStore bits (i + 1) := by
+/-- `loadPrefixProg` leaves every cell strictly below the prefix's own
+    counter cell (`generatorPrefBase - 2`) unchanged, control cells
+    included. `loadPrefixProg_input_frame` is the specialization to the
+    raw input region `1 .. bits.length`. -/
+lemma loadPrefixProg_frame_below (p time : Polynomial ℕ) (d : TableauDescriptor)
+    (allowedIdx : List ℕ)
+    (bits : List Bool) (r : ℕ) (hr : r < generatorPrefBase p time d allowedIdx bits.length - 2) :
+    (loadPrefixProg p time d allowedIdx).eval (bitInputStore bits) r = bitInputStore bits r := by
   set N := bits.length with hN
   have hb := generatorPrefBase_ge p time d allowedIdx N
   have h0init : (bitInputStore bits) 0 = N := rfl
@@ -534,16 +533,16 @@ lemma loadPrefixProg_input_frame (p time : Polynomial ℕ) (d : TableauDescripto
     rw [writeReg_diff (bitInputStore bits) _ 0 (j + 1) (by omega)]
     show (if bits.getD j false then 1 else 0) = _
     rfl
-  have hσ1_i1 : σ1 (i + 1) = bitInputStore bits (i + 1) := by
+  have hσ1_r : σ1 r = bitInputStore bits r := by
     rw [hσ1def, haddr1, hval1]
-    rw [writeReg_diff (bitInputStore bits) _ 0 (i + 1) (by omega)]
+    rw [writeReg_diff (bitInputStore bits) _ 0 r (by omega)]
   rw [eval_seq, eval_forN]
   simp only [Expr.eval]
   rw [hσ1_0]
   set result : Store := loopEval (loadPrefixStep p time d allowedIdx) N σ1 with hresultdef
   obtain ⟨hres0, hresctr, _, hresframe⟩ :=
     load_prefix_loop_inv p time d allowedIdx N bits hN σ1 hσ1_0 hσ1_ctr hσ1_input N (le_refl N)
-  have hresi1 : result (i + 1) = σ1 (i + 1) := hresframe (i + 1) (by omega)
+  have hresr : result r = σ1 r := hresframe r (by omega)
   rw [eval_seq]
   simp only [eval_assignInd]
   have haddr3 : (loadPrefixWriteAddrE p time d allowedIdx).eval result
@@ -553,8 +552,8 @@ lemma loadPrefixProg_input_frame (p time : Polynomial ℕ) (d : TableauDescripto
   rw [haddr3, hval3]
   set σ3 : Store := writeReg result (generatorPrefBase p time d allowedIdx N + 2 * N) d.falseIdx
     with hσ3def
-  have hσ3_i1 : σ3 (i + 1) = result (i + 1) := by
-    rw [hσ3def, writeReg_diff result _ _ (i + 1) (by omega)]
+  have hσ3_r : σ3 r = result r := by
+    rw [hσ3def, writeReg_diff result _ _ r (by omega)]
   have hσ3_0 : σ3 0 = N := by
     rw [hσ3def, writeReg_diff result _ _ 0 (by omega)]
     exact hres0
@@ -564,7 +563,20 @@ lemma loadPrefixProg_input_frame (p time : Polynomial ℕ) (d : TableauDescripto
     simp only [Expr.eval]
     rw [generator_pref_base_e_eval p time d allowedIdx σ3 N hσ3_0]
   rw [haddr4]
-  rw [writeReg_diff _ _ _ (i + 1) (by omega)]
-  rw [hσ3_i1, hresi1, hσ1_i1]
+  rw [writeReg_diff _ _ _ r (by omega)]
+  rw [hσ3_r, hresr, hσ1_r]
+
+/-- Every input cell `1 .. N` survives `loadPrefixProg` unchanged: the loop
+    only ever touches the prefix region `generatorPrefBase - 2 ..
+    generatorPrefBase + 2N`, which sits strictly above the input by
+    `generatorPrefBase_ge`. -/
+lemma loadPrefixProg_input_frame (p time : Polynomial ℕ) (d : TableauDescriptor)
+    (allowedIdx : List ℕ) (bits : List Bool)
+    (i : ℕ) (hi : i < bits.length) :
+    (loadPrefixProg p time d allowedIdx).eval (bitInputStore bits) (i + 1)
+      = bitInputStore bits (i + 1) := by
+  apply loadPrefixProg_frame_below
+  have hb := generatorPrefBase_ge p time d allowedIdx bits.length
+  omega
 
 end NPComplete.CookLevin
