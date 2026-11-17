@@ -379,9 +379,10 @@ lemma decodeCNFStepAtSeen_seen
   · simp [eval_assign, Expr.eval, hlen, writeReg_same]
 
 /-! Writer output starts at a fixed low address above every control register of the uniform
-    decoder. The workspace limit `M` and relocated input sit above that window so
-    `CNFEmitRel.input_above` / `start_at_input` hold: `M + tmpJ < addr` and `start ≤ addr`.
-    `tmpJ = 2`, so the input base is `M + 3`. -/
+    decoder so that the writer control cells and the input window cannot collide: the
+    workspace limit `M` and the relocated input sit above that window, which is what
+    `CNFEmitRel.input_above` / `start_at_input` (`M + tmpJ < addr`, `start ≤ addr`) pin
+    down. -/
 
 def uniformStartNat : ℕ := relocateControlGap
 
