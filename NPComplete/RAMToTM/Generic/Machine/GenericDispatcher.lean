@@ -377,42 +377,59 @@ def siteGsup {α : Type} {enc : α → Bits} {D L : α → Prop}
   Finset.univ.sup (fun pc : Fin (fullProgram d.p d.outReg).length =>
     (siteTimedImpl (fullProgram d.p d.outReg) (programSupported_any _) pc).G)
 
+/-- Semantic half of the main leg, generic over the epilogue-carrying input RAM `Q`: if `Q`
+    shares `compiledInputRAM`'s `mem`/`pc`/`cost` (only `.program` differs) and carries
+    `compile d.p 0 0` as a prefix segment with bounded immediates, `compile_exec_cost` runs the
+    main program inside `Q`, and the per-step `RunDynLe` transport turns the step budget into the
+    accumulated-cost bound `costBound d x`. -/
+lemma bound_main_cost_of_transport {α : Type} {enc : α → Bits} {D L : α → Prop}
+    (d : BoundedWhileDecider enc D L) (x : α) (hx : D x) (Q : RAM)
+    (hseg : SegmentAt Q.program Q.pc (compile d.p Q.pc 0))
+    (himms : ProgramImmediatesLe (max (programImmBound d.p) (bitLen d.outReg)) Q.program)
+    (hpc0 : Q.pc = 0) (hmem0 : Q.mem = bitInputStore (enc x)) (hcost0 : Q.cost = 0)
+    (htransport : ∀ W k, (run k Q).pc = codeLenP d.p →
+      RunDynLe W k (compiledInputRAM d.p (enc x)) → RunDynLe W k Q) :
+    ∃ k, (run k Q).pc = codeLenP d.p ∧
+      (run k Q).mem = Program.eval d.p (bitInputStore (enc x)) ∧
+      (run k Q).cost ≤ costBound d x := by
+  obtain ⟨k, hkpc, hkmem, -, -, hkle3, hcost⟩ :=
+    compile_exec_cost d.p 0 Q (max (programImmBound d.p) (bitLen d.outReg)) hseg himms
+  obtain ⟨W, hWle, hDyn⟩ := d.compiled_operands_le x hx
+  have hkbudget : k ≤ 8 * d.p.cost (bitInputStore (enc x)) := by
+    rw [← hmem0]; omega
+  have hkpc' : (run k Q).pc = codeLenP d.p := by
+    rw [hpc0, zero_add] at hkpc
+    exact hkpc
+  have hkmem' : (run k Q).mem = Program.eval d.p (bitInputStore (enc x)) := by
+    rw [hkmem, hmem0]
+  have hDynFull : RunDynLe W k Q := htransport W k hkpc' (hDyn k hkbudget)
+  refine ⟨k, hkpc', hkmem', ?_⟩
+  calc (run k Q).cost
+      ≤ Q.cost + 8 * d.p.cost Q.mem *
+          (2 * max W (max (programImmBound d.p) (bitLen d.outReg)) + 1) :=
+        hcost W hDynFull
+    _ ≤ 8 * (d.c * ((enc x).length + 1) ^ d.c) *
+          (2 * max (d.bit_c * ((enc x).length + 1) ^ d.bit_c)
+            (max (programImmBound d.p) (bitLen d.outReg)) + 1) := by
+        rw [hcost0, hmem0, zero_add]
+        gcongr
+        exact d.cost_le x hx
+    _ = costBound d x := by unfold costBound; ring
+
 /-- The compiled main program's RAM run on the full input halts at `codeLenP d.p` with its
     `mem` equal to `Program.eval` and accumulated cost within `costBound`; this is the semantic
-    half of the main leg, kept apart from the machine-level simulation. -/
+    half of the main leg, kept apart from the machine-level simulation.
+    `bound_main_cost_of_transport` instantiated with `segmentAt_fullProgram_compile`,
+    `programImmediatesLe_fullProgram`, and `runDynLe_bare_to_full`. -/
 lemma answer_run_full_bound_of_boundedWhileDecider_main_cost {α : Type} {enc : α → Bits}
     {D L : α → Prop} (d : BoundedWhileDecider enc D L) (x : α) (hx : D x) :
     ∃ k, (run k (compiledInputFullRAM d.p d.outReg (enc x))).pc = codeLenP d.p ∧
       (run k (compiledInputFullRAM d.p d.outReg (enc x))).mem =
         Program.eval d.p (bitInputStore (enc x)) ∧
-      (run k (compiledInputFullRAM d.p d.outReg (enc x))).cost ≤ costBound d x := by
-  obtain ⟨k, hkpc, hkmem, -, -, hkle3, hcost⟩ :=
-    compile_exec_cost d.p 0 (compiledInputFullRAM d.p d.outReg (enc x))
-      (max (programImmBound d.p) (bitLen d.outReg))
-      (segmentAt_fullProgram_compile d.p d.outReg)
-      (programImmediatesLe_fullProgram d.p d.outReg)
-  obtain ⟨W, hWle, hDyn⟩ := d.compiled_operands_le x hx
-  have hkbudget : k ≤ 8 * d.p.cost (compiledInputFullRAM d.p d.outReg (enc x)).mem := by omega
-  have hcost0 : (compiledInputFullRAM d.p d.outReg (enc x)).cost = 0 := rfl
-  have hkpc' : (run k (compiledInputFullRAM d.p d.outReg (enc x))).pc = codeLenP d.p := by
-    have h0 : (compiledInputFullRAM d.p d.outReg (enc x)).pc = 0 := rfl
-    rw [h0, zero_add] at hkpc
-    exact hkpc
-  have hDynFull : RunDynLe W k (compiledInputFullRAM d.p d.outReg (enc x)) :=
-    runDynLe_bare_to_full d.p d.outReg (enc x) W k hkpc' (hDyn k hkbudget)
-  refine ⟨k, hkpc', hkmem, ?_⟩
-  calc (run k (compiledInputFullRAM d.p d.outReg (enc x))).cost
-      ≤ (compiledInputFullRAM d.p d.outReg (enc x)).cost +
-          8 * d.p.cost (compiledInputFullRAM d.p d.outReg (enc x)).mem *
-            (2 * max W (max (programImmBound d.p) (bitLen d.outReg)) + 1) :=
-        hcost W hDynFull
-    _ ≤ 8 * (d.c * ((enc x).length + 1) ^ d.c) *
-          (2 * max (d.bit_c * ((enc x).length + 1) ^ d.bit_c)
-            (max (programImmBound d.p) (bitLen d.outReg)) + 1) := by
-        rw [hcost0, zero_add]
-        gcongr
-        exact d.cost_le x hx
-    _ = costBound d x := by unfold costBound; ring
+      (run k (compiledInputFullRAM d.p d.outReg (enc x))).cost ≤ costBound d x :=
+  bound_main_cost_of_transport d x hx (compiledInputFullRAM d.p d.outReg (enc x))
+    (segmentAt_fullProgram_compile d.p d.outReg) (programImmediatesLe_fullProgram d.p d.outReg)
+    rfl rfl rfl (runDynLe_bare_to_full d.p d.outReg (enc x))
 
 /-- Simulates the main leg on the TM: from a configuration representing the initial RAM, the
     dispatcher reaches one representing the RAM after `k` steps, within the cubic step bound and

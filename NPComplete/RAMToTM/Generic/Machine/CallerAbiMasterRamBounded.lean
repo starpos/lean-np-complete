@@ -66,41 +66,20 @@ def regSizeBoundAbi {α : Type} {enc : α → Bits} {D L : α → Prop}
         12 * (mem0Bound d x + 2 * siteGsupAbi d * costBound d x) + 11)
 
 /-- The compiled main program's ABI RAM run reaches PC `codeLenP d.p` (the main-program/epilogue
-    boundary), with `mem` equal to `Program.eval` and accumulated cost within `costBound`;
-    this is the semantic half of the main leg. -/
+    boundary), with `mem` equal to `Program.eval` and accumulated cost within `costBound`; this is
+    the semantic half of the main leg. `bound_main_cost_of_transport` instantiated with
+    `segmentAt_abiProgram_compile`,
+    `programImmediatesLe_abiProgram_of_full_program_bound`, and `runDynLe_bare_to_abi`. -/
 lemma ramRunToCleanupAbi_bound_main_cost {α : Type} {enc : α → Bits}
     {D L : α → Prop} (d : BoundedWhileDecider enc D L) (x : α) (hx : D x) :
     ∃ k, (run k (compiledInputAbiRAM d.p d.outReg (enc x))).pc = codeLenP d.p ∧
       (run k (compiledInputAbiRAM d.p d.outReg (enc x))).mem =
         Program.eval d.p (bitInputStore (enc x)) ∧
-      (run k (compiledInputAbiRAM d.p d.outReg (enc x))).cost ≤ costBound d x := by
-  obtain ⟨k, hkpc, hkmem, -, -, hkle3, hcost⟩ :=
-    compile_exec_cost d.p 0 (compiledInputAbiRAM d.p d.outReg (enc x))
-      (max (programImmBound d.p) (bitLen d.outReg))
-      (segmentAt_abiProgram_compile d.p d.outReg)
-      (programImmediatesLe_abiProgram_of_full_program_bound d.p d.outReg)
-  obtain ⟨W, hWle, hDyn⟩ := d.compiled_operands_le x hx
-  have hkbudget : k ≤ 8 * d.p.cost (compiledInputAbiRAM d.p d.outReg (enc x)).mem := by omega
-  have hcost0 : (compiledInputAbiRAM d.p d.outReg (enc x)).cost = 0 := rfl
-  have hkpc' : (run k (compiledInputAbiRAM d.p d.outReg (enc x))).pc = codeLenP d.p := by
-    have h0 : (compiledInputAbiRAM d.p d.outReg (enc x)).pc = 0 := rfl
-    rw [h0, zero_add] at hkpc
-    exact hkpc
-  have hDynFull : RunDynLe W k (compiledInputAbiRAM d.p d.outReg (enc x)) :=
-    runDynLe_bare_to_abi d.p d.outReg (enc x) W k hkpc' (hDyn k hkbudget)
-  refine ⟨k, hkpc', hkmem, ?_⟩
-  calc (run k (compiledInputAbiRAM d.p d.outReg (enc x))).cost
-      ≤ (compiledInputAbiRAM d.p d.outReg (enc x)).cost +
-          8 * d.p.cost (compiledInputAbiRAM d.p d.outReg (enc x)).mem *
-            (2 * max W (max (programImmBound d.p) (bitLen d.outReg)) + 1) :=
-        hcost W hDynFull
-    _ ≤ 8 * (d.c * ((enc x).length + 1) ^ d.c) *
-          (2 * max (d.bit_c * ((enc x).length + 1) ^ d.bit_c)
-            (max (programImmBound d.p) (bitLen d.outReg)) + 1) := by
-        rw [hcost0, zero_add]
-        gcongr
-        exact d.cost_le x hx
-    _ = costBound d x := by unfold costBound; ring
+      (run k (compiledInputAbiRAM d.p d.outReg (enc x))).cost ≤ costBound d x :=
+  bound_main_cost_of_transport d x hx (compiledInputAbiRAM d.p d.outReg (enc x))
+    (segmentAt_abiProgram_compile d.p d.outReg)
+    (programImmediatesLe_abiProgram_of_full_program_bound d.p d.outReg)
+    rfl rfl rfl (runDynLe_bare_to_abi d.p d.outReg (enc x))
 
 /-- Simulates the main leg on the TM: the dispatcher reaches a configuration representing the
     RAM after `k` steps, within the cubic step bound and with the register/memory-log potential
