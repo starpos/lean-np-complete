@@ -110,11 +110,7 @@ lemma uniformEmitIterBody_eval_of_rel
     (uniformMNat N) uctCurJ uctTmpJ N N base (c :: cs) tail pref addr σ hrel
   have hbr : σr uctSavedBoundReg = N := by
     exact (uniformEmitScratchResetProg_frame σ
-      (r := uctSavedBoundReg)
-      (by simp [uniformEmitScratchRegs, uctSavedBoundReg, uctPolReg, uctVarReg,
-        uctDoneReg, uctLengthReg, uctRemainingReg, uctPol2Reg, uctVar2Reg,
-        uctPol3Reg, uctVar3Reg, uctCarryPolReg, uctCarryValReg])
-      (by decide) (by decide)).trans hb
+      (r := uctSavedBoundReg) (by decide)).trans hb
   obtain ⟨τ, hτ, hrelτ⟩ := cnfEmitRel_cons_step
     (uniformMNat N) uctCurJ uctTmpJ uniformStartNat uctCursorReg uctPolReg uctVarReg
     uctDoneReg uctLengthReg uctRemainingReg uctPol2Reg uctVar2Reg uctPol3Reg uctVar3Reg
@@ -144,11 +140,7 @@ lemma uniformEmitIterBody_eval_of_rel
     (addr + (encodeList encodeLiteral c.lits).length) τ hrelτ
   have hbe : σe uctSavedBoundReg = N := by
     exact (uniformEmitScratchResetProg_frame τ
-      (r := uctSavedBoundReg)
-      (by simp [uniformEmitScratchRegs, uctSavedBoundReg, uctPolReg, uctVarReg,
-        uctDoneReg, uctLengthReg, uctRemainingReg, uctPol2Reg, uctVar2Reg,
-        uctPol3Reg, uctVar3Reg, uctCarryPolReg, uctCarryValReg])
-      (by decide) (by decide)).trans hboundτ
+      (r := uctSavedBoundReg) (by decide)).trans hboundτ
   have hτeq : uniformEmitIterBody.eval σ = σe := by
     simp [uniformEmitIterBody, σr, σe, eval_seq, hcore]
   refine ⟨σe, hτeq, hrelE, hbe⟩
@@ -244,25 +236,32 @@ lemma uniformEmitIterBody_result_of_post
     (addr + (encodeList encodeLiteral c.lits).length) τ₀ hnext
   have hsaved : (uniformEmitScratchResetProg.eval τ₀) uctSavedBoundReg = N :=
     (uniformEmitScratchResetProg_frame τ₀ (r := uctSavedBoundReg)
-      (by simp [uniformEmitScratchRegs, uctSavedBoundReg, uctPolReg, uctVarReg,
-        uctDoneReg, uctLengthReg, uctRemainingReg, uctPol2Reg, uctVar2Reg,
-        uctPol3Reg, uctVar3Reg, uctCarryPolReg, uctCarryValReg])
-      (by decide) (by decide)).trans hboundτ₀
+      (by decide)).trans hboundτ₀
   refine ⟨uniformEmitScratchResetProg.eval τ₀, ?_, hrelE, hsaved, ?_⟩
   · rw [uniformEmitIterBody, eval_seq, eval_seq, hcore]
   · intro r hr
     have hr25 : 25 ≤ r := (uniformMNat_ge_25 N).trans (by omega)
-    have hrnot : r ∉ uniformEmitScratchRegs := by
+    have hrnot : r ∉ uniformEmitScratchResetReserved := by
       intro hmem
-      have := uniformEmitScratchRegs_mem_le r hmem
-      omega
+      have hmem' : r ∈ uniformEmitScratchRegs ∨ r = uctPosPolReg ∨ r = uctNegPolReg ∨
+          25 ≤ r ∧ r < uniformStartNat := by
+        simpa [uniformEmitScratchResetReserved] using hmem
+      have hbase : 116 ≤ uniformMNat N := by
+        simp [uniformMNat, uniformStartNat, uniformSlackNat, relocateControlGap]
+        omega
+      rcases hmem' with hm | heq | heq | hgap
+      · exact absurd (uniformEmitScratchRegs_mem_le r hm) (by omega)
+      · simp [uctPosPolReg] at heq
+        omega
+      · simp [uctNegPolReg] at heq
+        omega
+      · simp [uniformStartNat, relocateControlGap] at hgap
+        omega
     calc
       (uniformEmitScratchResetProg.eval τ₀) r = τ₀ r :=
-        uniformEmitScratchResetProg_frame τ₀ hrnot (by simp [uctPosPolReg]; omega)
-          (by simp [uctNegPolReg]; omega)
+        uniformEmitScratchResetProg_frame τ₀ hrnot
       _ = (uniformEmitScratchResetProg.eval σ) r := hpost.frame r hr
-      _ = σ r := uniformEmitScratchResetProg_frame σ hrnot (by simp [uctPosPolReg]; omega)
-          (by simp [uctNegPolReg]; omega)
+      _ = σ r := uniformEmitScratchResetProg_frame σ hrnot
 
 /-- Conclusion of the framed outer-iteration step, named so that each clause-shape case
 can be proved separately. -/

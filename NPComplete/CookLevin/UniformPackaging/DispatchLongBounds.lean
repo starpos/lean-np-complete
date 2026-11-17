@@ -779,18 +779,24 @@ lemma uniformEmitIterBody_tmp_bound_of_rel_body_tmp_eq (N : ℕ) (σ : Store) :
     simp only [uniformMNat, uniformStartNat, uniformSlackNat, relocateControlGap,
       uctTmpJ, uctLengthReg, uctDoneReg]
     omega
-  have htmpScratch : uniformMNat N + uctTmpJ ∉ uniformEmitScratchRegs := by
-    simp [uniformEmitScratchRegs, uniformMNat, uniformStartNat, uniformSlackNat,
-      relocateControlGap, uctTmpJ, uctPolReg, uctVarReg, uctDoneReg, uctLengthReg,
-      uctRemainingReg, uctPol2Reg, uctVar2Reg, uctPol3Reg, uctVar3Reg,
-      uctCarryPolReg, uctCarryValReg] at ⊢
-    omega
-  have hpos : uniformMNat N + uctTmpJ ≠ uctPosPolReg := by
-    simp only [uniformMNat, uniformStartNat, uniformSlackNat, relocateControlGap,
-      uctTmpJ, uctPosPolReg]; omega
-  have hneg : uniformMNat N + uctTmpJ ≠ uctNegPolReg := by
-    simp only [uniformMNat, uniformStartNat, uniformSlackNat, relocateControlGap,
-      uctTmpJ, uctNegPolReg]; omega
+  have htmpScratchRes : uniformMNat N + uctTmpJ ∉ uniformEmitScratchResetReserved := by
+    intro hmem
+    have hmem' : uniformMNat N + uctTmpJ ∈ uniformEmitScratchRegs ∨
+        uniformMNat N + uctTmpJ = uctPosPolReg ∨
+        uniformMNat N + uctTmpJ = uctNegPolReg ∨
+        25 ≤ uniformMNat N + uctTmpJ ∧ uniformMNat N + uctTmpJ < uniformStartNat := by
+      simpa [uniformEmitScratchResetReserved] using hmem
+    have hbase : 116 ≤ uniformMNat N := by
+      simp [uniformMNat, uniformStartNat, uniformSlackNat, relocateControlGap]
+      omega
+    rcases hmem' with hm | heq | heq | hgap
+    · exact absurd (uniformEmitScratchRegs_mem_le _ hm) (by omega)
+    · simp [uctPosPolReg] at heq
+      omega
+    · simp [uctNegPolReg] at heq
+      omega
+    · simp [uniformStartNat, relocateControlGap] at hgap
+      omega
   set dispatch := emitClauseDispatchProgAt uctCurJ uctTmpJ uctCursorReg uctPolReg uctVarReg
     uctDoneReg uctLengthReg uctRemainingReg uctPol2Reg uctVar2Reg uctPol3Reg uctVar3Reg
     uctPosPolReg uctNegPolReg uctCarryPolReg uctCarryValReg uctFreshReg uctOuterReg
@@ -806,7 +812,7 @@ lemma uniformEmitIterBody_tmp_bound_of_rel_body_tmp_eq (N : ℕ) (σ : Store) :
         emitClauseProgramAt, σdec, dispatch, eval_seq]
     _ = (emitClauseResetProg uctLengthReg uctDoneReg).eval (dispatch.eval σdec)
           (uniformMNat N + uctTmpJ) :=
-      uniformEmitScratchResetProg_frame _ htmpScratch hpos hneg
+      uniformEmitScratchResetProg_frame _ htmpScratchRes
     _ = dispatch.eval σdec (uniformMNat N + uctTmpJ) :=
       emitClauseResetProg_frame uctLengthReg uctDoneReg _ htmpParser.1 htmpParser.2
 

@@ -109,13 +109,35 @@ def uniformEmitIterBody : Program :=
   .seq uniformEmitScratchResetProg
     (.seq uniformEmitIterCoreBody uniformEmitScratchResetProg)
 
+/-- The region the clause-boundary scratch reset writes: the scratch registers, the
+canonical polarity pair, and the free gap below the input window.  A fresh scratch
+register lands in the gap, so this reservation absorbs scratch-list growth without
+changing the frame below. -/
+def uniformEmitScratchResetReserved : Set ℕ :=
+  {x | x ∈ uniformEmitScratchRegs ∨ x = uctPosPolReg ∨ x = uctNegPolReg ∨
+    x ∈ Set.Ico 25 uniformStartNat}
+
+instance (x : ℕ) : Decidable (x ∈ uniformEmitScratchResetReserved) := by
+  unfold uniformEmitScratchResetReserved
+  infer_instance
+
+lemma uniformEmitScratchResetProg_avoids_reserved :
+    uniformEmitScratchResetProg.Avoids (· ∉ uniformEmitScratchResetReserved) := by
+  have hcert : uniformEmitScratchResetProg.Avoids
+      (fun x : ℕ => x ∉ uniformEmitScratchRegs ∧ x ≠ uctPosPolReg ∧ x ≠ uctNegPolReg ∧
+        ¬ (25 ≤ x ∧ x < uniformStartNat)) := by decide +kernel
+  have hpred : (fun x : ℕ => x ∉ uniformEmitScratchRegs ∧ x ≠ uctPosPolReg ∧
+      x ≠ uctNegPolReg ∧ ¬ (25 ≤ x ∧ x < uniformStartNat)) =
+      (· ∉ uniformEmitScratchResetReserved) := by
+    funext x
+    simp [uniformEmitScratchResetReserved, Set.mem_Ico]
+  rw [← hpred]
+  exact hcert
+
 lemma uniformEmitScratchResetProg_frame (σ : Store) {r : ℕ}
-    (hr : r ∉ uniformEmitScratchRegs) (hp : r ≠ uctPosPolReg)
-    (hn : r ≠ uctNegPolReg) :
+    (hr : r ∉ uniformEmitScratchResetReserved) :
     uniformEmitScratchResetProg.eval σ r = σ r :=
-  (by decide +kernel : uniformEmitScratchResetProg.Avoids
-    (fun x => x ∉ uniformEmitScratchRegs ∧ x ≠ uctPosPolReg ∧ x ≠ uctNegPolReg)).eval_frame
-    σ ⟨hr, hp, hn⟩
+  uniformEmitScratchResetProg_avoids_reserved.eval_frame σ hr
 
 lemma uniformEmitScratchResetProg_values (σ : Store) :
     (uniformEmitScratchResetProg.eval σ) uctPosPolReg = 0 ∧

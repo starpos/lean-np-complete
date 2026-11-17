@@ -211,22 +211,13 @@ lemma uniformEmitScratchResetProg_cnfEmitRel
       uctCarryPolReg uctCarryValReg uctFreshReg uctOuterReg bound tailBound
       base clauses tail pref addr (uniformEmitScratchResetProg.eval σ) := by
   have hcursor := uniformEmitScratchResetProg_frame σ
-    (r := uctCursorReg)
-    (by simp [uniformEmitScratchRegs, uctCursorReg, uctPolReg, uctVarReg,
-      uctDoneReg, uctLengthReg, uctRemainingReg, uctPol2Reg, uctVar2Reg,
-      uctPol3Reg, uctVar3Reg, uctCarryPolReg, uctCarryValReg]) (by decide) (by decide)
+    (r := uctCursorReg) (by decide)
   have houter := uniformEmitScratchResetProg_frame σ
-    (r := uctOuterReg)
-    (by simp [uniformEmitScratchRegs, uctOuterReg, uctPolReg, uctVarReg,
-      uctDoneReg, uctLengthReg, uctRemainingReg, uctPol2Reg, uctVar2Reg,
-      uctPol3Reg, uctVar3Reg, uctCarryPolReg, uctCarryValReg]) (by decide) (by decide)
+    (r := uctOuterReg) (by decide)
   have hfresh := uniformEmitScratchResetProg_frame σ
-    (r := uctFreshReg)
-    (by simp [uniformEmitScratchRegs, uctFreshReg, uctPolReg, uctVarReg,
-      uctDoneReg, uctLengthReg, uctRemainingReg, uctPol2Reg, uctVar2Reg,
-      uctPol3Reg, uctVar3Reg, uctCarryPolReg, uctCarryValReg]) (by decide) (by decide)
+    (r := uctFreshReg) (by decide)
   have hroot := uniformEmitScratchResetProg_frame σ
-    (r := 0) (by decide) (by decide) (by decide)
+    (r := 0) (by decide)
   have hcell : uniformStartNat ≤ M + curJ := by
     have hs := hrel.writer.safe
     omega

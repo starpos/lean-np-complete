@@ -304,32 +304,47 @@ lemma OuterEmitAccounting.clause_input_cells_le_one
     simp [shift, bits, suffix, inputEnd, N, encodeList,
       List.length_append, encodeNat_length] at hend ⊢
     omega
-  have hlow : ∀ r ∈ uniformEmitScratchRegs, r < inputEnd := by
-    intro r hr
-    have hr20 := uniformEmitScratchRegs_mem_le r hr
-    have h25 := uniformAddrNat_ge_25 N
-    simp only [inputEnd]
-    omega
   have hzR : CellsZeroFrom inputEnd (uniformEmitScratchResetProg.eval σ) := by
-    exact cellsZeroFrom_uniformEmitScratchResetProg σ hlow
-      (by have h25 := uniformAddrNat_ge_25 N; simp [uctPosPolReg, inputEnd]; omega)
-      (by have h25 := uniformAddrNat_ge_25 N; simp [uctNegPolReg, inputEnd]; omega)
-      (by simpa [inputEnd] using hzero)
+    refine cellsZeroFrom_uniformEmitScratchResetProg σ ?_ (by simpa [inputEnd] using hzero)
+    refine Set.disjoint_left.2 fun x hx hxi => ?_
+    have hx' : x ∈ uniformEmitScratchRegs ∨ x = uctPosPolReg ∨ x = uctNegPolReg ∨
+        25 ≤ x ∧ x < uniformStartNat := by
+      simpa [uniformEmitScratchResetReserved] using hx
+    have hbase : 119 ≤ uniformAddrNat N := by
+      simp [uniformAddrNat, uniformMNat, uniformSlackNat, uniformStartNat,
+        relocateControlGap, uniformAddrOffset]
+      omega
+    have hxi' : uniformAddrNat N + N ≤ x := by simpa [Set.mem_Ici, inputEnd] using hxi
+    rcases hx' with hm | heq | heq | hgap
+    · exact absurd (uniformEmitScratchRegs_mem_le x hm) (by omega)
+    · simp [uctPosPolReg] at heq
+      omega
+    · simp [uctNegPolReg] at heq
+      omega
+    · simp [uniformStartNat, relocateControlGap] at hgap
+      omega
   have hshift : 25 ≤ shift := by
     have hs0 : uniformStartNat ≤ addr := hrel.start_at_input
-    simp only [shift, uniformStartNat, relocateControlGap] at hs0 ⊢
+    simp only [uniformStartNat, relocateControlGap] at hs0 ⊢
     omega
   have hbitsR : BitsFrom (uniformEmitScratchResetProg.eval σ) shift bits := by
     apply bitsFrom_of_eq_on (hb := hbits)
     intro j hj
     apply uniformEmitScratchResetProg_frame σ
-    · intro hmem
-      have hr20 := uniformEmitScratchRegs_mem_le (shift + j) hmem
+    intro hmem
+    have hmem' : shift + j ∈ uniformEmitScratchRegs ∨ shift + j = uctPosPolReg ∨
+        shift + j = uctNegPolReg ∨ 25 ≤ shift + j ∧ shift + j < uniformStartNat := by
+      simpa [uniformEmitScratchResetReserved] using hmem
+    have hs0 : uniformStartNat ≤ addr := hrel.start_at_input
+    simp only [uniformStartNat, relocateControlGap] at hs0
+    rcases hmem' with hm | heq | heq | hgap
+    · exact absurd (uniformEmitScratchRegs_mem_le (shift + j) hm) (by omega)
+    · simp [shift, uctPosPolReg] at heq
       omega
-    · have : shift + j ≠ uctPosPolReg := by norm_num [uctPosPolReg]; omega
-      exact this
-    · have : shift + j ≠ uctNegPolReg := by norm_num [uctNegPolReg]; omega
-      exact this
+    · simp [shift, uctNegPolReg] at heq
+      omega
+    · simp [shift, uniformStartNat, relocateControlGap] at hgap
+      omega
   have hzD : CellsZeroFrom inputEnd
       ((decodeNatProgramAt uctCursorReg uctLengthReg uctDoneReg uctSavedBoundReg).eval
         (uniformEmitScratchResetProg.eval σ)) := by

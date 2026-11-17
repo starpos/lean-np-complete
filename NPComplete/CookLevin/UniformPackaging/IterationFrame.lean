@@ -676,20 +676,21 @@ lemma uniformEmitIterBody_after_frame_of_rel_three
 lemma uniformEmitIterBody_after_frame_of_rel_scratch_frame
     (r : ℕ) (hrstart : uniformStartNat ≤ r) (s : Store) :
     uniformEmitScratchResetProg.eval s r = s r := by
-  have hs20 : 20 < uniformStartNat := by simp [uniformStartNat, relocateControlGap]
-  have hmem : r ∉ uniformEmitScratchRegs := by
-    intro hm
-    have hm' := uniformEmitScratchRegs_mem_le r hm
-    omega
-  have hp : r ≠ uctPosPolReg := by
-    intro heq
-    subst r
-    norm_num [uctPosPolReg, uniformStartNat, relocateControlGap] at hrstart
-  have hn : r ≠ uctNegPolReg := by
-    intro heq
-    subst r
-    norm_num [uctNegPolReg, uniformStartNat, relocateControlGap] at hrstart
-  exact uniformEmitScratchResetProg_frame s hmem hp hn
+  have hres : r ∉ uniformEmitScratchResetReserved := by
+    intro hmem
+    have hmem' : r ∈ uniformEmitScratchRegs ∨ r = uctPosPolReg ∨ r = uctNegPolReg ∨
+        25 ≤ r ∧ r < uniformStartNat := by
+      simpa [uniformEmitScratchResetReserved] using hmem
+    norm_num [uniformStartNat, relocateControlGap] at hrstart
+    rcases hmem' with hm | heq | heq | hgap
+    · exact absurd (uniformEmitScratchRegs_mem_le r hm) (by omega)
+    · simp [uctPosPolReg] at heq
+      omega
+    · simp [uctNegPolReg] at heq
+      omega
+    · simp [uniformStartNat, relocateControlGap] at hgap
+      omega
+  exact uniformEmitScratchResetProg_frame s hres
 
 /-- Dispatch on the head clause length: the iteration core body does not write above the
     output cursor. -/

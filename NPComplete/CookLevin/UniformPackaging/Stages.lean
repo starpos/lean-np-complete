@@ -140,6 +140,74 @@ end UniformProducerRole
 @[stage_layout] lemma uniformStdLayout_reg_savedBound : uniformStdLayout.reg .savedBound = uctSavedBoundReg := rfl
 @[stage_layout] lemma uniformStdLayout_reg_seen : uniformStdLayout.reg .seen = uctSeenReg := rfl
 
+/-! ## The reserved write region of the clause-boundary scratch reset
+
+The reset zeroes the scratch registers and the canonical polarity pair; as new scratch
+registers appear they land in the free gap below the input window.  The reservation
+therefore contains the whole gap, so growing the scratch list changes neither this
+footprint nor the frame and zero-tail facts derived from it. -/
+
+/-- The scratch roles the clause-boundary reset zeroes. -/
+@[stage_boundary] def uniformEmitScratchResetRoles : Finset UniformProducerRole :=
+  { .pol, .var, .done, .length, .remaining, .pol2, .var2, .pol3, .var3, .carryPol,
+    .carryVal }
+
+/-- The reserved write region of the clause-boundary scratch reset: the scratch roles, the
+canonical polarity pair, and the free gap below the input window. -/
+@[stage_boundary] def uniformEmitScratchResetFoot (R : RegLayout UniformProducerRole) :
+    RegLayout.Foot R :=
+  ⟨uniformEmitScratchResetRoles ∪ { .posPol, .negPol }, Set.Ico R.top uniformStartNat,
+    fun _ ha => ha.1⟩
+
+/-- The low-level reservation of the scratch reset is the denotation of its footprint. -/
+@[stage_boundary] lemma uniformEmitScratchResetFoot_denote :
+    (uniformEmitScratchResetFoot uniformStdLayout).denote =
+      uniformEmitScratchResetReserved := by
+  have himg : ((uniformEmitScratchResetFoot uniformStdLayout).regs.image
+      uniformStdLayout.reg : Finset ℕ) =
+      (uniformEmitScratchRegs.toFinset ∪ {uctPosPolReg, uctNegPolReg}).filter (· < 25) := by
+    decide
+  ext r
+  have hregs : (∃ role ∈ (uniformEmitScratchResetFoot uniformStdLayout).regs,
+      uniformStdLayout.reg role = r) ↔
+      (r ∈ uniformEmitScratchRegs ∨ r = uctPosPolReg ∨ r = uctNegPolReg) ∧ r < 25 := by
+    rw [← Finset.mem_image, himg]
+    simp [Finset.mem_filter, List.mem_toFinset, Finset.mem_insert]
+    intro _
+    exact ⟨fun h => h.elim (fun e => Or.inr (Or.inl e))
+        (fun h' => h'.elim (fun e => Or.inr (Or.inr e)) Or.inl),
+      fun h => h.elim (fun e => Or.inr (Or.inr e))
+        (fun h' => h'.elim Or.inl (fun e => Or.inr (Or.inl e)))⟩
+  rw [RegLayout.Foot.mem_denote, hregs]
+  have hgap : r ∈ (uniformEmitScratchResetFoot uniformStdLayout).mem ↔
+      25 ≤ r ∧ r < uniformStartNat := by
+    simp [uniformEmitScratchResetFoot, uniformStdLayout_top, Set.mem_Ico]
+  rw [hgap]
+  have hmem_iff : r ∈ uniformEmitScratchResetReserved ↔
+      (r ∈ uniformEmitScratchRegs ∨ r = uctPosPolReg ∨ r = uctNegPolReg) ∨
+        (25 ≤ r ∧ r < uniformStartNat) := by
+    simp [uniformEmitScratchResetReserved, or_assoc]
+  rw [hmem_iff]
+  have hlt : r ∈ uniformEmitScratchRegs → r < uniformStartNat := by
+    intro hx
+    have := uniformEmitScratchRegs_mem_le r hx
+    simp [uniformStartNat, relocateControlGap]
+    omega
+  constructor
+  · rintro (⟨ha, _⟩ | hg)
+    · exact Or.inl ha
+    · exact Or.inr hg
+  · rintro (ha | hg)
+    · rcases ha with hm | heq | heq
+      · by_cases h : r < 25
+        · exact Or.inl ⟨Or.inl hm, h⟩
+        · exact Or.inr ⟨by omega, hlt hm⟩
+      · subst heq
+        exact Or.inl ⟨Or.inr (Or.inl rfl), by decide⟩
+      · subst heq
+        exact Or.inl ⟨Or.inr (Or.inr rfl), by decide⟩
+    · exact Or.inr hg
+
 /-! ## The reserved write region of one outer iteration body
 
 The body writes low registers, the writer window and the two control cells; everything at

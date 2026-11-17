@@ -133,16 +133,13 @@ lemma cellsZeroFrom_decodeNatProgramAt
     premise of the short-clause long branch along the real pipeline. -/
 
 lemma cellsZeroFrom_uniformEmitScratchResetProg {n : ℕ} (σ : Store)
-    (hlow : ∀ r ∈ uniformEmitScratchRegs, r < n)
-    (hpos : uctPosPolReg < n) (hneg : uctNegPolReg < n)
+    (hd : Disjoint uniformEmitScratchResetReserved (Set.Ici n))
     (h : CellsZeroFrom n σ) :
     CellsZeroFrom n (uniformEmitScratchResetProg.eval σ) := by
   intro i hi
-  have hnot : i ∉ uniformEmitScratchRegs := by
-    intro hmem
-    have := hlow i hmem
-    omega
-  rw [uniformEmitScratchResetProg_frame σ hnot (by omega) (by omega)]
+  have hnot : i ∉ uniformEmitScratchResetReserved := fun hmem =>
+    Set.disjoint_left.1 hd hmem hi
+  rw [uniformEmitScratchResetProg_frame σ hnot]
   exact h i hi
 
 /-- A tight input window plus the zero tail makes every cell from the window
@@ -393,12 +390,15 @@ lemma uniformEmitIterBody_low_frame_of_core (σ : Store) (r : ℕ)
     simp [uniformEmitScratchRegs] at hmem
     rcases hmem with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
       contradiction
+  have hconcrete : uniformEmitScratchResetProg.Avoids
+      (fun x => x ∉ uniformEmitScratchRegs ∧ x ≠ uctPosPolReg ∧ x ≠ uctNegPolReg) := by
+    decide +kernel
   have hfirst : uniformEmitScratchResetProg.eval σ r = σ r :=
-    uniformEmitScratchResetProg_frame σ hscratch hrpos hrneg
+    hconcrete.eval_frame σ ⟨hscratch, hrpos, hrneg⟩
   have hlast : uniformEmitScratchResetProg.eval
       (uniformEmitIterCoreBody.eval (uniformEmitScratchResetProg.eval σ)) r =
       uniformEmitIterCoreBody.eval (uniformEmitScratchResetProg.eval σ) r :=
-    uniformEmitScratchResetProg_frame _ hscratch hrpos hrneg
+    hconcrete.eval_frame _ ⟨hscratch, hrpos, hrneg⟩
   unfold uniformEmitIterBody
   rw [eval_seq, eval_seq]
   exact hlast.trans (hcore.trans hfirst)
@@ -421,7 +421,7 @@ lemma uniformEmitIterBody_low_frame_of_rel
     (uniformMNat N) uctCurJ uctTmpJ N N base (c :: cs) tail pref addr σ hrel
   have hbr : σr uctSavedBoundReg = N := by
     exact (uniformEmitScratchResetProg_frame σ (r := uctSavedBoundReg)
-      (by decide) (by decide) (by decide)).trans hb
+      (by decide)).trans hb
   have hne : r ≠ uctCursorReg ∧ r ≠ uctPolReg ∧ r ≠ uctVarReg ∧ r ≠ uctDoneReg ∧
       r ≠ uctRemainingReg ∧ r ≠ uctPol2Reg ∧ r ≠ uctVar2Reg ∧ r ≠ uctPol3Reg ∧
       r ≠ uctVar3Reg ∧ r ≠ uctCarryPolReg ∧ r ≠ uctCarryValReg ∧ r ≠ uctPosPolReg ∧
