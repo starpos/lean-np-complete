@@ -206,10 +206,6 @@ lemma uniform_startup_frame_ge (φ : CNF) (σ : Store)
   set start := uniformStartNat
   have hMge : 100 ≤ M := by
     simp [M, uniformMNat, uniformStartNat, uniformSlackNat, relocateControlGap]
-  have hregs : uctCurJ = 1 ∧ uctTmpJ = 2 ∧ uctFreshReg = 9 ∧ uctCountReg = 10 ∧
-      uctCursorReg = 1 ∧ uctOuterReg = 5 ∧ uctDoneReg = 4 := by
-    refine ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
-  obtain ⟨hcurJ1, htmpJ2, hfresh9, hcount10, hcursor1, houter5, hdone4⟩ := hregs
   have hrew := uniform_rewind_eval φ σ hN hbase hbits
   set σr :=
     (secondPassRewindProgramAt uctCursorReg uctInputBaseReg uctOuterReg uctDoneReg
@@ -232,10 +228,10 @@ lemma uniform_startup_frame_ge (φ : CNF) (σ : Store)
       (by simp [start, uniformStartNat, relocateControlGap]) (uniform_layout_start_lt_M N)
   have hnumI : σi uctFreshReg = (toThreeCNF φ).numVars :=
     (ctlAssign_eval_diff uctCurJ uniformStartE σr uctFreshReg
-      (by rw [h0r, hcurJ1, hfresh9]; omega)).trans hnumR
+      (by rw [h0r]; simp only [uctCurJ, uctFreshReg]; omega)).trans hnumR
   have hcountI : σi uctCountReg = (toThreeCNF φ).clauses.length :=
     (ctlAssign_eval_diff uctCurJ uniformStartE σr uctCountReg
-      (by rw [h0r, hcurJ1, hcount10]; omega)).trans hcountR
+      (by rw [h0r]; simp only [uctCurJ, uctCountReg]; omega)).trans hcountR
   have hroom := uniform_header_room φ
   have hseq :
       (secondPassStartupProgramAt uctCursorReg uctInputBaseReg uctOuterReg
@@ -251,13 +247,14 @@ lemma uniform_startup_frame_ge (φ : CNF) (σ : Store)
     hsInit (by simpa [List.length_nil] using hroom) hr
   have hctl : σi r = σr r := by
     apply ctlAssign_eval_diff uctCurJ uniformStartE σr r
-    rw [h0r, hcurJ1]
+    rw [h0r]
+    have hlt := uniform_cur_j_bounds.2
     omega
   have hrewFrame : σr r = σ r := by
     refine hrew.2.2.2 r ?_ ?_ ?_
-    · rw [hcursor1]; omega
-    · rw [houter5]; omega
-    · rw [hdone4]; omega
+    · simp only [uctCursorReg]; omega
+    · simp only [uctOuterReg]; omega
+    · simp only [uctDoneReg]; omega
   rw [hseq]
   exact hwriter.trans (hctl.trans hrewFrame)
 
@@ -345,9 +342,7 @@ lemma uniformProducerResetStore_cellsZeroFrom (φ : CNF) :
     refine cellsZeroFrom_of_frame ?_ harena
     intro r hr
     have hlt : uniformMNat (encodeCNF φ).length + uctTmpJ < r := by
-      have htmp2 : uctTmpJ = 2 := rfl
-      have hC3 : uniformAddrNat (encodeCNF φ).length =
-          uniformMNat (encodeCNF φ).length + 3 := rfl
+      have habove := uniform_layout_inputAbove (encodeCNF φ).length
       have hr' : uniformAddrNat (encodeCNF φ).length + (encodeCNF φ).length ≤ r := hr
       omega
     have hstartFrame := uniform_startup_frame_ge φ σa hpre.1 hpre.2.1 hpre.2.2.1

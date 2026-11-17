@@ -249,7 +249,8 @@ lemma uniformEmitResetProg_frame (σ : Store) {r : ℕ}
 
 lemma uniform_layout_inputAbove (N : ℕ) :
     uniformMNat N + uctTmpJ < uniformAddrNat N := by
-  simp [uctTmpJ, uniformMNat_add_two_lt_addr N]
+  simp only [uctTmpJ, uniformAddrNat, uniformAddrOffset]
+  omega
 
 lemma uniform_layout_start_lt_M (N : ℕ) :
     uniformStartNat < uniformMNat N + uctCurJ := by

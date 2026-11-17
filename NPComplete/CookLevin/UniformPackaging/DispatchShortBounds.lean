@@ -286,8 +286,7 @@ lemma uniform_emit_dispatch_base_facts (N base outer addr : ℕ)
     omega
   have hstatic : uniformMNat N + uctCurJ ≤ K ∧ uniformMNat N + uctTmpJ ≤ K ∧
       uctCurJ ≤ K ∧ uctTmpJ ≤ K := by
-    have hc1 : uctCurJ = 1 := rfl
-    have ht2 : uctTmpJ = 2 := rfl
+    have hlt := uniform_cur_j_bounds.2
     omega
   have hidx : (uctCursorReg ≤ K ∧ uctPolReg ≤ K ∧ uctVarReg ≤ K ∧ uctDoneReg ≤ K ∧
       uctLengthReg ≤ K ∧ uctRemainingReg ≤ K ∧ uctPol2Reg ≤ K ∧ uctVar2Reg ≤ K ∧
@@ -348,15 +347,12 @@ lemma uniformEmitDispatchPrologue_of_prep
     (hstore : StoreValuesLe (uniformEmitLongValueEnvelope N) σdec) :
     UniformEmitDispatchPrologue N σdec := by
   have hK25 : 25 ≤ uniformEmitLongValueEnvelope N := by
-    have hgap : relocateControlGap = 100 := rfl
-    have hc1 : uctCurJ = 1 := rfl
-    simp only [uniformEmitLongValueEnvelope, uniformEmitTightEnvelope, uniformMNat,
-      uniformStartNat, uniformSlackNat] at ⊢
+    simp only [uniformEmitLongValueEnvelope, uniformEmitTightEnvelope]
     omega
   have hMK : uniformMNat N + uctTmpJ ≤ uniformEmitLongValueEnvelope N := by
-    have hc1 : uctCurJ = 1 := rfl
-    have ht : uctTmpJ = 2 := rfl
-    simp only [uniformEmitLongValueEnvelope, uniformEmitTightEnvelope] at ⊢
+    have habove := uniform_layout_inputAbove N
+    have hend := uniform_split_tail_input_end_le_tight N
+    have htl := uniformEmitTightEnvelope_le_long_value_envelope N
     omega
   obtain ⟨hroot, hq0, hstatic, hidx⟩ :=
     uniform_emit_dispatch_base_facts N base outer addr ls rest pref σr σdec hprep hK25 hMK
