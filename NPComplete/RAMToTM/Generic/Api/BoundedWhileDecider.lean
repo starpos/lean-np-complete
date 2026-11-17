@@ -255,15 +255,19 @@ lemma fullProgram_pc_no_return (p : Program) (outReg : ℕ) (t : RAM)
     rw [heq, hrun2, run_halted _ hcur2, hpc2]
     omega
 
-/-- Confinement for the `fullProgram`-labelled run: given *any* completion witness `k` (a step
-    count at which the PC lands exactly on the `compile p 0 0`/`outputLoad` boundary), every
-    earlier step's PC stays strictly inside `compile p 0 0`'s segment. Combines the static
-    jump-range fact (`compile_targets_in`) with the no-return fact via a least-counterexample
-    argument, so it needs neither a bare-vs-full trajectory comparison nor a redo of
-    `compile_exec`'s own induction (module comment above). -/
-lemma fullProgram_run_confined (p : Program) (outReg : ℕ) (R : RAM)
-    (hprog : R.program = fullProgram p outReg) (hpc0 : R.pc = 0) (k : ℕ)
-    (hk : (run k R).pc = codeLenP p) :
+/-- Confinement for a run labelled by a program `prog` that carries `compile p 0 0` as its
+    prefix segment at `0` and never returns to the `codeLenP p` boundary once left: given *any*
+    completion witness `k` (a step count at which the PC lands exactly on the
+    `compile p 0 0`/`outputLoad` boundary), every earlier step's PC stays strictly inside
+    `compile p 0 0`'s segment. Combines the static jump-range fact (`compile_targets_in`) with
+    the no-return fact via a least-counterexample argument, so it needs neither a bare-vs-full
+    trajectory comparison nor a redo of `compile_exec`'s own induction (module comment above). -/
+lemma run_confined_of_segment_and_no_return (p : Program) (prog : List Instruction) (R : RAM)
+    (hprog : R.program = prog) (hpc0 : R.pc = 0)
+    (hseg : SegmentAt prog 0 (compile p 0 0))
+    (hnoreturn : ∀ t : RAM, t.program = prog → t.pc = codeLenP p → ∀ m, 0 < m →
+      (run m t).pc ≠ codeLenP p)
+    (k : ℕ) (hk : (run k R).pc = codeLenP p) :
     ∀ j, j < k → (run j R).pc < codeLenP p := by
   by_contra hcon
   simp only [not_forall, not_lt] at hcon
@@ -273,20 +277,20 @@ lemma fullProgram_run_confined (p : Program) (outReg : ℕ) (R : RAM)
   have hspec := Nat.find_spec hex
   rw [← hj0'def] at hspec
   obtain ⟨hj0'lt, hj0'ge⟩ := hspec
-  have hrunprog : ∀ i, (run i R).program = fullProgram p outReg := by
+  have hrunprog : ∀ i, (run i R).program = prog := by
     intro i; rw [run_program, hprog]
   rcases Nat.eq_zero_or_pos j0' with hz | hpos
   · have hpceq : R.pc = codeLenP p := by
       have := hj0'ge; rw [hz, run_zero, hpc0] at this; omega
-    exact (fullProgram_pc_no_return p outReg R hprog hpceq k (by omega)) hk
+    exact (hnoreturn R hprog hpceq k (by omega)) hk
   · have hmin : ¬ (j0' - 1 < k ∧ codeLenP p ≤ (run (j0' - 1) R).pc) :=
       Nat.find_min hex (by omega)
     have hlt' : (run (j0' - 1) R).pc < codeLenP p := by
       by_contra h; exact hmin ⟨by omega, by omega⟩
-    have hseg : SegmentAt (run (j0' - 1) R).program 0 (compile p 0 0) := by
-      rw [hrunprog]; exact segmentAt_fullProgram_compile p outReg
+    have hseg' : SegmentAt (run (j0' - 1) R).program 0 (compile p 0 0) := by
+      rw [hrunprog]; exact hseg
     have hstep := step_confined (s := run (j0' - 1) R) (start := 0) (len := codeLenP p)
-      (code := compile p 0 0) hseg (compile_length p 0 0) (compile_targets_in p 0 0)
+      (code := compile p 0 0) hseg' (compile_length p 0 0) (compile_targets_in p 0 0)
       (by omega) (by omega)
     have hj0eq : (run j0' R).pc = codeLenP p := by
       have hstepeq : step (run (j0' - 1) R) = run j0' R := by
@@ -295,7 +299,7 @@ lemma fullProgram_run_confined (p : Program) (outReg : ℕ) (R : RAM)
         exact hsr.symm
       rw [hstepeq] at hstep
       omega
-    have hnr := fullProgram_pc_no_return p outReg (run j0' R) (hrunprog j0') hj0eq
+    have hnr := hnoreturn (run j0' R) (hrunprog j0') hj0eq
       (k - j0') (by omega)
     apply hnr
     have heq : run (k - j0') (run j0' R) = run k R := by
@@ -304,51 +308,74 @@ lemma fullProgram_run_confined (p : Program) (outReg : ℕ) (R : RAM)
       omega
     rw [heq, hk]
 
-/-- State-agreement: `compiledInputRAM` (bare) and `compiledInputFullRAM` (full) start with
-    identical `regs`/`mem`/`pc`/`cost` and differ only in `.program` (bare vs. `fullProgram`).
-    Given a full-run completion witness `k`, `fullProgram_run_confined` keeps `full`'s PC
-    strictly inside the shared `compile p 0 0` prefix for every `j < k`, so both runs read the
-    same `.current` there (`segmentAt_self`/`segmentAt_fullProgram_compile` place the *same*
-    code at the same offset) and `step_congr` propagates agreement one step at a time. -/
-lemma compiledInputRAM_full_agree (p : Program) (outReg : ℕ) (bits : Bits) (k : ℕ)
-    (hk : (run k (compiledInputFullRAM p outReg bits)).pc = codeLenP p) :
+/-- Confinement for the `fullProgram`-labelled run: `fullProgram` carries `compile p 0 0` as its
+    prefix segment (`segmentAt_fullProgram_compile`) and never returns to the boundary
+    (`fullProgram_pc_no_return`), so `run_confined_of_segment_and_no_return` applies. -/
+lemma fullProgram_run_confined (p : Program) (outReg : ℕ) (R : RAM)
+    (hprog : R.program = fullProgram p outReg) (hpc0 : R.pc = 0) (k : ℕ)
+    (hk : (run k R).pc = codeLenP p) :
+    ∀ j, j < k → (run j R).pc < codeLenP p :=
+  run_confined_of_segment_and_no_return p (fullProgram p outReg) R hprog hpc0
+    (segmentAt_fullProgram_compile p outReg) (fullProgram_pc_no_return p outReg) k hk
+
+/-- State-agreement between `compiledInputRAM` (bare) and a variant RAM `Q` whose `regs`/`mem`/
+    `pc`/`cost` start identical to bare's (they may differ only in `.program`). Given a completion
+    witness `k` for `Q`, confinement keeps `Q`'s PC strictly inside the shared `compile p 0 0`
+    prefix for every `j < k`, so both runs read the same `.current` there (`segmentAt_self` and
+    `hseg` place the *same* code at the same offset) and `step_congr` propagates agreement one
+    step at a time. -/
+lemma compiledInputRAM_agree_of_confinement (p : Program) (bits : Bits) (Q : RAM) (k : ℕ)
+    (hinit : (compiledInputRAM p bits).regs = Q.regs ∧ (compiledInputRAM p bits).mem = Q.mem ∧
+      (compiledInputRAM p bits).pc = Q.pc ∧ (compiledInputRAM p bits).cost = Q.cost)
+    (hseg : SegmentAt Q.program 0 (compile p 0 0))
+    (hconfined : ∀ j, j < k → (run j Q).pc < codeLenP p) :
     ∀ j, j ≤ k →
-      (run j (compiledInputRAM p bits)).regs = (run j (compiledInputFullRAM p outReg bits)).regs ∧
-      (run j (compiledInputRAM p bits)).mem = (run j (compiledInputFullRAM p outReg bits)).mem ∧
-      (run j (compiledInputRAM p bits)).pc = (run j (compiledInputFullRAM p outReg bits)).pc ∧
-      (run j (compiledInputRAM p bits)).cost = (run j (compiledInputFullRAM p outReg bits)).cost := by
+      (run j (compiledInputRAM p bits)).regs = (run j Q).regs ∧
+      (run j (compiledInputRAM p bits)).mem = (run j Q).mem ∧
+      (run j (compiledInputRAM p bits)).pc = (run j Q).pc ∧
+      (run j (compiledInputRAM p bits)).cost = (run j Q).cost := by
   intro j
   induction j with
-  | zero => intro _; exact ⟨rfl, rfl, rfl, rfl⟩
+  | zero => intro _; exact hinit
   | succ j ih =>
       intro hjk
       obtain ⟨hr, hm, hp, hco⟩ := ih (by omega)
-      have hconf := fullProgram_run_confined p outReg (compiledInputFullRAM p outReg bits)
-        rfl rfl k hk j (by omega)
+      have hconf := hconfined j (by omega)
       have hpb : (run j (compiledInputRAM p bits)).pc < codeLenP p := by rw [hp]; exact hconf
       have hsegB : SegmentAt (run j (compiledInputRAM p bits)).program 0 (compile p 0 0) := by
         rw [run_program]; exact segmentAt_self (compile p 0 0)
-      have hsegF : SegmentAt (run j (compiledInputFullRAM p outReg bits)).program 0
-          (compile p 0 0) := by
-        rw [run_program]; exact segmentAt_fullProgram_compile p outReg
+      have hsegF : SegmentAt (run j Q).program 0 (compile p 0 0) := by
+        rw [run_program]; exact hseg
       have hcurB : (run j (compiledInputRAM p bits)).current =
           (compile p 0 0).getD (run j (compiledInputRAM p bits)).pc Instruction.halt := by
         rw [current_eq_getD]
         have := segment_getD hsegB (by rw [compile_length]; exact hpb)
         rwa [show (0:ℕ) + (run j (compiledInputRAM p bits)).pc
           = (run j (compiledInputRAM p bits)).pc from by omega] at this
-      have hcurF : (run j (compiledInputFullRAM p outReg bits)).current =
-          (compile p 0 0).getD (run j (compiledInputFullRAM p outReg bits)).pc Instruction.halt := by
+      have hcurF : (run j Q).current = (compile p 0 0).getD (run j Q).pc Instruction.halt := by
         rw [current_eq_getD]
         have := segment_getD hsegF (by rw [compile_length]; exact hconf)
-        rwa [show (0:ℕ) + (run j (compiledInputFullRAM p outReg bits)).pc
-          = (run j (compiledInputFullRAM p outReg bits)).pc from by omega] at this
-      have hcur : (run j (compiledInputRAM p bits)).current =
-          (run j (compiledInputFullRAM p outReg bits)).current := by
+        rwa [show (0:ℕ) + (run j Q).pc = (run j Q).pc from by omega] at this
+      have hcur : (run j (compiledInputRAM p bits)).current = (run j Q).current := by
         rw [hcurB, hcurF, hp]
       obtain ⟨hr', hm', hp', hco'⟩ := step_congr hcur hr hm hp hco
       rw [run_succ_right, run_succ_right]
       exact ⟨hr', hm', hp', hco'⟩
+
+/-- State-agreement: `compiledInputRAM` (bare) and `compiledInputFullRAM` (full) start with
+    identical `regs`/`mem`/`pc`/`cost` and differ only in `.program` (bare vs. `fullProgram`);
+    `compiledInputRAM_agree_of_confinement` applies with `segmentAt_fullProgram_compile` and
+    `fullProgram_run_confined`. -/
+lemma compiledInputRAM_full_agree (p : Program) (outReg : ℕ) (bits : Bits) (k : ℕ)
+    (hk : (run k (compiledInputFullRAM p outReg bits)).pc = codeLenP p) :
+    ∀ j, j ≤ k →
+      (run j (compiledInputRAM p bits)).regs = (run j (compiledInputFullRAM p outReg bits)).regs ∧
+      (run j (compiledInputRAM p bits)).mem = (run j (compiledInputFullRAM p outReg bits)).mem ∧
+      (run j (compiledInputRAM p bits)).pc = (run j (compiledInputFullRAM p outReg bits)).pc ∧
+      (run j (compiledInputRAM p bits)).cost = (run j (compiledInputFullRAM p outReg bits)).cost :=
+  compiledInputRAM_agree_of_confinement p bits (compiledInputFullRAM p outReg bits) k
+    ⟨rfl, rfl, rfl, rfl⟩ (segmentAt_fullProgram_compile p outReg)
+    (fullProgram_run_confined p outReg (compiledInputFullRAM p outReg bits) rfl rfl k hk)
 
 /-- Bare and full agree on `.current` too at every step *before* completion (`j < k`, so
     confinement still applies): the same segment argument `compiledInputRAM_full_agree`'s

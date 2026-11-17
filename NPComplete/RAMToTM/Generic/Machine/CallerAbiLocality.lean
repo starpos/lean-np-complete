@@ -111,98 +111,30 @@ lemma abiProgram_pc_no_return (p : Program) (outReg : ℕ) (t : RAM)
     rw [heq, run_halted _ hcur8, h8.1, hpc]
     omega
 
-/-- Confinement for the `abiProgram`-labelled run: given any completion witness `k` (a step
-    count at which the PC lands on the `compile p 0 0`/`outputLoad` boundary), every earlier
-    step's PC stays strictly inside `compile p 0 0`'s segment. The proof follows the same
-    confinement argument as `fullProgram_run_confined`, using `abiProgram_pc_no_return`. -/
+/-- Confinement for the `abiProgram`-labelled run: `abiProgram` carries `compile p 0 0` as its
+    prefix segment (`segmentAt_abiProgram_compile`) and never returns to the boundary
+    (`abiProgram_pc_no_return`), so `run_confined_of_segment_and_no_return` applies. -/
 lemma abiProgram_run_confined (p : Program) (outReg : ℕ) (R : RAM)
     (hprog : R.program = abiProgram p outReg) (hpc0 : R.pc = 0) (k : ℕ)
     (hk : (run k R).pc = codeLenP p) :
-    ∀ j, j < k → (run j R).pc < codeLenP p := by
-  by_contra hcon
-  simp only [not_forall, not_lt] at hcon
-  obtain ⟨j0, hj0lt, hj0ge⟩ := hcon
-  have hex : ∃ j, j < k ∧ codeLenP p ≤ (run j R).pc := ⟨j0, hj0lt, hj0ge⟩
-  set j0' := Nat.find hex with hj0'def
-  have hspec := Nat.find_spec hex
-  rw [← hj0'def] at hspec
-  obtain ⟨hj0'lt, hj0'ge⟩ := hspec
-  have hrunprog : ∀ i, (run i R).program = abiProgram p outReg := by
-    intro i; rw [run_program, hprog]
-  rcases Nat.eq_zero_or_pos j0' with hz | hpos
-  · have hpceq : R.pc = codeLenP p := by
-      have := hj0'ge; rw [hz, run_zero, hpc0] at this; omega
-    exact (abiProgram_pc_no_return p outReg R hprog hpceq k (by omega)) hk
-  · have hmin : ¬ (j0' - 1 < k ∧ codeLenP p ≤ (run (j0' - 1) R).pc) :=
-      Nat.find_min hex (by omega)
-    have hlt' : (run (j0' - 1) R).pc < codeLenP p := by
-      by_contra h; exact hmin ⟨by omega, by omega⟩
-    have hseg : SegmentAt (run (j0' - 1) R).program 0 (compile p 0 0) := by
-      rw [hrunprog]; exact segmentAt_abiProgram_compile p outReg
-    have hstep := step_confined (s := run (j0' - 1) R) (start := 0) (len := codeLenP p)
-      (code := compile p 0 0) hseg (compile_length p 0 0) (compile_targets_in p 0 0)
-      (by omega) (by omega)
-    have hj0eq : (run j0' R).pc = codeLenP p := by
-      have hstepeq : step (run (j0' - 1) R) = run j0' R := by
-        have hsr : run (j0' - 1 + 1) R = step (run (j0' - 1) R) := run_succ_right (j0' - 1) R
-        rw [show j0' - 1 + 1 = j0' from by omega] at hsr
-        exact hsr.symm
-      rw [hstepeq] at hstep
-      omega
-    have hnr := abiProgram_pc_no_return p outReg (run j0' R) (hrunprog j0') hj0eq
-      (k - j0') (by omega)
-    apply hnr
-    have heq : run (k - j0') (run j0' R) = run k R := by
-      rw [← run_add]
-      congr 1
-      omega
-    rw [heq, hk]
+    ∀ j, j < k → (run j R).pc < codeLenP p :=
+  run_confined_of_segment_and_no_return p (abiProgram p outReg) R hprog hpc0
+    (segmentAt_abiProgram_compile p outReg) (abiProgram_pc_no_return p outReg) k hk
 
 /-- State-agreement: `compiledInputRAM` (bare) and `compiledInputAbiRAM` (ABI) start with
-    identical `regs`/`mem`/`pc`/`cost` and differ only in `.program`. Given an ABI-run completion
-    witness `k`, `abiProgram_run_confined` keeps `abi`'s PC strictly inside the shared
-    `compile p 0 0` prefix for every `j < k`, so both runs read the same `.current` there and
-    `step_congr` propagates agreement one step at a time. Mirrors
-    `compiledInputRAM_full_agree`. -/
+    identical `regs`/`mem`/`pc`/`cost` and differ only in `.program`;
+    `compiledInputRAM_agree_of_confinement` applies with `segmentAt_abiProgram_compile` and
+    `abiProgram_run_confined`. Mirrors `compiledInputRAM_full_agree`. -/
 lemma compiledInputRAM_abi_agree (p : Program) (outReg : ℕ) (bits : Bits) (k : ℕ)
     (hk : (run k (compiledInputAbiRAM p outReg bits)).pc = codeLenP p) :
     ∀ j, j ≤ k →
       (run j (compiledInputRAM p bits)).regs = (run j (compiledInputAbiRAM p outReg bits)).regs ∧
       (run j (compiledInputRAM p bits)).mem = (run j (compiledInputAbiRAM p outReg bits)).mem ∧
       (run j (compiledInputRAM p bits)).pc = (run j (compiledInputAbiRAM p outReg bits)).pc ∧
-      (run j (compiledInputRAM p bits)).cost = (run j (compiledInputAbiRAM p outReg bits)).cost := by
-  intro j
-  induction j with
-  | zero => intro _; exact ⟨rfl, rfl, rfl, rfl⟩
-  | succ j ih =>
-      intro hjk
-      obtain ⟨hr, hm, hp, hco⟩ := ih (by omega)
-      have hconf := abiProgram_run_confined p outReg (compiledInputAbiRAM p outReg bits)
-        rfl rfl k hk j (by omega)
-      have hpb : (run j (compiledInputRAM p bits)).pc < codeLenP p := by rw [hp]; exact hconf
-      have hsegB : SegmentAt (run j (compiledInputRAM p bits)).program 0 (compile p 0 0) := by
-        rw [run_program]; exact segmentAt_self (compile p 0 0)
-      have hsegF : SegmentAt (run j (compiledInputAbiRAM p outReg bits)).program 0
-          (compile p 0 0) := by
-        rw [run_program]; exact segmentAt_abiProgram_compile p outReg
-      have hcurB : (run j (compiledInputRAM p bits)).current =
-          (compile p 0 0).getD (run j (compiledInputRAM p bits)).pc Instruction.halt := by
-        rw [current_eq_getD]
-        have := segment_getD hsegB (by rw [compile_length]; exact hpb)
-        rwa [show (0:ℕ) + (run j (compiledInputRAM p bits)).pc
-          = (run j (compiledInputRAM p bits)).pc from by omega] at this
-      have hcurF : (run j (compiledInputAbiRAM p outReg bits)).current =
-          (compile p 0 0).getD (run j (compiledInputAbiRAM p outReg bits)).pc Instruction.halt := by
-        rw [current_eq_getD]
-        have := segment_getD hsegF (by rw [compile_length]; exact hconf)
-        rwa [show (0:ℕ) + (run j (compiledInputAbiRAM p outReg bits)).pc
-          = (run j (compiledInputAbiRAM p outReg bits)).pc from by omega] at this
-      have hcur : (run j (compiledInputRAM p bits)).current =
-          (run j (compiledInputAbiRAM p outReg bits)).current := by
-        rw [hcurB, hcurF, hp]
-      obtain ⟨hr', hm', hp', hco'⟩ := step_congr hcur hr hm hp hco
-      rw [run_succ_right, run_succ_right]
-      exact ⟨hr', hm', hp', hco'⟩
+      (run j (compiledInputRAM p bits)).cost = (run j (compiledInputAbiRAM p outReg bits)).cost :=
+  compiledInputRAM_agree_of_confinement p bits (compiledInputAbiRAM p outReg bits) k
+    ⟨rfl, rfl, rfl, rfl⟩ (segmentAt_abiProgram_compile p outReg)
+    (abiProgram_run_confined p outReg (compiledInputAbiRAM p outReg bits) rfl rfl k hk)
 
 /-- Bare and ABI agree on `.current` too at every step *before* completion (`j < k`) — the same
     segment argument `compiledInputRAM_abi_agree`'s inductive step uses, exposed standalone for
