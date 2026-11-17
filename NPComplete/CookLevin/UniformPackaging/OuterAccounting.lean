@@ -406,6 +406,62 @@ lemma cnfEmitRel_uniform_values_le_tight_envelope (φ : CNF)
   exact cnfEmitRel_named_values_le hrel _ (by omega) (by omega) (by omega)
     hpref
 
+/-- WHY: the scratch gap below the input window is written only with small
+constants, so the tight store-value bound reaches it through value bounds and
+the core frame, without a write-set frame over the gap. -/
+lemma uniformEmitIterBody_gap_values_le
+    (N K : ℕ) (c : Clause) (cs : List Clause) (tail pref : Bits) (addr base : ℕ)
+    (σ τ : Store) (hτ : uniformEmitIterBody.eval σ = τ)
+    (hrel : CNFEmitRel (uniformMNat N) uctCurJ uctTmpJ uniformStartNat
+      uctCursorReg uctPolReg uctVarReg uctDoneReg uctLengthReg uctRemainingReg
+      uctPol2Reg uctVar2Reg uctPol3Reg uctVar3Reg uctPosPolReg uctNegPolReg
+      uctCarryPolReg uctCarryValReg uctFreshReg uctOuterReg N N base
+      (c :: cs) tail pref addr σ)
+    (hb : σ uctSavedBoundReg = N) (hK1 : 1 ≤ K) (hσ : StoreValuesLe K σ) :
+    ∀ g, 25 ≤ g → g < uniformStartNat → τ g ≤ K := by
+  intro g hg25 hgtop
+  rw [← hτ]
+  have heq : uniformEmitIterBody.eval σ =
+      uniformEmitScratchResetProg.eval
+        (uniformEmitIterCoreBody.eval (uniformEmitScratchResetProg.eval σ)) := by
+    simp [uniformEmitIterBody, eval_seq]
+  rw [heq]
+  have h1 : ValuesLeOn K (Set.Ico 25 uniformStartNat) (uniformEmitScratchResetProg.eval σ) :=
+    valuesLeOn_uniformEmitScratchResetProg K σ (Set.Ico 25 uniformStartNat) hK1
+      (valuesLeOn_of_storeValuesLe hσ)
+  have hrelr := uniformEmitScratchResetProg_cnfEmitRel
+    (uniformMNat N) uctCurJ uctTmpJ N N base (c :: cs) tail pref addr σ hrel
+  have hbr : uniformEmitScratchResetProg.eval σ uctSavedBoundReg = N :=
+    (uniformEmitScratchResetProg_frame σ (r := uctSavedBoundReg) (by decide)).trans hb
+  have hcore : ∀ a, 25 ≤ a → a < uniformStartNat →
+      uniformEmitIterCoreBody.eval (uniformEmitScratchResetProg.eval σ) a =
+        uniformEmitScratchResetProg.eval σ a := by
+    intro a ha25 hatop
+    have hnot : ¬ LongClauseLowWriteSet uctCursorReg uctPolReg uctVarReg uctDoneReg
+        uctRemainingReg uctPol2Reg uctVar2Reg uctPol3Reg uctVar3Reg uctCarryPolReg
+        uctCarryValReg uctPosPolReg uctFreshReg uctLengthReg uctOuterReg uctNegPolReg a := by
+      intro h
+      simp [LongClauseLowWriteSet, uctCursorReg, uctPolReg, uctVarReg, uctDoneReg,
+        uctRemainingReg, uctPol2Reg, uctVar2Reg, uctPol3Reg, uctVar3Reg, uctCarryPolReg,
+        uctCarryValReg, uctPosPolReg, uctFreshReg, uctLengthReg, uctOuterReg,
+        uctNegPolReg] at h
+      rcases h with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+      all_goals omega
+    exact uniformEmitIterCoreBody_low_frame_of_rel N c cs tail pref addr base
+      (uniformEmitScratchResetProg.eval σ) hrelr hbr a hatop hnot
+  have h2 : ValuesLeOn K (Set.Ico 25 uniformStartNat)
+      (uniformEmitIterCoreBody.eval (uniformEmitScratchResetProg.eval σ)) := by
+    intro a ha
+    rw [hcore a ha.1 ha.2]
+    exact h1 a ha
+  have hfin : ValuesLeOn K (Set.Ico 25 uniformStartNat)
+      (uniformEmitScratchResetProg.eval
+        (uniformEmitIterCoreBody.eval (uniformEmitScratchResetProg.eval σ))) :=
+    valuesLeOn_uniformEmitScratchResetProg K
+      (uniformEmitIterCoreBody.eval (uniformEmitScratchResetProg.eval σ))
+      (Set.Ico 25 uniformStartNat) hK1 h2
+  exact valuesLeOn_le hfin (Set.mem_Ico.mpr ⟨hg25, hgtop⟩)
+
 /-- Under the relation, accounting, store-bound, and frame hypotheses, one
 outer-loop body step preserves the tight store-value bound. -/
 lemma uniformEmitIterBody_tight_of_outer_frames
@@ -452,13 +508,14 @@ lemma uniformEmitIterBody_tight_of_outer_frames
     (addr + (encodeList encodeLiteral c.lits).length)
     (clauseToThree base c.lits).2 τ hrelτ hacc'
   have hframeLow : ∀ r, r < uniformStartNat →
-      ¬ LongClauseLowWriteSet uctCursorReg uctPolReg uctVarReg uctDoneReg
-        uctRemainingReg uctPol2Reg uctVar2Reg uctPol3Reg uctVar3Reg uctCarryPolReg
-        uctCarryValReg uctPosPolReg uctFreshReg uctLengthReg uctOuterReg uctNegPolReg r →
+      ¬ UniformEmitIterBodyLowFrameExcluded r →
       τ r = σ r := by
     intro r hr hnot
     rw [← hτ]
-    exact uniformEmitIterBody_low_frame_of_rel N c cs tail pref addr base σ hrel hb r hr hnot
+    exact uniformEmitIterBody_low_frame_of_rel N c cs tail pref addr base σ hrel hb r hr
+      (fun h => hnot (Or.inl h))
+  have hgap := uniformEmitIterBody_gap_values_le N K c cs tail pref addr base σ τ hτ hrel
+    hb hK1 hσ
   have hbase0 := OuterEmitAccounting.fresh_le_numVars φ
     (uniformAddrNat N + φ.clauses.length + 1)
     (encodeNat (toThreeCNF φ).numVars ++ encodeNat (toThreeCNF φ).clauses.length)
@@ -484,7 +541,7 @@ lemma uniformEmitIterBody_tight_of_outer_frames
     (pref ++ encodeThreeClausesPayload (clauseToThree base c.lits).1)
     (addr + (encodeList encodeLiteral c.lits).length)
     (clauseToThree base c.lits).2 σ τ hτ hrelτ hK1 hσ
-     hvals.1 hvals.2.1 hvals.2.2.1 hvals.2.2.2.2.2.2.2 hframeLow htmp hafter
+     hvals.1 hvals.2.1 hvals.2.2.1 hvals.2.2.2.2.2.2.2 hframeLow hgap htmp hafter
 
 lemma uniform_emit_outer_writer_room (φ : CNF) (consumed : List Clause)
     (c : Clause) (cs : List Clause) (base : ℕ) (pref : Bits) (addr : ℕ)

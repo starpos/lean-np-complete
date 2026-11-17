@@ -279,6 +279,30 @@ def LongClauseLowWriteSet (cursorReg polReg varReg doneReg remainingReg
   r = var3Reg ∨ r = carryPolReg ∨ r = carryValReg ∨ r = posPolReg ∨
   r = freshReg ∨ r = lengthReg ∨ r = outerReg ∨ r = negPolReg
 
+/-- The low region the iteration body's low frames do not claim: the clause-state
+registers plus the scratch-reset reservation.  The reservation absorbs scratch
+growth, so this exclusion stays put when the scratch list grows. -/
+def UniformEmitIterBodyLowFrameExcluded (r : ℕ) : Prop :=
+  LongClauseLowWriteSet uctCursorReg uctPolReg uctVarReg uctDoneReg
+    uctRemainingReg uctPol2Reg uctVar2Reg uctPol3Reg uctVar3Reg uctCarryPolReg
+    uctCarryValReg uctPosPolReg uctFreshReg uctLengthReg uctOuterReg uctNegPolReg r
+  ∨ r ∈ uniformEmitScratchResetReserved
+
+lemma uniformEmitScratchResetReserved_lowWriteSet_or_gap (r : ℕ)
+    (hW : r ∈ uniformEmitScratchResetReserved) :
+    LongClauseLowWriteSet uctCursorReg uctPolReg uctVarReg uctDoneReg
+      uctRemainingReg uctPol2Reg uctVar2Reg uctPol3Reg uctVar3Reg uctCarryPolReg
+      uctCarryValReg uctPosPolReg uctFreshReg uctLengthReg uctOuterReg uctNegPolReg r
+      ∨ 25 ≤ r := by
+  simp [uniformEmitScratchResetReserved] at hW
+  rcases hW with hm | rfl | rfl | hm
+  · simp [uniformEmitScratchRegs] at hm
+    rcases hm with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+    all_goals exact Or.inl (by simp [LongClauseLowWriteSet])
+  · exact Or.inl (by simp [LongClauseLowWriteSet])
+  · exact Or.inl (by simp [LongClauseLowWriteSet])
+  · exact Or.inr hm.1
+
 lemma storeValuesLe_of_long_clause_frames
     (K M curJ tmpJ start : ℕ) (σ τ : Store) (bits : Bits)
     (cursorReg polReg varReg doneReg remainingReg pol2Reg var2Reg pol3Reg var3Reg
@@ -319,31 +343,6 @@ lemma storeValuesLe_of_long_clause_frames
       · by_cases hrt : r = M + tmpJ
         · simpa [hrt] using htmp
         · exact (hafter r (by omega) hrc hrt).trans_le (hσ r)
-
-lemma storeValuesLe_uniformEmitIterBody_of_frames
-    (N K : ℕ) (σ τ : Store) (bits : Bits)
-    (hK1 : 1 ≤ K) (hσ : StoreValuesLe K σ)
-    (hwriter : WriterState τ (uniformMNat N) uctCurJ uniformStartNat bits)
-    (hcursor : τ (uniformMNat N + uctCurJ) ≤ K)
-    (htmp : τ (uniformMNat N + uctTmpJ) ≤ K)
-    (hframeLow : ∀ r, r < uniformStartNat →
-      ¬ LongClauseLowWriteSet uctCursorReg uctPolReg uctVarReg uctDoneReg
-        uctRemainingReg uctPol2Reg uctVar2Reg uctPol3Reg uctVar3Reg
-        uctCarryPolReg uctCarryValReg uctPosPolReg uctFreshReg uctLengthReg
-        uctOuterReg uctNegPolReg r → τ r = σ r)
-    (hsmall : ∀ r, r < uniformStartNat →
-      LongClauseLowWriteSet uctCursorReg uctPolReg uctVarReg uctDoneReg
-        uctRemainingReg uctPol2Reg uctVar2Reg uctPol3Reg uctVar3Reg
-        uctCarryPolReg uctCarryValReg uctPosPolReg uctFreshReg uctLengthReg
-        uctOuterReg uctNegPolReg r → τ r ≤ K)
-    (hafter : ∀ r, τ (uniformMNat N + uctCurJ) ≤ r →
-      r ≠ uniformMNat N + uctCurJ → r ≠ uniformMNat N + uctTmpJ → τ r = σ r) :
-    StoreValuesLe K τ := by
-  exact storeValuesLe_of_long_clause_frames K (uniformMNat N) uctCurJ uctTmpJ
-    uniformStartNat σ τ bits uctCursorReg uctPolReg uctVarReg uctDoneReg
-    uctRemainingReg uctPol2Reg uctVar2Reg uctPol3Reg uctVar3Reg uctCarryPolReg
-    uctCarryValReg uctPosPolReg uctFreshReg uctLengthReg uctOuterReg uctNegPolReg
-    hK1 hσ hwriter hcursor htmp hframeLow hsmall hafter
 
 lemma uniformEmitIterBody_scratch_values (σ τ : Store)
     (hτ : uniformEmitIterBody.eval σ = τ) :
@@ -559,17 +558,44 @@ lemma uniformEmitIterBody_store_tight_of_frame
     (hfresh : τ uctFreshReg ≤ K)
     (hwriterCursor : τ (uniformMNat N + uctCurJ) ≤ K)
     (hframeLow : ∀ r, r < uniformStartNat →
-      ¬ LongClauseLowWriteSet uctCursorReg uctPolReg uctVarReg uctDoneReg
-        uctRemainingReg uctPol2Reg uctVar2Reg uctPol3Reg uctVar3Reg
-        uctCarryPolReg uctCarryValReg uctPosPolReg uctFreshReg uctLengthReg
-        uctOuterReg uctNegPolReg r → τ r = σ r)
+      ¬ UniformEmitIterBodyLowFrameExcluded r → τ r = σ r)
+    (hgap : ∀ g, 25 ≤ g → g < uniformStartNat → τ g ≤ K)
     (htmp : τ (uniformMNat N + uctTmpJ) ≤ K)
     (hafter : ∀ r, τ (uniformMNat N + uctCurJ) ≤ r →
       r ≠ uniformMNat N + uctCurJ → r ≠ uniformMNat N + uctTmpJ → τ r = σ r) :
     StoreValuesLe K τ := by
-  have hsmall := uniformEmitIterBody_low_values_of_rel N K cs tail pref addr base σ τ
+  have hvals := uniformEmitIterBody_low_values_of_rel N K cs tail pref addr base σ τ
     hτ hrel hcursor houter hfresh hK1
-  exact storeValuesLe_uniformEmitIterBody_of_frames N K σ τ pref hK1 hσ hrel.writer
-    hwriterCursor htmp hframeLow hsmall hafter
+  have hsmall : ∀ r, r < uniformStartNat → UniformEmitIterBodyLowFrameExcluded r → τ r ≤ K := by
+    intro r hlow hF
+    by_cases hw : LongClauseLowWriteSet uctCursorReg uctPolReg uctVarReg uctDoneReg
+        uctRemainingReg uctPol2Reg uctVar2Reg uctPol3Reg uctVar3Reg uctCarryPolReg
+        uctCarryValReg uctPosPolReg uctFreshReg uctLengthReg uctOuterReg uctNegPolReg r
+    · exact hvals r hlow hw
+    · have hW : r ∈ uniformEmitScratchResetReserved := hF.resolve_left hw
+      rcases uniformEmitScratchResetReserved_lowWriteSet_or_gap r hW with h | h
+      · exact absurd h hw
+      · exact hgap r h hlow
+  intro r
+  by_cases hlow : r < uniformStartNat
+  · by_cases hex : UniformEmitIterBodyLowFrameExcluded r
+    · exact hsmall r hlow hex
+    · rw [hframeLow r hlow hex]
+      exact hσ r
+  · by_cases hout : r < (τ (uniformMNat N + uctCurJ))
+    · have hlen : r - uniformStartNat < pref.length := by
+        have hc := hrel.writer.cursor
+        omega
+      have hp := hrel.writer.bits (r - uniformStartNat) hlen
+      have hidx : uniformStartNat + (r - uniformStartNat) = r := by omega
+      have hp' : τ r = if pref[r - uniformStartNat] then 1 else 0 := by
+        simpa [hidx] using hp
+      rw [hp']
+      split <;> omega
+    · by_cases hrc : r = uniformMNat N + uctCurJ
+      · simpa [hrc] using hwriterCursor
+      · by_cases hrt : r = uniformMNat N + uctTmpJ
+        · simpa [hrt] using htmp
+        · exact (hafter r (by omega) hrc hrt).trans_le (hσ r)
 
 end NPComplete.CookLevin
