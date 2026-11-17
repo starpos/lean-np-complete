@@ -784,7 +784,7 @@ lemma storeValuesLe_uniformEmitScratchResetProg_tight
   exact storeValuesLe_uniformEmitScratchResetProg (uniformEmitTightEnvelope N) σ hB1 hσ hB25
 
 lemma programBoundedIn_uniformEmitIterBody_of_dispatch_raw
-    (B : ℕ) (σ : Store) (hB25 : 25 ≤ B)
+    (B : ℕ) (σ : Store) (hB : uniformStartNat ≤ B)
     (hdecode : ProgramBoundedIn B (uniformEmitScratchResetProg.eval σ)
       (decodeNatProgramAt uctCursorReg uctLengthReg uctDoneReg uctSavedBoundReg))
     (hdispatch : EmitClauseDispatchRawBounds B uctCurJ uctTmpJ uctCursorReg uctPolReg
@@ -802,7 +802,7 @@ lemma programBoundedIn_uniformEmitIterBody_of_dispatch_raw
           (uniformEmitScratchResetProg.eval σ)))
       uniformEmitResetProg) :
     ProgramBoundedIn B σ uniformEmitIterBody := by
-  apply programBoundedIn_uniformEmitIterBody_of_program_parts B σ hB25 hdecode
+  apply programBoundedIn_uniformEmitIterBody_of_program_parts B σ hB hdecode
   · exact programBoundedIn_emitClauseDispatchProgAt_of_raw_bounds B uctCurJ uctTmpJ
       uctCursorReg uctPolReg uctVarReg uctDoneReg uctLengthReg uctRemainingReg uctPol2Reg
       uctVar2Reg uctPol3Reg uctVar3Reg uctPosPolReg uctNegPolReg uctCarryPolReg

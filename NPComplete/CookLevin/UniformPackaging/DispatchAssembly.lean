@@ -99,6 +99,12 @@ lemma uniformEmitDispatchEnvelope_ge_25 (N : ℕ) :
     writerAppendRawThreeBound, writerAppendRawStepBound]
   omega
 
+lemma uniformEmitDispatchEnvelope_ge_uniformStartNat (N : ℕ) :
+    uniformStartNat ≤ uniformEmitDispatchEnvelope N := by
+  simp only [uniformStartNat, relocateControlGap, uniformEmitDispatchEnvelope,
+    writerAppendRawSixBound, writerAppendRawThreeBound, writerAppendRawStepBound]
+  omega
+
 lemma programBoundedIn_uniformEmitResetProg_of_dispatch_envelope
     (N : ℕ) (σ : Store) :
     ProgramBoundedIn (uniformEmitDispatchEnvelope N) σ uniformEmitResetProg := by
@@ -123,7 +129,8 @@ lemma programBoundedIn_uniformEmitIterBody_of_dispatch_envelope
         (uniformEmitScratchResetProg.eval σ))) :
     ProgramBoundedIn (uniformEmitDispatchEnvelope N) σ uniformEmitIterBody := by
   exact programBoundedIn_uniformEmitIterBody_of_dispatch_raw
-    (uniformEmitDispatchEnvelope N) σ (uniformEmitDispatchEnvelope_ge_25 N) hdecode hdispatch
+    (uniformEmitDispatchEnvelope N) σ
+    (uniformEmitDispatchEnvelope_ge_uniformStartNat N) hdecode hdispatch
     (programBoundedIn_uniformEmitResetProg_of_dispatch_envelope N _)
 
 /-! The five dispatch branch obligations on one decoded state: the four concrete

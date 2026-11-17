@@ -52,8 +52,10 @@ lemma programBoundedIn_uniformEmitResetProg (B : ℕ) (σ : Store)
   omega
 
 lemma programBoundedIn_uniformEmitScratchResetProg (B : ℕ) (σ : Store)
-    (hB : 25 ≤ B) :
+    (hB : uniformStartNat ≤ B) :
     ProgramBoundedIn B σ uniformEmitScratchResetProg := by
+  have hB' := hB
+  simp only [uniformStartNat, relocateControlGap] at hB'
   unfold uniformEmitScratchResetProg
   simp [zeroRegsProg, uniformEmitScratchRegs, ProgramBoundedIn, ExprBoundedIn,
     uctPolReg, uctVarReg, uctDoneReg, uctLengthReg, uctRemainingReg,
@@ -62,7 +64,7 @@ lemma programBoundedIn_uniformEmitScratchResetProg (B : ℕ) (σ : Store)
   omega
 
 lemma programBoundedIn_uniformEmitIterBody_of_reset
-    (B : ℕ) (σ : Store) (hB : 25 ≤ B)
+    (B : ℕ) (σ : Store) (hB : uniformStartNat ≤ B)
     (hp : ProgramBoundedIn B (uniformEmitScratchResetProg.eval σ)
       uniformEmitIterCoreBody) :
     ProgramBoundedIn B σ uniformEmitIterBody := by
@@ -464,7 +466,7 @@ lemma programBoundedIn_uniformEmitIterCoreBody_of_parts
   simpa [uniformEmitResetProg] using ⟨⟨hdecode, hdispatch⟩, hreset⟩
 
 lemma programBoundedIn_uniformEmitIterBody_of_program_parts
-    (B : ℕ) (σ : Store) (hB25 : 25 ≤ B)
+    (B : ℕ) (σ : Store) (hB : uniformStartNat ≤ B)
     (hdecode : ProgramBoundedIn B (uniformEmitScratchResetProg.eval σ)
       (decodeNatProgramAt uctCursorReg uctLengthReg uctDoneReg uctSavedBoundReg))
     (hdispatch : ProgramBoundedIn B
@@ -484,7 +486,7 @@ lemma programBoundedIn_uniformEmitIterBody_of_program_parts
       uniformEmitResetProg) :
     ProgramBoundedIn B σ uniformEmitIterBody := by
   let σr := uniformEmitScratchResetProg.eval σ
-  apply programBoundedIn_uniformEmitIterBody_of_reset B σ hB25
+  apply programBoundedIn_uniformEmitIterBody_of_reset B σ hB
   exact programBoundedIn_uniformEmitIterCoreBody_of_parts B σr hdecode hdispatch hreset
 
 end NPComplete.CookLevin
