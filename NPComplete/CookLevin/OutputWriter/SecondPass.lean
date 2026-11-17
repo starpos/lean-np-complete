@@ -89,6 +89,58 @@ lemma writerAppendHeaderProg_eval
         simp [writerAppendHeaderProg, σ1, eval_seq]]
   simpa [hcountEval, List.append_assoc] using hs2
 
+lemma writerAppendHeaderProg_frame_both
+    (M curJ tmpJ start : ℕ) (pref : Bits)
+    (numVarsReg clauseCountReg numVars clauseCount : ℕ) (σ : Store)
+    (hcurJ : 1 ≤ curJ) (htmpJ : curJ < tmpJ)
+    (hnum : σ numVarsReg = numVars) (hcount : σ clauseCountReg = clauseCount)
+    (hcountLow : clauseCountReg < start)
+    (hs : WriterState σ M curJ start pref)
+    (hroom : start + pref.length + numVars + clauseCount + 2 < M + curJ)
+    {r : ℕ} (hr : r < start ∨ M + tmpJ < r) :
+    (writerAppendHeaderProg curJ tmpJ numVarsReg clauseCountReg).eval σ r = σ r := by
+  let σ1 := (writerAppendNatProg curJ tmpJ (.reg numVarsReg)).eval σ
+  have hnumEval : (.reg numVarsReg : Expr).eval σ = numVars := by
+    simpa [Expr.eval] using hnum
+  have hroom1 : start + pref.length + numVars + 1 < M + curJ := by omega
+  have hs1 : WriterState σ1 M curJ start (pref ++ encodeNat numVars) := by
+    rw [show σ1 = (writerAppendNatProg curJ tmpJ (.reg numVarsReg)).eval σ from rfl]
+    simpa [hnumEval] using
+      (writerAppendNatProg_eval M curJ tmpJ start pref (.reg numVarsReg) σ
+        hcurJ htmpJ hs (by omega))
+  have hcount1 : σ1 clauseCountReg = clauseCount := by
+    have hframe := writerAppendNatProg_frame M curJ tmpJ start pref
+      (.reg numVarsReg) σ hcurJ htmpJ hs (by omega) hcountLow
+    rw [show σ1 = (writerAppendNatProg curJ tmpJ (.reg numVarsReg)).eval σ from rfl]
+    exact hframe.trans hcount
+  have hcountEval2 : (.reg clauseCountReg : Expr).eval σ1 = clauseCount := by
+    simpa [Expr.eval] using hcount1
+  have hstate1 := emitNatProg_eval_state curJ tmpJ M (start + pref.length)
+    (.reg numVarsReg) σ hcurJ (by omega) (by omega) hs.root hs.cursor
+    (by omega) (by omega)
+  have hsep2 : start + (pref ++ encodeNat numVars).length +
+      (.reg clauseCountReg : Expr).eval σ1 < M + curJ := by
+    rw [hcountEval2, List.length_append, encodeNat_length]
+    omega
+  have hstate2 := emitNatProg_eval_state curJ tmpJ M
+    (start + (pref ++ encodeNat numVars).length)
+    (.reg clauseCountReg) σ1 hcurJ (by omega) (by omega) hs1.root hs1.cursor
+    (by omega) hsep2
+  have hframe1 : σ1 r = σ r := by
+    rcases hr with hr | hr
+    · exact hstate1.2.2.1 r (by omega) (by omega) (Or.inl (by omega))
+    · exact hstate1.2.2.1 r (by omega) (by omega) (Or.inr (by omega))
+  have hframe2 :
+      (writerAppendNatProg curJ tmpJ (.reg clauseCountReg)).eval σ1 r = σ1 r := by
+    rcases hr with hr | hr
+    · exact hstate2.2.2.1 r (by omega) (by omega) (Or.inl (by omega))
+    · exact hstate2.2.2.1 r (by omega) (by omega)
+        (Or.inr (by rw [hcountEval2, List.length_append, encodeNat_length]; omega))
+  rw [show (writerAppendHeaderProg curJ tmpJ numVarsReg clauseCountReg).eval σ r =
+      (writerAppendNatProg curJ tmpJ (.reg clauseCountReg)).eval σ1 r by
+        simp [writerAppendHeaderProg, σ1, eval_seq]]
+  exact hframe2.trans hframe1
+
 lemma writerAppendHeaderProg_frame
     (M curJ tmpJ start : ℕ) (pref : Bits)
     (numVarsReg clauseCountReg numVars clauseCount : ℕ) (σ : Store)
@@ -99,32 +151,7 @@ lemma writerAppendHeaderProg_frame
     (hroom : start + pref.length + numVars + clauseCount + 2 < M + curJ)
     {r : ℕ} (hr : r < start) :
     (writerAppendHeaderProg curJ tmpJ numVarsReg clauseCountReg).eval σ r = σ r := by
-  let σ1 := (writerAppendNatProg curJ tmpJ (.reg numVarsReg)).eval σ
-  have hroom1 : start + pref.length + (.reg numVarsReg : Expr).eval σ + 1 < M + curJ := by
-    simpa [Expr.eval, hnum] using (show start + pref.length + numVars + 1 < M + curJ by omega)
-  have hs1 : WriterState σ1 M curJ start (pref ++ encodeNat numVars) := by
-    rw [show σ1 = (writerAppendNatProg curJ tmpJ (.reg numVarsReg)).eval σ from rfl]
-    simpa [Expr.eval, hnum] using
-      (writerAppendNatProg_eval M curJ tmpJ start pref (.reg numVarsReg) σ
-        hcurJ htmpJ hs hroom1)
-  have hroom2 : start + (pref ++ encodeNat numVars).length +
-      (.reg clauseCountReg : Expr).eval σ1 + 1 < M + curJ := by
-    have hcount1 := writerAppendNatProg_frame M curJ tmpJ start pref
-      (.reg numVarsReg) σ hcurJ htmpJ hs hroom1 hcountLow
-    have hcountEval : (.reg clauseCountReg : Expr).eval σ1 = clauseCount := by
-      rw [show σ1 = (writerAppendNatProg curJ tmpJ (.reg numVarsReg)).eval σ from rfl]
-      simpa [Expr.eval] using hcount1.trans hcount
-    rw [hcountEval]
-    simp only [List.length_append, encodeNat_length]
-    omega
-  have hframe1 := writerAppendNatProg_frame M curJ tmpJ start pref
-    (.reg numVarsReg) σ hcurJ htmpJ hs hroom1 hr
-  have hframe2 := writerAppendNatProg_frame M curJ tmpJ start
-    (pref ++ encodeNat numVars) (.reg clauseCountReg) σ1 hcurJ htmpJ hs1 hroom2 hr
-  rw [show (writerAppendHeaderProg curJ tmpJ numVarsReg clauseCountReg).eval σ =
-      (writerAppendNatProg curJ tmpJ (.reg clauseCountReg)).eval σ1 by
-        simp [writerAppendHeaderProg, σ1, eval_seq]]
-  exact hframe2.trans hframe1
+  exact writerAppendHeaderProg_frame_both M curJ tmpJ start pref numVarsReg clauseCountReg numVars clauseCount σ hcurJ htmpJ hnum hcount hcountLow hs hroom (Or.inl hr)
 
 /-! The header writer also preserves cells above the dynamic scratch region.
     This direction is needed when the input tape is placed strictly above
@@ -139,57 +166,7 @@ lemma writerAppendHeaderProg_frame_high
     (hroom : start + pref.length + numVars + clauseCount + 2 < M + curJ)
     {r : ℕ} (hr : M + tmpJ < r) :
     (writerAppendHeaderProg curJ tmpJ numVarsReg clauseCountReg).eval σ r = σ r := by
-  let σ1 := (writerAppendNatProg curJ tmpJ (.reg numVarsReg)).eval σ
-  have hnumEval : (.reg numVarsReg : Expr).eval σ = numVars := by
-    simpa [Expr.eval] using hnum
-  have hs1 : WriterState σ1 M curJ start (pref ++ encodeNat numVars) := by
-    rw [show σ1 = (writerAppendNatProg curJ tmpJ (.reg numVarsReg)).eval σ from rfl]
-    have hroom1 : start + pref.length + numVars + 1 < M + curJ := by omega
-    simpa [hnumEval] using
-      (writerAppendNatProg_eval M curJ tmpJ start pref (.reg numVarsReg) σ
-        hcurJ htmpJ hs (by simpa [hnumEval] using hroom1))
-  have hcount1 : σ1 clauseCountReg = clauseCount := by
-    have hframe := writerAppendNatProg_frame M curJ tmpJ start pref
-      (.reg numVarsReg) σ hcurJ htmpJ hs (by omega) hcountLow
-    rw [show σ1 = (writerAppendNatProg curJ tmpJ (.reg numVarsReg)).eval σ from rfl]
-    exact hframe.trans hcount
-  have hcursor1 : σ1 (M + curJ) = start + (pref ++ encodeNat numVars).length := by
-    simpa [σ1, hnumEval] using hs1.cursor
-  have hroot1 : σ1 0 = M := hs1.root
-  have hframe1 : σ1 r = σ r := by
-    have hstate := emitNatProg_eval_state curJ tmpJ M (start + pref.length)
-      (.reg numVarsReg) σ hcurJ (by omega) (by omega) hs.root hs.cursor
-      (by omega) (by omega)
-    rw [show σ1 = (writerAppendNatProg curJ tmpJ (.reg numVarsReg)).eval σ from rfl]
-    exact hstate.2.2.1 r (by omega) (by omega) (by omega)
-  have hroom2 : start + (pref ++ encodeNat numVars).length + clauseCount + 1 < M + curJ := by
-    simp only [List.length_append, encodeNat_length]
-    omega
-  have hcur2 : 1 ≤ start + (pref ++ encodeNat numVars).length := by
-    have := hs1.start_pos
-    omega
-  have hcountEval2 : (.reg clauseCountReg : Expr).eval σ1 = clauseCount := by
-    simpa [Expr.eval] using hcount1
-  have hsep2 : start + (pref ++ encodeNat numVars).length +
-      (.reg clauseCountReg : Expr).eval σ1 < M + curJ := by
-    rw [hcountEval2]
-    omega
-  have hstate2 := emitNatProg_eval_state curJ tmpJ M
-    (start + (pref ++ encodeNat numVars).length)
-    (.reg clauseCountReg) σ1 hcurJ (by omega) (by omega) hroot1 hcursor1
-    hcur2 hsep2
-  have hframe2 :
-      (writerAppendNatProg curJ tmpJ (.reg clauseCountReg)).eval σ1 r = σ1 r := by
-    apply hstate2.2.2.1 r
-    · omega
-    · omega
-    · rw [hcountEval2]
-      simp only [List.length_append, encodeNat_length]
-      omega
-  rw [show (writerAppendHeaderProg curJ tmpJ numVarsReg clauseCountReg).eval σ r =
-      (writerAppendNatProg curJ tmpJ (.reg clauseCountReg)).eval σ1 r by
-        simp [writerAppendHeaderProg, σ1, eval_seq]]
-  exact hframe2.trans hframe1
+  exact writerAppendHeaderProg_frame_both M curJ tmpJ start pref numVarsReg clauseCountReg numVars clauseCount σ hcurJ htmpJ hnum hcount hcountLow hs hroom (Or.inr hr)
 
 
 /-- State of the writer, input cursor, remaining clauses, and fresh counter. -/
