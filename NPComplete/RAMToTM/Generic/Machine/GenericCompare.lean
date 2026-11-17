@@ -583,4 +583,118 @@ lemma compare_core_run_bounded (hne : rs ≠ rt) (xs ys : List Digit) (Sg : ∀ 
   · simp only [List.length_reverse]
     omega
 
+/-- The whole compare → `clearDest` → `writeResult` run for a dispatcher built on
+    `compareCoreProg`, whose `writeResult` phase pushes `1` iff `acc = o`: the witness step count
+    combines `compare_core_run_bounded`'s bound with the closed-form `clearDest`/`writeResult`
+    costs. `GenericSetIfEq.flipBindSetIfEq_run_bounded` and
+    `GenericSetIfLt.flipBindSetIfLt_run_bounded` instantiate this with `o := .eq`/`.lt` and their
+    own phase names. -/
+lemma flipBind_run_bounded_of (rd rs rt : Fin (regBound p)) (hne : rs ≠ rt)
+    {Ph : Type} (cmp : CompareCorePhase → Ph) (clearD wr dn : Ph)
+    (prog : Ph → Turing.TM2.Stmt (Γg p) Ph CompareState) (o : Ordering)
+    (hagrees : ∀ l : CompareCorePhase, l ≠ CompareCorePhase.done →
+      prog (cmp l) = liftStmt (ιK := id) (eΓ := fun k => Equiv.refl (Γg p k)) cmp
+        id (fun _ v => v) (compareCoreProg rs rt l))
+    (hdoneStep : ∀ (v0 : CompareState) (Sg : ∀ k, List (Γg p k)),
+      Option.bind (some (⟨some (cmp CompareCorePhase.done), v0, Sg⟩ :
+        Turing.TM2.Cfg (Γg p) Ph CompareState)) (Turing.TM2.step prog)
+        = some ⟨some clearD, v0, Sg⟩)
+    (hclearLoop : ∀ (dest : List Digit) (Sg : ∀ k, List (Γg p k)) (v0 : CompareState),
+      Sg (Kg.reg rd) = dest →
+      (fun x => Option.bind x (Turing.TM2.step prog))^[dest.length + 1]
+        (some (⟨some clearD, v0, Sg⟩ : Turing.TM2.Cfg (Γg p) Ph CompareState))
+        = some ⟨some wr, ({v0 with left := none} : CompareState),
+            Function.update Sg (Kg.reg rd) []⟩)
+    (hwriteHit : ∀ (Sg : ∀ k, List (Γg p k)) (v0 : CompareState), v0.acc = o →
+      Option.bind (some (⟨some wr, v0, Sg⟩ : Turing.TM2.Cfg (Γg p) Ph CompareState))
+        (Turing.TM2.step prog)
+        = some ⟨some dn, v0,
+            Function.update Sg (Kg.reg rd) ((⟨1, by norm_num⟩ : Digit) :: Sg (Kg.reg rd))⟩)
+    (hwriteMiss : ∀ (Sg : ∀ k, List (Γg p k)) (v0 : CompareState), v0.acc ≠ o →
+      Option.bind (some (⟨some wr, v0, Sg⟩ : Turing.TM2.Cfg (Γg p) Ph CompareState))
+        (Turing.TM2.step prog)
+        = some ⟨some dn, v0, Sg⟩)
+    (xs ys dest : List Digit) (Sg : ∀ k, List (Γg p k))
+    (hRs : Sg (Kg.reg rs) = xs) (hRt : Sg (Kg.reg rt) = ys) (hRd : Sg (Kg.reg rd) = dest)
+    (hL : Sg (Kg.scratch .lhsOperand) = []) (hR : Sg (Kg.scratch .rhsOperand) = []) :
+    ∃ n, (fun x => Option.bind x (Turing.TM2.step prog))^[n]
+        (some (⟨some (cmp CompareCorePhase.scan),
+          (⟨none, none, .eq⟩ : CompareState), Sg⟩ :
+          Turing.TM2.Cfg (Γg p) Ph CompareState))
+      = some ⟨some dn,
+          (⟨none, none, scanCompare .eq xs ys⟩ : CompareState),
+          Function.update
+            (Function.update (Function.update Sg (Kg.reg rs) xs) (Kg.reg rt) ys)
+            (Kg.reg rd)
+            (if scanCompare .eq xs ys = o then [(⟨1, by norm_num⟩ : Digit)] else [])⟩ ∧
+        n ≤ dest.length + 2 * (xs.length + ys.length) + 8 := by
+  obtain ⟨n1, hn1, hn1bound⟩ := compare_core_run_bounded rs rt hne xs ys Sg
+    (⟨none, none, .eq⟩ : CompareState) hRs hRt hL hR
+  have hstkTriv : ∀ k, Sg (id k) = List.map (⇑(Equiv.refl (Γg p k))) (Sg k) := by
+    intro k; simp
+  obtain ⟨sf, Sgf, hrun, hsetf, hstkf, _⟩ :=
+    iterate_bind_step_liftStmt (ιK := id) (eΓ := fun k => Equiv.refl (Γg p k)) cmp
+      id (fun _ v => v) (compareCoreProg rs rt) prog
+      Function.injective_id (fun _ _ => rfl) (fun _ _ _ => rfl) (fun _ => rfl)
+      n1 CompareCorePhase.scan (⟨none, none, .eq⟩ : CompareState) Sg
+      (⟨none, none, .eq⟩ : CompareState) Sg rfl hstkTriv
+      CompareCorePhase.done (⟨none, none, scanCompare (⟨none, none, .eq⟩ : CompareState).acc xs ys⟩
+        : CompareState)
+      (Function.update (Function.update Sg (Kg.reg rs) xs) (Kg.reg rt) ys) rfl
+      hagrees hn1
+  have hsfEq : sf = (⟨none, none, scanCompare .eq xs ys⟩ : CompareState) := hsetf
+  have hSgfEq : Sgf = Function.update (Function.update Sg (Kg.reg rs) xs) (Kg.reg rt) ys := by
+    funext k
+    exact stack_eq_of_map_equiv_refl Sgf
+      (Function.update (Function.update Sg (Kg.reg rs) xs) (Kg.reg rt) ys) hstkf k
+  have hstep1 : Option.bind (some (⟨some (cmp CompareCorePhase.done), sf, Sgf⟩ :
+      Turing.TM2.Cfg (Γg p) Ph CompareState)) (Turing.TM2.step prog)
+      = some ⟨some clearD, sf, Sgf⟩ := hdoneStep sf Sgf
+  have hRdEq : Sgf (Kg.reg rd) = dest := by
+    rw [hSgfEq]
+    by_cases hdt : rd = rt
+    · subst hdt; rw [Function.update_self, ← hRd, hRt]
+    · by_cases hds : rd = rs
+      · subst hds
+        rw [Function.update_of_ne (show Kg.reg rd ≠ Kg.reg rt from fun hh => hdt (by injection hh)),
+          Function.update_self, ← hRd, hRs]
+      · rw [Function.update_of_ne (show Kg.reg rd ≠ Kg.reg rt from fun hh => hdt (by injection hh)),
+          Function.update_of_ne (show Kg.reg rd ≠ Kg.reg rs from fun hh => hds (by injection hh))]
+        exact hRd
+  have hClear := hclearLoop dest Sgf sf hRdEq
+  have hrun' : (fun x => Option.bind x (Turing.TM2.step prog))^[n1]
+      (some (⟨some (cmp CompareCorePhase.scan),
+        (⟨none, none, .eq⟩ : CompareState), Sg⟩ :
+        Turing.TM2.Cfg (Γg p) Ph CompareState))
+      = some ⟨some (cmp CompareCorePhase.done), sf, Sgf⟩ := hrun
+  have hcombined1 : (fun x => Option.bind x (Turing.TM2.step prog))^[n1 + 1]
+      (some (⟨some (cmp CompareCorePhase.scan),
+        (⟨none, none, .eq⟩ : CompareState), Sg⟩ :
+        Turing.TM2.Cfg (Γg p) Ph CompareState))
+      = some ⟨some clearD, sf, Sgf⟩ := by
+    rw [Function.iterate_succ_apply', hrun']; exact hstep1
+  have hcombined2 : (fun x => Option.bind x (Turing.TM2.step prog))^[(dest.length + 1) + (n1 + 1)]
+      (some (⟨some (cmp CompareCorePhase.scan),
+        (⟨none, none, .eq⟩ : CompareState), Sg⟩ :
+        Turing.TM2.Cfg (Γg p) Ph CompareState))
+      = some ⟨some wr, ({sf with left := none} : CompareState),
+          Function.update Sgf (Kg.reg rd) []⟩ := by
+    rw [Function.iterate_add_apply, hcombined1]; exact hClear
+  refine ⟨(dest.length + 1) + (n1 + 1) + 1, ?_, by omega⟩
+  rw [Function.iterate_succ_apply', hcombined2]
+  by_cases heq : scanCompare Ordering.eq xs ys = o
+  · rw [ite_eq_left heq, hwriteHit (Function.update Sgf (Kg.reg rd) [])
+      ({sf with left := none} : CompareState)
+      (show sf.acc = o from by rw [hsfEq]; exact heq)]
+    simp only [hsfEq, Option.some.injEq, Turing.TM2.Cfg.mk.injEq, true_and]
+    funext k
+    by_cases hk : k = Kg.reg rd
+    · subst hk; rw [Function.update_self, Function.update_self, Function.update_self]
+    · simp [Function.update, hk, hSgfEq]
+  · rw [ite_eq_right heq, hwriteMiss (Function.update Sgf (Kg.reg rd) [])
+      ({sf with left := none} : CompareState)
+      (show sf.acc ≠ o from by rw [hsfEq]; exact heq)]
+    simp only [hsfEq, Option.some.injEq, Turing.TM2.Cfg.mk.injEq, true_and]
+    rw [hSgfEq]
+
 end NPComplete.RAMToTM.Generic
