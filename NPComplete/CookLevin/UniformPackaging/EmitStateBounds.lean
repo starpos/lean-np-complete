@@ -370,6 +370,75 @@ lemma uniformEmitIterBody_scratch_values (σ τ : Store)
   · exact hcarryPol
   · exact hcarryVal
 
+/-- WHY: the core step writes only the clause-state registers below the input
+window, so it preserves every other low register or cell there.  Keeping that
+behind one lemma leaves the dispatch-branch case analysis out of the
+low-frame chain. -/
+lemma uniformEmitIterCoreBody_low_frame_of_rel
+    (N : ℕ) (c : Clause) (cs : List Clause) (tail pref : Bits) (addr base : ℕ) (σ : Store)
+    (hrel : CNFEmitRel (uniformMNat N) uctCurJ uctTmpJ uniformStartNat
+      uctCursorReg uctPolReg uctVarReg uctDoneReg uctLengthReg uctRemainingReg
+      uctPol2Reg uctVar2Reg uctPol3Reg uctVar3Reg uctPosPolReg uctNegPolReg
+      uctCarryPolReg uctCarryValReg uctFreshReg uctOuterReg N N base
+      (c :: cs) tail pref addr σ)
+    (hb : σ uctSavedBoundReg = N) (r : ℕ) (hr : r < uniformStartNat)
+    (hnot : ¬ LongClauseLowWriteSet uctCursorReg uctPolReg uctVarReg uctDoneReg
+      uctRemainingReg uctPol2Reg uctVar2Reg uctPol3Reg uctVar3Reg uctCarryPolReg
+      uctCarryValReg uctPosPolReg uctFreshReg uctLengthReg uctOuterReg uctNegPolReg r) :
+    uniformEmitIterCoreBody.eval σ r = σ r := by
+  have hne : r ≠ uctCursorReg ∧ r ≠ uctPolReg ∧ r ≠ uctVarReg ∧ r ≠ uctDoneReg ∧
+      r ≠ uctRemainingReg ∧ r ≠ uctPol2Reg ∧ r ≠ uctVar2Reg ∧ r ≠ uctPol3Reg ∧
+      r ≠ uctVar3Reg ∧ r ≠ uctCarryPolReg ∧ r ≠ uctCarryValReg ∧ r ≠ uctPosPolReg ∧
+      r ≠ uctFreshReg ∧ r ≠ uctLengthReg ∧ r ≠ uctOuterReg ∧ r ≠ uctNegPolReg := by
+    simpa only [LongClauseLowWriteSet, not_or] using hnot
+  obtain ⟨hrc, hrp, hrv, hrd, hrem, hrp2, hrv2, hrp3, hrv3, hrcp, hrcv,
+    hrpos, hrfresh, hrlen, hrout, hrneg⟩ := hne
+  have hok : EmitClauseBoundRegOk r uniformStartNat uctCursorReg uctPolReg uctVarReg
+      uctDoneReg uctLengthReg uctRemainingReg uctPol2Reg uctVar2Reg uctPol3Reg
+      uctVar3Reg uctPosPolReg uctNegPolReg uctCarryPolReg uctCarryValReg
+      uctFreshReg uctOuterReg := by
+    refine {
+      split := {
+        below := hr
+        ne_cursor := hrc
+        ne_pol := hrp
+        ne_var := hrv
+        ne_done := hrd
+        ne_remaining := hrem
+        ne_pol2 := hrp2
+        ne_var2 := hrv2
+        ne_pol3 := hrp3
+        ne_var3 := hrv3
+        ne_carry_pol := hrcp
+        ne_carry_val := hrcv
+        ne_pos_pol := hrpos
+        ne_fresh := hrfresh }
+      ne_length := hrlen
+      ne_outer := hrout
+      ne_neg_pol := hrneg }
+  have hbound := emitClauseIterProgram_bound_frame_of_rel
+    (M := uniformMNat N) (curJ := uctCurJ) (tmpJ := uctTmpJ)
+    (start := uniformStartNat) (cursorReg := uctCursorReg) (polReg := uctPolReg)
+    (varReg := uctVarReg) (doneReg := uctDoneReg) (lengthReg := uctLengthReg)
+    (remainingReg := uctRemainingReg) (pol2Reg := uctPol2Reg) (var2Reg := uctVar2Reg)
+    (pol3Reg := uctPol3Reg) (var3Reg := uctVar3Reg) (posPolReg := uctPosPolReg)
+    (negPolReg := uctNegPolReg) (carryPolReg := uctCarryPolReg)
+    (carryValReg := uctCarryValReg) (freshReg := uctFreshReg) (outerReg := uctOuterReg)
+    (boundReg := r) (bound := N) (tailBound := N) (base := base)
+    c cs tail pref addr σ uniform_cur_j_bounds.1 uniform_cur_j_bounds.2 hrel hok
+  have hAt := emitClauseIterProgramAt_eval_of_rel
+    (M := uniformMNat N) (curJ := uctCurJ) (tmpJ := uctTmpJ) (start := uniformStartNat)
+    (cursorReg := uctCursorReg) (polReg := uctPolReg) (varReg := uctVarReg)
+    (doneReg := uctDoneReg) (lengthReg := uctLengthReg) (remainingReg := uctRemainingReg)
+    (pol2Reg := uctPol2Reg) (var2Reg := uctVar2Reg) (pol3Reg := uctPol3Reg)
+    (var3Reg := uctVar3Reg) (posPolReg := uctPosPolReg) (negPolReg := uctNegPolReg)
+    (carryPolReg := uctCarryPolReg) (carryValReg := uctCarryValReg)
+    (freshReg := uctFreshReg) (outerReg := uctOuterReg) (boundReg := uctSavedBoundReg)
+    (bound := N) (tailBound := N) (base := base) c cs tail pref addr σ
+    uniform_cur_j_bounds.1 uniform_cur_j_bounds.2 hrel hb uniform_emit_bound_reg_ok
+  have heq := congrArg (fun s : Store => s r) hAt
+  simpa [uniformEmitIterCoreBody] using heq.trans hbound
+
 lemma uniformEmitIterBody_low_frame_of_core (σ : Store) (r : ℕ)
     (hr : r < uniformStartNat)
     (hnot : ¬ LongClauseLowWriteSet uctCursorReg uctPolReg uctVarReg uctDoneReg
@@ -422,59 +491,8 @@ lemma uniformEmitIterBody_low_frame_of_rel
   have hbr : σr uctSavedBoundReg = N := by
     exact (uniformEmitScratchResetProg_frame σ (r := uctSavedBoundReg)
       (by decide)).trans hb
-  have hne : r ≠ uctCursorReg ∧ r ≠ uctPolReg ∧ r ≠ uctVarReg ∧ r ≠ uctDoneReg ∧
-      r ≠ uctRemainingReg ∧ r ≠ uctPol2Reg ∧ r ≠ uctVar2Reg ∧ r ≠ uctPol3Reg ∧
-      r ≠ uctVar3Reg ∧ r ≠ uctCarryPolReg ∧ r ≠ uctCarryValReg ∧ r ≠ uctPosPolReg ∧
-      r ≠ uctFreshReg ∧ r ≠ uctLengthReg ∧ r ≠ uctOuterReg ∧ r ≠ uctNegPolReg := by
-    simpa only [LongClauseLowWriteSet, not_or] using hnot
-  obtain ⟨hrc, hrp, hrv, hrd, hrem, hrp2, hrv2, hrp3, hrv3, hrcp, hrcv,
-    hrpos, hrfresh, hrlen, hrout, hrneg⟩ := hne
-  have hok : EmitClauseBoundRegOk r uniformStartNat uctCursorReg uctPolReg uctVarReg
-      uctDoneReg uctLengthReg uctRemainingReg uctPol2Reg uctVar2Reg uctPol3Reg
-      uctVar3Reg uctPosPolReg uctNegPolReg uctCarryPolReg uctCarryValReg
-      uctFreshReg uctOuterReg := by
-    refine {
-      split := {
-        below := hr
-        ne_cursor := hrc
-        ne_pol := hrp
-        ne_var := hrv
-        ne_done := hrd
-        ne_remaining := hrem
-        ne_pol2 := hrp2
-        ne_var2 := hrv2
-        ne_pol3 := hrp3
-        ne_var3 := hrv3
-        ne_carry_pol := hrcp
-        ne_carry_val := hrcv
-        ne_pos_pol := hrpos
-        ne_fresh := hrfresh }
-      ne_length := hrlen
-      ne_outer := hrout
-      ne_neg_pol := hrneg }
-  have hbound := emitClauseIterProgram_bound_frame_of_rel
-    (M := uniformMNat N) (curJ := uctCurJ) (tmpJ := uctTmpJ)
-    (start := uniformStartNat) (cursorReg := uctCursorReg) (polReg := uctPolReg)
-    (varReg := uctVarReg) (doneReg := uctDoneReg) (lengthReg := uctLengthReg)
-    (remainingReg := uctRemainingReg) (pol2Reg := uctPol2Reg) (var2Reg := uctVar2Reg)
-    (pol3Reg := uctPol3Reg) (var3Reg := uctVar3Reg) (posPolReg := uctPosPolReg)
-    (negPolReg := uctNegPolReg) (carryPolReg := uctCarryPolReg)
-    (carryValReg := uctCarryValReg) (freshReg := uctFreshReg) (outerReg := uctOuterReg)
-    (boundReg := r) (bound := N) (tailBound := N) (base := base)
-    c cs tail pref addr σr uniform_cur_j_bounds.1 uniform_cur_j_bounds.2 hrelr hok
-  have hAt := emitClauseIterProgramAt_eval_of_rel
-    (M := uniformMNat N) (curJ := uctCurJ) (tmpJ := uctTmpJ) (start := uniformStartNat)
-    (cursorReg := uctCursorReg) (polReg := uctPolReg) (varReg := uctVarReg)
-    (doneReg := uctDoneReg) (lengthReg := uctLengthReg) (remainingReg := uctRemainingReg)
-    (pol2Reg := uctPol2Reg) (var2Reg := uctVar2Reg) (pol3Reg := uctPol3Reg)
-    (var3Reg := uctVar3Reg) (posPolReg := uctPosPolReg) (negPolReg := uctNegPolReg)
-    (carryPolReg := uctCarryPolReg) (carryValReg := uctCarryValReg)
-    (freshReg := uctFreshReg) (outerReg := uctOuterReg) (boundReg := uctSavedBoundReg)
-    (bound := N) (tailBound := N) (base := base) c cs tail pref addr σr
-    uniform_cur_j_bounds.1 uniform_cur_j_bounds.2 hrelr hbr uniform_emit_bound_reg_ok
-  have hcore : uniformEmitIterCoreBody.eval σr r = σr r := by
-    have heq := congrArg (fun s : Store => s r) hAt
-    simpa [uniformEmitIterCoreBody] using heq.trans hbound
+  have hcore : uniformEmitIterCoreBody.eval σr r = σr r :=
+    uniformEmitIterCoreBody_low_frame_of_rel N c cs tail pref addr base σr hrelr hbr r hr hnot
   exact uniformEmitIterBody_low_frame_of_core σ r hr hnot hcore
 
 lemma uniformEmitIterBody_low_values_of_rel
