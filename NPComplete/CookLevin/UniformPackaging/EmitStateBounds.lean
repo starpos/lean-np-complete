@@ -439,34 +439,18 @@ lemma uniformEmitIterCoreBody_low_frame_of_rel
   simpa [uniformEmitIterCoreBody] using heq.trans hbound
 
 lemma uniformEmitIterBody_low_frame_of_core (σ : Store) (r : ℕ)
-    (hr : r < uniformStartNat)
-    (hnot : ¬ LongClauseLowWriteSet uctCursorReg uctPolReg uctVarReg uctDoneReg
-      uctRemainingReg uctPol2Reg uctVar2Reg uctPol3Reg uctVar3Reg uctCarryPolReg
-      uctCarryValReg uctPosPolReg uctFreshReg uctLengthReg uctOuterReg uctNegPolReg r)
+    (_hr : r < uniformStartNat)
+    (hnot : ¬ UniformEmitIterBodyLowFrameExcluded r)
     (hcore : uniformEmitIterCoreBody.eval (uniformEmitScratchResetProg.eval σ) r =
       uniformEmitScratchResetProg.eval σ r) :
     uniformEmitIterBody.eval σ r = σ r := by
-  have hne : r ≠ uctCursorReg ∧ r ≠ uctPolReg ∧ r ≠ uctVarReg ∧ r ≠ uctDoneReg ∧
-      r ≠ uctRemainingReg ∧ r ≠ uctPol2Reg ∧ r ≠ uctVar2Reg ∧ r ≠ uctPol3Reg ∧
-      r ≠ uctVar3Reg ∧ r ≠ uctCarryPolReg ∧ r ≠ uctCarryValReg ∧ r ≠ uctPosPolReg ∧
-      r ≠ uctFreshReg ∧ r ≠ uctLengthReg ∧ r ≠ uctOuterReg ∧ r ≠ uctNegPolReg := by
-    simpa only [LongClauseLowWriteSet, not_or] using hnot
-  obtain ⟨hrc, hrp, hrv, hrd, hrem, hrp2, hrv2, hrp3, hrv3, hrcp, hrcv,
-    hrpos, hrfresh, hrlen, hrout, hrneg⟩ := hne
-  have hscratch : r ∉ uniformEmitScratchRegs := by
-    intro hmem
-    simp [uniformEmitScratchRegs] at hmem
-    rcases hmem with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
-      contradiction
-  have hconcrete : uniformEmitScratchResetProg.Avoids
-      (fun x => x ∉ uniformEmitScratchRegs ∧ x ≠ uctPosPolReg ∧ x ≠ uctNegPolReg) := by
-    decide +kernel
+  have hW : r ∉ uniformEmitScratchResetReserved := fun h => hnot (Or.inr h)
   have hfirst : uniformEmitScratchResetProg.eval σ r = σ r :=
-    hconcrete.eval_frame σ ⟨hscratch, hrpos, hrneg⟩
+    uniformEmitScratchResetProg_frame σ hW
   have hlast : uniformEmitScratchResetProg.eval
       (uniformEmitIterCoreBody.eval (uniformEmitScratchResetProg.eval σ)) r =
       uniformEmitIterCoreBody.eval (uniformEmitScratchResetProg.eval σ) r :=
-    hconcrete.eval_frame _ ⟨hscratch, hrpos, hrneg⟩
+    uniformEmitScratchResetProg_frame _ hW
   unfold uniformEmitIterBody
   rw [eval_seq, eval_seq]
   exact hlast.trans (hcore.trans hfirst)
@@ -480,9 +464,7 @@ lemma uniformEmitIterBody_low_frame_of_rel
       uctCarryPolReg uctCarryValReg uctFreshReg uctOuterReg N N base
       (c :: cs) tail pref addr σ)
     (hb : σ uctSavedBoundReg = N) (r : ℕ) (hr : r < uniformStartNat)
-    (hnot : ¬ LongClauseLowWriteSet uctCursorReg uctPolReg uctVarReg uctDoneReg
-      uctRemainingReg uctPol2Reg uctVar2Reg uctPol3Reg uctVar3Reg uctCarryPolReg
-      uctCarryValReg uctPosPolReg uctFreshReg uctLengthReg uctOuterReg uctNegPolReg r) :
+    (hnot : ¬ UniformEmitIterBodyLowFrameExcluded r) :
     uniformEmitIterBody.eval σ r = σ r := by
   let σr := uniformEmitScratchResetProg.eval σ
   have hrelr := uniformEmitScratchResetProg_cnfEmitRel
@@ -491,7 +473,8 @@ lemma uniformEmitIterBody_low_frame_of_rel
     exact (uniformEmitScratchResetProg_frame σ (r := uctSavedBoundReg)
       (by decide)).trans hb
   have hcore : uniformEmitIterCoreBody.eval σr r = σr r :=
-    uniformEmitIterCoreBody_low_frame_of_rel N c cs tail pref addr base σr hrelr hbr r hr hnot
+    uniformEmitIterCoreBody_low_frame_of_rel N c cs tail pref addr base σr hrelr hbr r hr
+      (fun h => hnot (Or.inl h))
   exact uniformEmitIterBody_low_frame_of_core σ r hr hnot hcore
 
 lemma uniformEmitIterBody_low_values_of_rel

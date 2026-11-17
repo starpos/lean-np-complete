@@ -512,8 +512,7 @@ lemma uniformEmitIterBody_tight_of_outer_frames
       τ r = σ r := by
     intro r hr hnot
     rw [← hτ]
-    exact uniformEmitIterBody_low_frame_of_rel N c cs tail pref addr base σ hrel hb r hr
-      (fun h => hnot (Or.inl h))
+    exact uniformEmitIterBody_low_frame_of_rel N c cs tail pref addr base σ hrel hb r hr hnot
   have hgap := uniformEmitIterBody_gap_values_le N K c cs tail pref addr base σ τ hτ hrel
     hb hK1 hσ
   have hbase0 := OuterEmitAccounting.fresh_le_numVars φ
