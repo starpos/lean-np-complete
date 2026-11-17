@@ -297,8 +297,8 @@ lemma uniformEmitScratchResetReserved_lowWriteSet_or_gap (r : ℕ)
   simp [uniformEmitScratchResetReserved] at hW
   rcases hW with hm | rfl | rfl | hm
   · simp [uniformEmitScratchRegs] at hm
-    rcases hm with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
-    all_goals exact Or.inl (by simp [LongClauseLowWriteSet])
+    simp only [LongClauseLowWriteSet]
+    aesop
   · exact Or.inl (by simp [LongClauseLowWriteSet])
   · exact Or.inl (by simp [LongClauseLowWriteSet])
   · exact Or.inr hm.1
