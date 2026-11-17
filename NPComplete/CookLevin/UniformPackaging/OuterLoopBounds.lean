@@ -90,7 +90,7 @@ lemma valuesLeOn_uniformEmitScratchResetProg (B : ℕ) (σ : Store) (S : Set ℕ
       exact ih _ (valuesLeOn_writeReg h h0)
   have hzσ := hz uniformEmitScratchRegs σ hσ
   simp only [uniformEmitScratchResetProg, eval_seq, eval_assign, Expr.eval]
-  exact valuesLeOn_writeReg (valuesLeOn_writeReg hzσ h0) hB1
+  repeat' first | apply valuesLeOn_writeReg | assumption
 
 set_option linter.unusedVariables false in
 /-- The `25 ≤ B` premise is kept for statement compatibility; the local value-bound
