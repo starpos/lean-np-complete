@@ -102,18 +102,7 @@ lemma copySrc_loop (src : List Digit) (Sg : ∀ k, List (Γg p k)) (v0 : Option 
   induction src generalizing Sg v0 with
   | nil =>
       simp only [List.length_nil, List.reverse_nil, List.nil_append]
-      have hcollapse : Function.update (Function.update (Function.update Sg (Kg.reg rs) [])
-          (Kg.scratch .workRev) (Sg (Kg.scratch .workRev)))
-          (Kg.scratch .copyScratch) (Sg (Kg.scratch .copyScratch)) = Sg := by
-        funext k
-        by_cases hk : k = Kg.reg rs
-        · subst hk; simp [Function.update, hRs]
-        · by_cases hk2 : k = Kg.scratch .workRev
-          · subst hk2; simp [Function.update]
-          · by_cases hk3 : k = Kg.scratch .copyScratch
-            · subst hk3; simp [Function.update]
-            · simp [Function.update, hk, hk2, hk3]
-      rw [hcollapse]
+      rw [← hRs, Function.update_eq_self, Function.update_eq_self, Function.update_eq_self]
       exact flipBindMove_copySrc_nil_exit rd rs Sg v0 hRs
   | cons d src' ih =>
       rw [List.length_cons, Function.iterate_succ_apply,
@@ -122,15 +111,10 @@ lemma copySrc_loop (src : List Digit) (Sg : ∀ k, List (Γg p k)) (v0 : Option 
               (Kg.scratch .workRev) (d :: Sg (Kg.scratch .workRev)))
               (Kg.scratch .copyScratch) (d :: Sg (Kg.scratch .copyScratch)))
            (some d) (by simp)]
-      simp only [Option.some.injEq, Turing.TM2.Cfg.mk.injEq, true_and]
-      funext k
-      by_cases hk : k = Kg.reg rs
-      · subst hk; simp [Function.update]
-      · by_cases hk2 : k = Kg.scratch .workRev
-        · subst hk2; simp [Function.update, List.reverse_cons, List.append_assoc]
-        · by_cases hk3 : k = Kg.scratch .copyScratch
-          · subst hk3; simp [Function.update, List.reverse_cons, List.append_assoc]
-          · simp [Function.update, hk, hk2, hk3]
+      simp only [Option.some.injEq, Turing.TM2.Cfg.mk.injEq, true_and]; funext k
+      by_cases hk : k = Kg.reg rs <;> by_cases hk2 : k = Kg.scratch .workRev
+        <;> by_cases hk3 : k = Kg.scratch .copyScratch
+        <;> simp [Function.update, hk, hk2, hk3, List.reverse_cons, List.append_assoc]
 
 lemma flipBindMove_copySrcRestore_cons (d : Digit) (rest : List Digit)
     (Sg : ∀ k, List (Γg p k)) (v0 : Option Digit)
@@ -170,28 +154,16 @@ lemma copySrcRestore_loop (copyScratch : List Digit) (Sg : ∀ k, List (Γg p k)
   induction copyScratch generalizing Sg v0 with
   | nil =>
       simp only [List.length_nil, List.reverse_nil, List.nil_append]
-      have hcollapse : Function.update (Function.update Sg (Kg.scratch .copyScratch) [])
-          (Kg.reg rs) (Sg (Kg.reg rs)) = Sg := by
-        funext k
-        by_cases hk : k = Kg.scratch .copyScratch
-        · subst hk; simp [Function.update, hSc]
-        · by_cases hk2 : k = Kg.reg rs
-          · subst hk2; simp [Function.update]
-          · simp [Function.update, hk, hk2]
-      rw [hcollapse]
+      rw [← hSc, Function.update_eq_self, Function.update_eq_self]
       exact flipBindMove_copySrcRestore_nil_exit rd rs Sg v0 hSc
   | cons d cs' ih =>
       rw [List.length_cons, Function.iterate_succ_apply,
         flipBindMove_copySrcRestore_cons rd rs d cs' Sg v0 hSc,
         ih (Function.update (Function.update Sg (Kg.scratch .copyScratch) cs')
               (Kg.reg rs) (d :: Sg (Kg.reg rs))) (some d) (by simp)]
-      simp only [Option.some.injEq, Turing.TM2.Cfg.mk.injEq, true_and]
-      funext k
-      by_cases hk : k = Kg.scratch .copyScratch
-      · subst hk; simp [Function.update]
-      · by_cases hk2 : k = Kg.reg rs
-        · subst hk2; simp [Function.update, List.reverse_cons, List.append_assoc]
-        · simp [Function.update, hk, hk2]
+      simp only [Option.some.injEq, Turing.TM2.Cfg.mk.injEq, true_and]; funext k
+      by_cases hk : k = Kg.scratch .copyScratch <;> by_cases hk2 : k = Kg.reg rs
+        <;> simp [Function.update, hk, hk2, List.reverse_cons, List.append_assoc]
 
 /-- Running the `rs` copy to completion: register `rs` is restored exactly, and its reverse is
     prepended onto `workRev`. -/
@@ -313,28 +285,16 @@ lemma reverseCopy_loop (src : List Digit) (Sg : ∀ k, List (Γg p k)) (v0 : Opt
   induction src generalizing Sg v0 with
   | nil =>
       simp only [List.length_nil, List.reverse_nil, List.nil_append]
-      have hcollapse : Function.update (Function.update Sg (Kg.scratch .workRev) [])
-          (Kg.reg rd) (Sg (Kg.reg rd)) = Sg := by
-        funext k
-        by_cases hk : k = Kg.scratch .workRev
-        · subst hk; simp [Function.update, hWr]
-        · by_cases hk2 : k = Kg.reg rd
-          · subst hk2; simp [Function.update]
-          · simp [Function.update, hk, hk2]
-      rw [hcollapse]
+      rw [← hWr, Function.update_eq_self, Function.update_eq_self]
       exact flipBindMove_reverseCopy_nil_exit rd rs Sg v0 hWr
   | cons d src' ih =>
       rw [List.length_cons, Function.iterate_succ_apply,
         flipBindMove_reverseCopy_cons rd rs d src' Sg v0 hWr,
         ih (Function.update (Function.update Sg (Kg.scratch .workRev) src')
               (Kg.reg rd) (d :: Sg (Kg.reg rd))) (some d) (by simp)]
-      simp only [Option.some.injEq, Turing.TM2.Cfg.mk.injEq, true_and]
-      funext k
-      by_cases hk : k = Kg.scratch .workRev
-      · subst hk; simp [Function.update]
-      · by_cases hk2 : k = Kg.reg rd
-        · subst hk2; simp [Function.update, List.reverse_cons, List.append_assoc]
-        · simp [Function.update, hk, hk2]
+      simp only [Option.some.injEq, Turing.TM2.Cfg.mk.injEq, true_and]; funext k
+      by_cases hk : k = Kg.scratch .workRev <;> by_cases hk2 : k = Kg.reg rd
+        <;> simp [Function.update, hk, hk2, List.reverse_cons, List.append_assoc]
 
 /-! ## Assembling `realize_move` -/
 
