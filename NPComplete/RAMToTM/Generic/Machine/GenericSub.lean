@@ -512,22 +512,14 @@ lemma sub_clearDest_loop (dest : List Digit) (Sg : ∀ k, List (Γg p k)) (v0 : 
   induction dest generalizing Sg v0 with
   | nil =>
       simp only [List.length_nil]
-      have hcollapse : Function.update Sg (Kg.reg rd) ([] : List Digit) = Sg := by
-        funext k
-        by_cases hk : k = Kg.reg rd
-        · subst hk; simp [Function.update, hRd]
-        · simp [Function.update, hk]
-      rw [hcollapse]
+      rw [← hRd, Function.update_eq_self]
       exact flipBindSub_clearDest_nil_exit rd rs rt Sg v0 hRd
   | cons d ds' ih =>
       rw [List.length_cons, Function.iterate_succ_apply,
         flipBindSub_clearDest_cons rd rs rt d ds' Sg v0 hRd,
         ih (Function.update Sg (Kg.reg rd) ds') {v0 with a := some d} (by simp)]
-      simp only [Option.some.injEq, Turing.TM2.Cfg.mk.injEq, true_and]
-      funext k
-      by_cases hk : k = Kg.reg rd
-      · subst hk; simp [Function.update]
-      · simp [Function.update, hk]
+      simp only [Option.some.injEq, Turing.TM2.Cfg.mk.injEq, true_and]; funext k
+      by_cases hk : k = Kg.reg rd <;> simp [Function.update, hk]
 
 /-! ## `subLoop`: `DigitSub`'s ripple-borrow loop, retargeted to `lhsOperand`/`rhsOperand` -/
 
@@ -670,22 +662,14 @@ lemma drainDiff_loop (diff : List Digit) (Sg : ∀ k, List (Γg p k)) (v0 : SubS
   induction diff generalizing Sg v0 with
   | nil =>
       simp only [List.length_nil]
-      have hcollapse : Function.update Sg (Kg.scratch .diffScratch) ([] : List Digit) = Sg := by
-        funext k
-        by_cases hk : k = Kg.scratch .diffScratch
-        · subst hk; simp [Function.update, hDf]
-        · simp [Function.update, hk]
-      rw [hcollapse]
+      rw [← hDf, Function.update_eq_self]
       exact flipBindSub_drainDiff_nil_exit rd rs rt Sg v0 hDf
   | cons d ds' ih =>
       rw [List.length_cons, Function.iterate_succ_apply,
         flipBindSub_drainDiff_cons rd rs rt d ds' Sg v0 hDf,
         ih (Function.update Sg (Kg.scratch .diffScratch) ds') {v0 with a := some d} (by simp)]
-      simp only [Option.some.injEq, Turing.TM2.Cfg.mk.injEq, true_and]
-      funext k
-      by_cases hk : k = Kg.scratch .diffScratch
-      · subst hk; simp [Function.update]
-      · simp [Function.update, hk]
+      simp only [Option.some.injEq, Turing.TM2.Cfg.mk.injEq, true_and]; funext k
+      by_cases hk : k = Kg.scratch .diffScratch <;> simp [Function.update, hk]
 
 /-! ## `skipZeros` / `copyRest`: trimming leading zero digits, then relocating to `rd` -/
 
