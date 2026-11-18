@@ -221,18 +221,7 @@ lemma copyQuery_loop (src : List Digit) (Sg : ∀ k, List (Γg p k)) (s0 : LoadS
   induction src generalizing Sg s0 with
   | nil =>
       simp only [List.length_nil, List.reverse_nil, List.nil_append]
-      have hcollapse : Function.update (Function.update (Function.update Sg (Kg.reg rAddr) [])
-          (Kg.scratch .query) (Sg (Kg.scratch .query)))
-          (Kg.scratch .copyScratch) (Sg (Kg.scratch .copyScratch)) = Sg := by
-        funext k
-        by_cases hk : k = Kg.reg rAddr
-        · subst hk; simp [Function.update, hAddr]
-        · by_cases hk2 : k = Kg.scratch .query
-          · subst hk2; simp [Function.update]
-          · by_cases hk3 : k = Kg.scratch .copyScratch
-            · subst hk3; simp [Function.update]
-            · simp [Function.update, hk, hk2, hk3]
-      rw [hcollapse]
+      rw [← hAddr, Function.update_eq_self, Function.update_eq_self, Function.update_eq_self]
       exact flipBindLoad_copyQuery_nil_exit rDest rAddr Sg s0 hAddr
   | cons d src' ih =>
       rw [List.length_cons, Function.iterate_succ_apply,
@@ -241,15 +230,10 @@ lemma copyQuery_loop (src : List Digit) (Sg : ∀ k, List (Γg p k)) (s0 : LoadS
               (Kg.scratch .query) (d :: Sg (Kg.scratch .query)))
               (Kg.scratch .copyScratch) (d :: Sg (Kg.scratch .copyScratch)))
            {s0 with queryDigit := some d} (by simp)]
-      simp only [Option.some.injEq, Turing.TM2.Cfg.mk.injEq, true_and]
-      funext k
-      by_cases hk : k = Kg.reg rAddr
-      · subst hk; simp [Function.update]
-      · by_cases hk2 : k = Kg.scratch .query
-        · subst hk2; simp [Function.update, List.reverse_cons, List.append_assoc]
-        · by_cases hk3 : k = Kg.scratch .copyScratch
-          · subst hk3; simp [Function.update, List.reverse_cons, List.append_assoc]
-          · simp [Function.update, hk, hk2, hk3]
+      simp only [Option.some.injEq, Turing.TM2.Cfg.mk.injEq, true_and]; funext k
+      by_cases hk : k = Kg.reg rAddr <;> by_cases hk2 : k = Kg.scratch .query
+        <;> by_cases hk3 : k = Kg.scratch .copyScratch
+        <;> simp [Function.update, hk, hk2, hk3, List.reverse_cons, List.append_assoc]
 
 /-- Draining `copyScratch` restores register `rAddr` to `copyScratch.reverse ++ src`.
     Generalizes `MemoryLoad.copyQueryRestore_loop`. -/
@@ -264,28 +248,16 @@ lemma copyQueryRestore_loop (copyScratch : List Digit) (Sg : ∀ k, List (Γg p 
   induction copyScratch generalizing Sg s0 with
   | nil =>
       simp only [List.length_nil, List.reverse_nil, List.nil_append]
-      have hcollapse : Function.update (Function.update Sg (Kg.scratch .copyScratch) [])
-          (Kg.reg rAddr) (Sg (Kg.reg rAddr)) = Sg := by
-        funext k
-        by_cases hk : k = Kg.scratch .copyScratch
-        · subst hk; simp [Function.update, hSc]
-        · by_cases hk2 : k = Kg.reg rAddr
-          · subst hk2; simp [Function.update]
-          · simp [Function.update, hk, hk2]
-      rw [hcollapse]
+      rw [← hSc, Function.update_eq_self, Function.update_eq_self]
       exact flipBindLoad_copyQueryRestore_nil_exit rDest rAddr Sg s0 hSc
   | cons d cs' ih =>
       rw [List.length_cons, Function.iterate_succ_apply,
         flipBindLoad_copyQueryRestore_cons rDest rAddr d cs' Sg s0 hSc,
         ih (Function.update (Function.update Sg (Kg.scratch .copyScratch) cs')
               (Kg.reg rAddr) (d :: Sg (Kg.reg rAddr))) {s0 with queryDigit := some d} (by simp)]
-      simp only [Option.some.injEq, Turing.TM2.Cfg.mk.injEq, true_and]
-      funext k
-      by_cases hk : k = Kg.scratch .copyScratch
-      · subst hk; simp [Function.update]
-      · by_cases hk2 : k = Kg.reg rAddr
-        · subst hk2; simp [Function.update, List.reverse_cons, List.append_assoc]
-        · simp [Function.update, hk, hk2]
+      simp only [Option.some.injEq, Turing.TM2.Cfg.mk.injEq, true_and]; funext k
+      by_cases hk : k = Kg.scratch .copyScratch <;> by_cases hk2 : k = Kg.reg rAddr
+        <;> simp [Function.update, hk, hk2, List.reverse_cons, List.append_assoc]
 
 /-- Draining register `rDest`, discarding every digit (`Represents` only needs it empty
     afterward; whichever content it held is irrelevant, per `load`'s overwrite semantics).
@@ -447,15 +419,7 @@ lemma restoreQuery_loop (qt : List Digit) (Sg : ∀ k, List (Γg p k)) (s0 : Loa
   induction qt generalizing Sg s0 with
   | nil =>
       simp only [List.length_nil, List.reverse_nil, List.nil_append]
-      have hcollapse : Function.update (Function.update Sg (Kg.scratch .queryTmp) [])
-          (Kg.scratch .query) (Sg (Kg.scratch .query)) = Sg := by
-        funext k
-        by_cases hk : k = Kg.scratch .queryTmp
-        · subst hk; simp [Function.update, hQt]
-        · by_cases hk2 : k = Kg.scratch .query
-          · subst hk2; simp [Function.update]
-          · simp [Function.update, hk, hk2]
-      rw [hcollapse]
+      rw [← hQt, Function.update_eq_self, Function.update_eq_self]
       exact flipBindLoad_restoreQuery_nil_exit rDest rAddr Sg s0 hQt
   | cons d qt' ih =>
       rw [List.length_cons, Function.iterate_succ_apply,
@@ -463,13 +427,9 @@ lemma restoreQuery_loop (qt : List Digit) (Sg : ∀ k, List (Γg p k)) (s0 : Loa
         ih (Function.update (Function.update Sg (Kg.scratch .queryTmp) qt')
               (Kg.scratch .query) (d :: Sg (Kg.scratch .query))) {s0 with queryDigit := some d}
            (by simp)]
-      simp only [Option.some.injEq, Turing.TM2.Cfg.mk.injEq, true_and]
-      funext k
-      by_cases hk : k = Kg.scratch .queryTmp
-      · subst hk; simp [Function.update]
-      · by_cases hk2 : k = Kg.scratch .query
-        · subst hk2; simp [Function.update, List.reverse_cons, List.append_assoc]
-        · simp [Function.update, hk, hk2]
+      simp only [Option.some.injEq, Turing.TM2.Cfg.mk.injEq, true_and]; funext k
+      by_cases hk : k = Kg.scratch .queryTmp <;> by_cases hk2 : k = Kg.scratch .query
+        <;> simp [Function.update, hk, hk2, List.reverse_cons, List.append_assoc]
 
 lemma flipBindLoad_skipValue_digit (d : Digit) (rest : List MemSym)
     (Sg : ∀ k, List (Γg p k)) (s0 : LoadState) (hMem : Sg Kg.mem = MemSym.digit d :: rest) :
@@ -755,28 +715,16 @@ lemma restoreMem_drain_loop (savedLog : List MemSym) (Sg : ∀ k, List (Γg p k)
   induction savedLog generalizing Sg s0 with
   | nil =>
       simp only [List.length_nil, List.reverse_nil, List.nil_append]
-      have hcollapse : Function.update (Function.update Sg Kg.mem (Sg Kg.mem))
-          (Kg.scratch .logTmp) [] = Sg := by
-        funext k
-        by_cases hk : k = Kg.scratch .logTmp
-        · subst hk; simp [Function.update, hLt]
-        · by_cases hk2 : k = Kg.mem
-          · subst hk2; simp [Function.update]
-          · simp [Function.update, hk, hk2]
-      rw [hcollapse]
+      rw [← hLt, Function.update_eq_self, Function.update_eq_self]
       exact flipBindLoad_restoreMem_nil_exit rDest rAddr Sg s0 hLt
   | cons m saved' ih =>
       rw [List.length_cons, Function.iterate_succ_apply,
         flipBindLoad_restoreMem_cons rDest rAddr m saved' Sg s0 hLt,
         ih (Function.update (Function.update Sg (Kg.scratch .logTmp) saved') Kg.mem
               (m :: Sg Kg.mem)) {s0 with memSym := some m} (by simp)]
-      simp only [Option.some.injEq, Turing.TM2.Cfg.mk.injEq, true_and]
-      funext k
-      by_cases hk : k = Kg.scratch .logTmp
-      · subst hk; simp [Function.update]
-      · by_cases hk2 : k = Kg.mem
-        · subst hk2; simp [Function.update, List.reverse_cons, List.append_assoc]
-        · simp [Function.update, hk, hk2]
+      simp only [Option.some.injEq, Turing.TM2.Cfg.mk.injEq, true_and]; funext k
+      by_cases hk : k = Kg.scratch .logTmp <;> by_cases hk2 : k = Kg.mem
+        <;> simp [Function.update, hk, hk2, List.reverse_cons, List.append_assoc]
 
 /-- `restoreMem_drain_loop` chained with `drainQuery_loop`/`drainQueryTmp_loop`: discards whatever
     `query`/`queryTmp` still hold — exactly one of the two per `loadProg`'s docstring — so both
