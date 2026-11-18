@@ -486,22 +486,14 @@ lemma mul_clearDest_loop (dest : List Digit) (Sg : ∀ k, List (Γg p k)) (v0 : 
   induction dest generalizing Sg v0 with
   | nil =>
       simp only [List.length_nil]
-      have hcollapse : Function.update Sg (Kg.reg rd) ([] : List Digit) = Sg := by
-        funext k
-        by_cases hk : k = Kg.reg rd
-        · subst hk; simp [Function.update, hRd]
-        · simp [Function.update, hk]
-      rw [hcollapse]
+      rw [← hRd, Function.update_eq_self]
       exact flipBindMul_clearDest_nil_exit rd rs rt Sg v0 hRd
   | cons d ds' ih =>
       rw [List.length_cons, Function.iterate_succ_apply,
         flipBindMul_clearDest_cons rd rs rt d ds' Sg v0 hRd,
         ih (Function.update Sg (Kg.reg rd) ds') {v0 with a := some d} (by simp)]
-      simp only [Option.some.injEq, Turing.TM2.Cfg.mk.injEq, true_and]
-      funext k
-      by_cases hk : k = Kg.reg rd
-      · subst hk; simp [Function.update]
-      · simp [Function.update, hk]
+      simp only [Option.some.injEq, Turing.TM2.Cfg.mk.injEq, true_and]; funext k
+      by_cases hk : k = Kg.reg rd <;> simp [Function.update, hk]
 
 /-! ## `mulAddLoop`: `DigitMul.mulAddRaw`'s fused ripple, retargeted to `lhsOperand`/`rd`
 
@@ -906,22 +898,14 @@ lemma mul_drainLhs_loop (src : List Digit) (Sg : ∀ k, List (Γg p k)) (v0 : Mu
   induction src generalizing Sg v0 with
   | nil =>
       simp only [List.length_nil]
-      have hcollapse : Function.update Sg (Kg.scratch .lhsOperand) ([] : List Digit) = Sg := by
-        funext k
-        by_cases hk : k = Kg.scratch .lhsOperand
-        · subst hk; simp [Function.update, hLhs]
-        · simp [Function.update, hk]
-      rw [hcollapse]
+      rw [← hLhs, Function.update_eq_self]
       exact flipBindMul_drainLhs_nil_exit rd rs rt Sg v0 hLhs
   | cons d ds' ih =>
       rw [List.length_cons, Function.iterate_succ_apply,
         flipBindMul_drainLhs_cons rd rs rt d ds' Sg v0 hLhs,
         ih (Function.update Sg (Kg.scratch .lhsOperand) ds') {v0 with a := some d} (by simp)]
-      simp only [Option.some.injEq, Turing.TM2.Cfg.mk.injEq, true_and]
-      funext k
-      by_cases hk : k = Kg.scratch .lhsOperand
-      · subst hk; simp [Function.update]
-      · simp [Function.update, hk]
+      simp only [Option.some.injEq, Turing.TM2.Cfg.mk.injEq, true_and]; funext k
+      by_cases hk : k = Kg.scratch .lhsOperand <;> simp [Function.update, hk]
 
 /-! ## One full outer iteration: `nextDigit` through back to `nextDigit` -/
 
