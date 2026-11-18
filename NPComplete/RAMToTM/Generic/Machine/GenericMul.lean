@@ -776,28 +776,16 @@ lemma mul_copyRest_loop (sumS : List Digit) (Sg : ∀ k, List (Γg p k)) (v0 : M
   induction sumS generalizing Sg v0 with
   | nil =>
       simp only [List.length_nil, List.reverse_nil, List.nil_append]
-      have hcollapse : Function.update (Function.update Sg (Kg.scratch .sumScratch) [])
-          (Kg.reg rd) (Sg (Kg.reg rd)) = Sg := by
-        funext k
-        by_cases hk : k = Kg.scratch .sumScratch
-        · subst hk; simp [Function.update, hSum]
-        · by_cases hk2 : k = Kg.reg rd
-          · subst hk2; simp [Function.update]
-          · simp [Function.update, hk, hk2]
-      rw [hcollapse]
+      rw [← hSum, Function.update_eq_self, Function.update_eq_self]
       exact flipBindMul_copyRest_nil_exit rd rs rt Sg v0 hSum
   | cons d ds' ih =>
       rw [List.length_cons, Function.iterate_succ_apply,
         flipBindMul_copyRest_cons rd rs rt d ds' Sg v0 hSum,
         ih (Function.update (Function.update Sg (Kg.scratch .sumScratch) ds')
               (Kg.reg rd) (d :: Sg (Kg.reg rd))) {v0 with a := some d} (by simp)]
-      simp only [Option.some.injEq, Turing.TM2.Cfg.mk.injEq, true_and]
-      funext k
-      by_cases hk : k = Kg.scratch .sumScratch
-      · subst hk; simp [Function.update]
-      · by_cases hk2 : k = Kg.reg rd
-        · subst hk2; simp [Function.update, List.reverse_cons, List.append_assoc]
-        · simp [Function.update, hk, hk2]
+      simp only [Option.some.injEq, Turing.TM2.Cfg.mk.injEq, true_and]; funext k
+      by_cases hk : k = Kg.scratch .sumScratch <;> by_cases hk2 : k = Kg.reg rd
+        <;> simp [Function.update, hk, hk2, List.reverse_cons, List.append_assoc]
 
 /-- `skipZeros` fully run: discards a leading (most-significant-first) run of zero digits, then
     relocates whatever remains onto `rd` (mirroring `mul_copyRest_loop`). Produces exactly
