@@ -233,13 +233,9 @@ lemma compare_core_drainLeft_loop (src : List Digit) (Sg : ∀ k, List (Γg p k)
         ih (Function.update (Function.update Sg (Kg.reg rs) src')
               (Kg.scratch .lhsOperand) (d :: Sg (Kg.scratch .lhsOperand)))
            ({v0 with left := some d} : CompareState) (by simp)]
-      simp only [Option.some.injEq, Turing.TM2.Cfg.mk.injEq, true_and]
-      funext k
-      by_cases hk : k = Kg.reg rs
-      · subst hk; simp [Function.update]
-      · by_cases hk2 : k = Kg.scratch .lhsOperand
-        · subst hk2; simp [Function.update, List.reverse_cons, List.append_assoc]
-        · simp [Function.update, hk, hk2]
+      simp only [Option.some.injEq, Turing.TM2.Cfg.mk.injEq, true_and]; funext k
+      by_cases hk : k = Kg.reg rs <;> by_cases hk2 : k = Kg.scratch .lhsOperand
+        <;> simp [Function.update, hk, hk2, List.reverse_cons, List.append_assoc]
 
 lemma compare_core_drainRight_cons (b : Digit) (bs : List Digit)
     (Sg : ∀ k, List (Γg p k)) (v0 : CompareState) (hRt : Sg (Kg.reg rt) = b :: bs) :
@@ -288,13 +284,9 @@ lemma compare_core_drainRight_loop (src : List Digit) (Sg : ∀ k, List (Γg p k
         ih (Function.update (Function.update Sg (Kg.reg rt) src')
               (Kg.scratch .rhsOperand) (d :: Sg (Kg.scratch .rhsOperand)))
            ({v0 with right := some d} : CompareState) (by simp)]
-      simp only [Option.some.injEq, Turing.TM2.Cfg.mk.injEq, true_and]
-      funext k
-      by_cases hk : k = Kg.reg rt
-      · subst hk; simp [Function.update]
-      · by_cases hk2 : k = Kg.scratch .rhsOperand
-        · subst hk2; simp [Function.update, List.reverse_cons, List.append_assoc]
-        · simp [Function.update, hk, hk2]
+      simp only [Option.some.injEq, Turing.TM2.Cfg.mk.injEq, true_and]; funext k
+      by_cases hk : k = Kg.reg rt <;> by_cases hk2 : k = Kg.scratch .rhsOperand
+        <;> simp [Function.update, hk, hk2, List.reverse_cons, List.append_assoc]
 
 /-- The full `scan` phase run (`CompareCorePhase.scan` to `.restoreLeft`), with a bound on the
     witness step count, linear in `xs.length + ys.length` (unlike `load`'s `scan_phase`, this
@@ -450,13 +442,9 @@ lemma compare_core_restoreLeft_loop (stash : List Digit) (Sg : ∀ k, List (Γg 
         ih (Function.update (Function.update Sg (Kg.scratch .lhsOperand) stash')
               (Kg.reg rs) (d :: Sg (Kg.reg rs)))
            ({v0 with left := some d} : CompareState) (by simp)]
-      simp only [Option.some.injEq, Turing.TM2.Cfg.mk.injEq, true_and]
-      funext k
-      by_cases hk : k = Kg.scratch .lhsOperand
-      · subst hk; simp [Function.update]
-      · by_cases hk2 : k = Kg.reg rs
-        · subst hk2; simp [Function.update, List.reverse_cons, List.append_assoc]
-        · simp [Function.update, hk, hk2]
+      simp only [Option.some.injEq, Turing.TM2.Cfg.mk.injEq, true_and]; funext k
+      by_cases hk : k = Kg.scratch .lhsOperand <;> by_cases hk2 : k = Kg.reg rs
+        <;> simp [Function.update, hk, hk2, List.reverse_cons, List.append_assoc]
 
 lemma compare_core_restoreRight_cons (d : Digit) (rest : List Digit)
     (Sg : ∀ k, List (Γg p k)) (v0 : CompareState)
@@ -506,13 +494,9 @@ lemma compare_core_restoreRight_loop (stash : List Digit) (Sg : ∀ k, List (Γg
         ih (Function.update (Function.update Sg (Kg.scratch .rhsOperand) stash')
               (Kg.reg rt) (d :: Sg (Kg.reg rt)))
            ({v0 with right := some d} : CompareState) (by simp)]
-      simp only [Option.some.injEq, Turing.TM2.Cfg.mk.injEq, true_and]
-      funext k
-      by_cases hk : k = Kg.scratch .rhsOperand
-      · subst hk; simp [Function.update]
-      · by_cases hk2 : k = Kg.reg rt
-        · subst hk2; simp [Function.update, List.reverse_cons, List.append_assoc]
-        · simp [Function.update, hk, hk2]
+      simp only [Option.some.injEq, Turing.TM2.Cfg.mk.injEq, true_and]; funext k
+      by_cases hk : k = Kg.scratch .rhsOperand <;> by_cases hk2 : k = Kg.reg rt
+        <;> simp [Function.update, hk, hk2, List.reverse_cons, List.append_assoc]
 
 /-- The whole `compareCoreProg` run, `CompareCorePhase.scan` to `.done`, with a bound on the
     witness step count, combining `compare_core_scan_run_bounded` with the already-closed-form
