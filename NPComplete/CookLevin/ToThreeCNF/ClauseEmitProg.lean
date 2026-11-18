@@ -179,6 +179,17 @@ lemma emitClauseIterTailProg_frame
   have hrd : r ≠ doneReg := fun h => hr (by simp [emitClauseIterTailReserved, h])
   exact emitClauseResetProg_frame lengthReg doneReg σ hrl hrd
 
+/-- The reserved tail registers lie below `start`, so any register at or above `start`
+stays outside the reservation. -/
+lemma emitClauseIterTailReserved_not_mem_of_start_le
+    {lengthReg doneReg remainingReg start r : ℕ}
+    (hstart : start ≤ r) (hlength : lengthReg < start) (hdone : doneReg < start)
+    (hremaining : remainingReg < start) :
+    r ∉ emitClauseIterTailReserved lengthReg doneReg remainingReg := by
+  intro hmem
+  simp only [emitClauseIterTailReserved, Set.mem_insert_iff, Set.mem_singleton_iff] at hmem
+  rcases hmem with h | h | h <;> omega
+
 lemma splitTailEmitLongClauseSetup_frame_after
     (M curJ tmpJ start cursorReg polReg varReg doneReg remainingReg
       pol2Reg var2Reg pol3Reg var3Reg carryPolReg carryValReg posPolReg freshReg

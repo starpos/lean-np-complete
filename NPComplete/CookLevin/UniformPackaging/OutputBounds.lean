@@ -356,6 +356,11 @@ lemma scanFree_emitClauseProgramAt
       lengthReg remainingReg pol2Reg var2Reg pol3Reg var3Reg posPolReg negPolReg
       carryPolReg carryValReg freshReg outerReg boundReg⟩
 
+/-- The reserved tail of the clause-iteration program does not scan. -/
+lemma scanFree_emitClauseIterTailProg (lengthReg doneReg remainingReg : ℕ) :
+    ScanFree (emitClauseIterTailProg lengthReg doneReg remainingReg) :=
+  scanFree_emitClauseResetProg lengthReg doneReg
+
 lemma scanFree_emitClauseIterProgramAt
     (curJ tmpJ cursorReg polReg varReg doneReg lengthReg remainingReg
       pol2Reg var2Reg pol3Reg var3Reg posPolReg negPolReg carryPolReg
@@ -366,7 +371,7 @@ lemma scanFree_emitClauseIterProgramAt
   ⟨scanFree_emitClauseProgramAt curJ tmpJ cursorReg polReg varReg doneReg
     lengthReg remainingReg pol2Reg var2Reg pol3Reg var3Reg posPolReg negPolReg
     carryPolReg carryValReg freshReg outerReg boundReg,
-    scanFree_emitClauseResetProg lengthReg doneReg⟩
+    scanFree_emitClauseIterTailProg lengthReg doneReg remainingReg⟩
 
 lemma scanFree_secondPassRewindProgramAt
     (cursorReg inputBaseReg outerReg doneReg boundReg : ℕ) :

@@ -351,8 +351,6 @@ lemma uniformEmitIterCoreBody_frame_of_long
     (hpostCursor : uniformStartNat +
       (pref ++ encodeThreeClausesPayload
         (clauseToThree base (l1 :: l2 :: l3 :: l4 :: rest)).1).length ≤ r)
-    (hresetFrame : ∀ s : Store,
-      (emitClauseResetProg uctLengthReg uctDoneReg).eval s r = s r)
     (hrc : r ≠ uniformMNat N + uctCurJ)
     (hrt : r ≠ uniformMNat N + uctTmpJ) :
     uniformEmitIterCoreBody.eval σr r = σr r := by
@@ -369,9 +367,15 @@ lemma uniformEmitIterCoreBody_frame_of_long
     uctCarryValReg uctFreshReg uctOuterReg uctSavedBoundReg N N base
     l1 l2 l3 l4 rest cs tail pref addr σr uniform_cur_j_bounds.1
     uniform_cur_j_bounds.2 hrelr hbr uniform_emit_bound_reg_ok
+  have hntail : r ∉ emitClauseIterTailReserved uctLengthReg uctDoneReg uctRemainingReg :=
+    emitClauseIterTailReserved_not_mem_of_start_le
+      (le_trans (Nat.le_add_right _ _) hpostCursor)
+      hrelr.safety.length_below hrelr.safety.done_below
+      (hrelr.long_safety.below _ (by simp [longClauseRegisterList]))
   unfold uniformEmitIterCoreBody
-  rw [hAt, emitClauseIterProgram, eval_seq]
-  exact (hresetFrame _).trans hprog
+  rw [hAt, emitClauseIterProgram_eq_head_seq_tail, eval_seq]
+  exact (emitClauseIterTailProg_frame uctLengthReg uctDoneReg uctRemainingReg _
+    hntail).trans hprog
 
 /-- The iteration core body does not write above the output cursor when the head clause is empty. -/
 lemma uniformEmitIterBody_after_frame_of_rel_nil
@@ -392,8 +396,6 @@ lemma uniformEmitIterBody_after_frame_of_rel_nil
     (hpostCursor : uniformStartNat +
       (pref ++ encodeThreeClausesPayload
         (clauseToThree base ([])).1).length ≤ r)
-    (hresetFrame : ∀ s : Store,
-      (emitClauseResetProg uctLengthReg uctDoneReg).eval s r = s r)
     (hrc : r ≠ uniformMNat N + uctCurJ)
     (hrt : r ≠ uniformMNat N + uctTmpJ) :
     uniformEmitIterCoreBody.eval σr r = σr r := by
@@ -430,9 +432,15 @@ lemma uniformEmitIterBody_after_frame_of_rel_nil
     (base := base) (outer := List.length (⟨[]⟩ :: cs)) (addr := addr)
     (rest := (cs.map encodeClause).flatten ++ tail) (pref := pref)
     (σ := σr) (σ0 := σdec) (by simpa using hprep) hroom r hrw hrc hrt
+  have hntail : r ∉ emitClauseIterTailReserved uctLengthReg uctDoneReg uctRemainingReg :=
+    emitClauseIterTailReserved_not_mem_of_start_le
+      (le_trans (Nat.le_add_right _ _) hpostCursor)
+      hrelr.safety.length_below hrelr.safety.done_below
+      (hrelr.long_safety.below _ (by simp [longClauseRegisterList]))
   unfold uniformEmitIterCoreBody
-  rw [hAt, emitClauseIterProgram, eval_seq]
-  exact (hresetFrame _).trans hprog
+  rw [hAt, emitClauseIterProgram_eq_head_seq_tail, eval_seq]
+  exact (emitClauseIterTailProg_frame uctLengthReg uctDoneReg uctRemainingReg _
+    hntail).trans hprog
 
 /-- The iteration core body does not write above the output cursor when the head clause is a unit clause. -/
 lemma uniformEmitIterBody_after_frame_of_rel_one
@@ -453,8 +461,6 @@ lemma uniformEmitIterBody_after_frame_of_rel_one
     (hpostCursor : uniformStartNat +
       (pref ++ encodeThreeClausesPayload
         (clauseToThree base ([l1])).1).length ≤ r)
-    (hresetFrame : ∀ s : Store,
-      (emitClauseResetProg uctLengthReg uctDoneReg).eval s r = s r)
     (hrc : r ≠ uniformMNat N + uctCurJ)
     (hrt : r ≠ uniformMNat N + uctTmpJ) :
     uniformEmitIterCoreBody.eval σr r = σr r := by
@@ -497,9 +503,15 @@ lemma uniformEmitIterBody_after_frame_of_rel_one
     (base := base) (outer := List.length (⟨[l1]⟩ :: cs)) (addr := addr)
     (l := l1) (rest := (cs.map encodeClause).flatten ++ tail) (pref := pref)
     (σ := σr) (σ0 := σdec) (by simpa using hprep) hbound hroom r hrw hrc hrt
+  have hntail : r ∉ emitClauseIterTailReserved uctLengthReg uctDoneReg uctRemainingReg :=
+    emitClauseIterTailReserved_not_mem_of_start_le
+      (le_trans (Nat.le_add_right _ _) hpostCursor)
+      hrelr.safety.length_below hrelr.safety.done_below
+      (hrelr.long_safety.below _ (by simp [longClauseRegisterList]))
   unfold uniformEmitIterCoreBody
-  rw [hAt, emitClauseIterProgram, eval_seq]
-  exact (hresetFrame _).trans hprog
+  rw [hAt, emitClauseIterProgram_eq_head_seq_tail, eval_seq]
+  exact (emitClauseIterTailProg_frame uctLengthReg uctDoneReg uctRemainingReg _
+    hntail).trans hprog
 
 /-- The iteration core body does not write above the output cursor when the head clause is a two-literal clause. -/
 lemma uniformEmitIterBody_after_frame_of_rel_two
@@ -520,8 +532,6 @@ lemma uniformEmitIterBody_after_frame_of_rel_two
     (hpostCursor : uniformStartNat +
       (pref ++ encodeThreeClausesPayload
         (clauseToThree base ([l1, l2])).1).length ≤ r)
-    (hresetFrame : ∀ s : Store,
-      (emitClauseResetProg uctLengthReg uctDoneReg).eval s r = s r)
     (hrc : r ≠ uniformMNat N + uctCurJ)
     (hrt : r ≠ uniformMNat N + uctTmpJ) :
     uniformEmitIterCoreBody.eval σr r = σr r := by
@@ -577,9 +587,15 @@ lemma uniformEmitIterBody_after_frame_of_rel_two
     (l1 := l1) (l2 := l2) (rest := (cs.map encodeClause).flatten ++ tail)
     (pref := pref) (σ := σr) (σ0 := σdec) (by simpa using hprep)
     hbound1 hbound2 hpairBelow hpairNonzero hpairSafe hroom r hrw hrc hrt
+  have hntail : r ∉ emitClauseIterTailReserved uctLengthReg uctDoneReg uctRemainingReg :=
+    emitClauseIterTailReserved_not_mem_of_start_le
+      (le_trans (Nat.le_add_right _ _) hpostCursor)
+      hrelr.safety.length_below hrelr.safety.done_below
+      (hrelr.long_safety.below _ (by simp [longClauseRegisterList]))
   unfold uniformEmitIterCoreBody
-  rw [hAt, emitClauseIterProgram, eval_seq]
-  exact (hresetFrame _).trans hprog
+  rw [hAt, emitClauseIterProgram_eq_head_seq_tail, eval_seq]
+  exact (emitClauseIterTailProg_frame uctLengthReg uctDoneReg uctRemainingReg _
+    hntail).trans hprog
 
 /-- The iteration core body does not write above the output cursor when the head clause is a three-literal clause. -/
 lemma uniformEmitIterBody_after_frame_of_rel_three
@@ -600,8 +616,6 @@ lemma uniformEmitIterBody_after_frame_of_rel_three
     (hpostCursor : uniformStartNat +
       (pref ++ encodeThreeClausesPayload
         (clauseToThree base ([l1, l2, l3])).1).length ≤ r)
-    (hresetFrame : ∀ s : Store,
-      (emitClauseResetProg uctLengthReg uctDoneReg).eval s r = s r)
     (hrc : r ≠ uniformMNat N + uctCurJ)
     (hrt : r ≠ uniformMNat N + uctTmpJ) :
     uniformEmitIterCoreBody.eval σr r = σr r := by
@@ -668,9 +682,15 @@ lemma uniformEmitIterBody_after_frame_of_rel_three
     (rest := (cs.map encodeClause).flatten ++ tail) (pref := pref)
     (σ := σr) (σ0 := σdec) (by simpa using hprep)
     hbound1 hbound2 hbound3 htripleBelow htripleNonzero htripleSafe hroom r hrw hrc hrt
+  have hntail : r ∉ emitClauseIterTailReserved uctLengthReg uctDoneReg uctRemainingReg :=
+    emitClauseIterTailReserved_not_mem_of_start_le
+      (le_trans (Nat.le_add_right _ _) hpostCursor)
+      hrelr.safety.length_below hrelr.safety.done_below
+      (hrelr.long_safety.below _ (by simp [longClauseRegisterList]))
   unfold uniformEmitIterCoreBody
-  rw [hAt, emitClauseIterProgram, eval_seq]
-  exact (hresetFrame _).trans hprog
+  rw [hAt, emitClauseIterProgram_eq_head_seq_tail, eval_seq]
+  exact (emitClauseIterTailProg_frame uctLengthReg uctDoneReg uctRemainingReg _
+    hntail).trans hprog
 
 /-- The scratch reset program only writes registers below the frame start. -/
 lemma uniformEmitIterBody_after_frame_of_rel_scratch_frame
@@ -710,8 +730,6 @@ lemma uniformEmitIterBody_after_frame_of_rel_core
       ((cs.map encodeClause).flatten ++ tail) pref σr σdec)
     (hpostCursor : uniformStartNat +
       (pref ++ encodeThreeClausesPayload (clauseToThree base c.lits).1).length ≤ r)
-    (hresetFrame : ∀ s : Store,
-      (emitClauseResetProg uctLengthReg uctDoneReg).eval s r = s r)
     (hrc : r ≠ uniformMNat N + uctCurJ)
     (hrt : r ≠ uniformMNat N + uctTmpJ) :
     uniformEmitIterCoreBody.eval σr r = σr r := by
@@ -720,22 +738,22 @@ lemma uniformEmitIterBody_after_frame_of_rel_core
     match lits with
     | [] =>
       exact uniformEmitIterBody_after_frame_of_rel_nil N cs tail pref addr base r σr σdec
-        hrelr hbr hprep hpostCursor hresetFrame hrc hrt
+        hrelr hbr hprep hpostCursor hrc hrt
     | [l1] =>
       exact uniformEmitIterBody_after_frame_of_rel_one N l1 cs tail pref addr base r
-        σr σdec hrelr hbr hprep hpostCursor hresetFrame hrc hrt
+        σr σdec hrelr hbr hprep hpostCursor hrc hrt
     | [l1, l2] =>
       exact uniformEmitIterBody_after_frame_of_rel_two N l1 l2 cs tail pref addr
-        base r σr σdec hrelr hbr hprep hpostCursor hresetFrame hrc hrt
+        base r σr σdec hrelr hbr hprep hpostCursor hrc hrt
     | [l1, l2, l3] =>
       exact uniformEmitIterBody_after_frame_of_rel_three N l1 l2 l3 cs tail pref
-        addr base r σr σdec hrelr hbr hprep hpostCursor hresetFrame hrc hrt
+        addr base r σr σdec hrelr hbr hprep hpostCursor hrc hrt
     | l1 :: l2 :: l3 :: l4 :: rest =>
       exact uniformEmitIterCoreBody_frame_of_long
         (N := N) (l1 := l1) (l2 := l2) (l3 := l3) (l4 := l4)
         (rest := rest) (cs := cs) (tail := tail) (pref := pref)
         (addr := addr) (base := base) (r := r) (σr := σr) (σdec := σdec)
-        hrelr hbr hprep hpostCursor hresetFrame hrc hrt
+        hrelr hbr hprep hpostCursor hrc hrt
 
 lemma uniformEmitIterBody_after_frame_of_rel
     (N : ℕ) (c : Clause) (cs : List Clause) (tail pref : Bits)
@@ -781,13 +799,8 @@ lemma uniformEmitIterBody_after_frame_of_rel
     rw [hσrEq]
     exact uniformEmitIterBody_after_frame_of_rel_scratch_frame r hrstart σ
   have hpostScratchFrame := uniformEmitIterBody_after_frame_of_rel_scratch_frame r hrstart
-  have hresetFrame (s : Store) :
-      (emitClauseResetProg uctLengthReg uctDoneReg).eval s r = s r := by
-    exact emitClauseResetProg_frame uctLengthReg uctDoneReg s
-      (by have hs := hrelr.safety.length_below; omega)
-      (by have hs := hrelr.safety.done_below; omega)
   have hcore := uniformEmitIterBody_after_frame_of_rel_core N c cs tail pref addr base r σr σdec
-    hrelr hbr hprep hpostCursor hresetFrame hrc hrt
+    hrelr hbr hprep hpostCursor hrc hrt
   have hbodyEq : τ = uniformEmitScratchResetProg.eval
       (uniformEmitIterCoreBody.eval σr) := by
     rw [← hτ]
