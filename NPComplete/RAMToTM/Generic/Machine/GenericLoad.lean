@@ -273,22 +273,14 @@ lemma load_clearDest_loop (dest : List Digit) (Sg : ∀ k, List (Γg p k)) (s0 :
   induction dest generalizing Sg s0 with
   | nil =>
       simp only [List.length_nil]
-      have hcollapse : Function.update Sg (Kg.reg rDest) ([] : List Digit) = Sg := by
-        funext k
-        by_cases hk : k = Kg.reg rDest
-        · subst hk; simp [Function.update, hDest]
-        · simp [Function.update, hk]
-      rw [hcollapse]
+      rw [← hDest, Function.update_eq_self]
       exact flipBindLoad_clearDest_nil_exit rDest rAddr Sg s0 hDest
   | cons d ds' ih =>
       rw [List.length_cons, Function.iterate_succ_apply,
         flipBindLoad_clearDest_cons rDest rAddr d ds' Sg s0 hDest,
         ih (Function.update Sg (Kg.reg rDest) ds') {s0 with queryDigit := some d} (by simp)]
-      simp only [Option.some.injEq, Turing.TM2.Cfg.mk.injEq, true_and]
-      funext k
-      by_cases hk : k = Kg.reg rDest
-      · subst hk; simp [Function.update]
-      · simp [Function.update, hk]
+      simp only [Option.some.injEq, Turing.TM2.Cfg.mk.injEq, true_and]; funext k
+      by_cases hk : k = Kg.reg rDest <;> simp [Function.update, hk]
 
 /-- Running the setup (`copyQuery` → `copyQueryRestore` → `clearDest`) to completion, landing at
     `compareAddr`. Rather than a single closed-form resulting `Sg`, this exposes exactly the
@@ -485,13 +477,9 @@ lemma skipValue_loop (vd : List Digit) (rest : List MemSym)
               (List.map MemSym.digit vd' ++ MemSym.entryEnd :: rest))
               (Kg.scratch .logTmp) (MemSym.digit d :: Sg (Kg.scratch .logTmp)))
            {s0 with memSym := some (MemSym.digit d)} (by simp)]
-      simp only [Option.some.injEq, Turing.TM2.Cfg.mk.injEq, true_and]
-      funext k
-      by_cases hk : k = Kg.mem
-      · subst hk; simp [Function.update]
-      · by_cases hk2 : k = Kg.scratch .logTmp
-        · subst hk2; simp [Function.update, List.reverse_cons, List.append_assoc]
-        · simp [Function.update, hk, hk2]
+      simp only [Option.some.injEq, Turing.TM2.Cfg.mk.injEq, true_and]; funext k
+      by_cases hk : k = Kg.mem <;> by_cases hk2 : k = Kg.scratch .logTmp
+        <;> simp [Function.update, hk, hk2, List.reverse_cons, List.append_assoc]
 
 lemma flipBindLoad_readValue_digit (d : Digit) (rest : List MemSym)
     (Sg : ∀ k, List (Γg p k)) (s0 : LoadState) (hMem : Sg Kg.mem = MemSym.digit d :: rest) :
@@ -632,22 +620,14 @@ lemma drainQuery_loop (q : List Digit) (Sg : ∀ k, List (Γg p k)) (s0 : LoadSt
   induction q generalizing Sg s0 with
   | nil =>
       simp only [List.length_nil]
-      have hcollapse : Function.update Sg (Kg.scratch .query) ([] : List Digit) = Sg := by
-        funext k
-        by_cases hk : k = Kg.scratch .query
-        · subst hk; simp [Function.update, hQ]
-        · simp [Function.update, hk]
-      rw [hcollapse]
+      rw [← hQ, Function.update_eq_self]
       exact flipBindLoad_drainQuery_nil_exit rDest rAddr Sg s0 hQ
   | cons d q' ih =>
       rw [List.length_cons, Function.iterate_succ_apply,
         flipBindLoad_drainQuery_cons rDest rAddr d q' Sg s0 hQ,
         ih (Function.update Sg (Kg.scratch .query) q') {s0 with queryDigit := some d} (by simp)]
-      simp only [Option.some.injEq, Turing.TM2.Cfg.mk.injEq, true_and]
-      funext k
-      by_cases hk : k = Kg.scratch .query
-      · subst hk; simp [Function.update]
-      · simp [Function.update, hk]
+      simp only [Option.some.injEq, Turing.TM2.Cfg.mk.injEq, true_and]; funext k
+      by_cases hk : k = Kg.scratch .query <;> simp [Function.update, hk]
 
 lemma flipBindLoad_drainQueryTmp_cons (d : Digit) (rest : List Digit)
     (Sg : ∀ k, List (Γg p k)) (s0 : LoadState) (hQt : Sg (Kg.scratch .queryTmp) = d :: rest) :
@@ -684,23 +664,15 @@ lemma drainQueryTmp_loop (qt : List Digit) (Sg : ∀ k, List (Γg p k)) (s0 : Lo
   induction qt generalizing Sg s0 with
   | nil =>
       simp only [List.length_nil]
-      have hcollapse : Function.update Sg (Kg.scratch .queryTmp) ([] : List Digit) = Sg := by
-        funext k
-        by_cases hk : k = Kg.scratch .queryTmp
-        · subst hk; simp [Function.update, hQt]
-        · simp [Function.update, hk]
-      rw [hcollapse]
+      rw [← hQt, Function.update_eq_self]
       exact flipBindLoad_drainQueryTmp_nil_exit rDest rAddr Sg s0 hQt
   | cons d qt' ih =>
       rw [List.length_cons, Function.iterate_succ_apply,
         flipBindLoad_drainQueryTmp_cons rDest rAddr d qt' Sg s0 hQt,
         ih (Function.update Sg (Kg.scratch .queryTmp) qt') {s0 with queryDigit := some d}
            (by simp)]
-      simp only [Option.some.injEq, Turing.TM2.Cfg.mk.injEq, true_and]
-      funext k
-      by_cases hk : k = Kg.scratch .queryTmp
-      · subst hk; simp [Function.update]
-      · simp [Function.update, hk]
+      simp only [Option.some.injEq, Turing.TM2.Cfg.mk.injEq, true_and]; funext k
+      by_cases hk : k = Kg.scratch .queryTmp <;> simp [Function.update, hk]
 
 /-- Draining `savedLog` off `logTmp` prepends its reverse onto `mem`, landing at `drainQuery`.
     Generalizes the mem-restoring half of `MemoryLoad.restoreMem_loop`. -/
