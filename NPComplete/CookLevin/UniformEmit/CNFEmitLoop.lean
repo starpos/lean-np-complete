@@ -497,9 +497,9 @@ lemma emitClauseIterProgram_bound_frame_nil
     ((decodeNatProgram cursorReg lengthReg doneReg bound).eval σ) boundReg hprep hroom
     hok.split.below hok.split.ne_cursor hok.ne_length hok.split.ne_done
     hok.split.ne_fresh hok.ne_outer
-  unfold emitClauseIterProgram
-  rw [eval_seq, emitClauseResetProg_frame lengthReg doneReg _
-    (r := boundReg) hok.ne_length hok.split.ne_done]
+  rw [emitClauseIterProgram_eq_head_seq_tail, eval_seq,
+    emitClauseIterTailProg_frame lengthReg doneReg remainingReg _
+      (r := boundReg) hok.not_mem_emitClauseIterTailReserved]
   exact hp
 
 lemma emitClauseIterProgram_bound_frame_one
@@ -543,9 +543,9 @@ lemma emitClauseIterProgram_bound_frame_one
     ((decodeNatProgram cursorReg lengthReg doneReg bound).eval σ) boundReg hprep
     hlitbound hroom hok.split.below hok.split.ne_cursor hok.ne_length
     hok.split.ne_pol hok.split.ne_var hok.split.ne_done hok.ne_outer
-  unfold emitClauseIterProgram
-  rw [eval_seq, emitClauseResetProg_frame lengthReg doneReg _
-    (r := boundReg) hok.ne_length hok.split.ne_done]
+  rw [emitClauseIterProgram_eq_head_seq_tail, eval_seq,
+    emitClauseIterTailProg_frame lengthReg doneReg remainingReg _
+      (r := boundReg) hok.not_mem_emitClauseIterTailReserved]
   exact hp
 
 lemma emitClauseIterProgram_bound_frame_two
@@ -603,9 +603,9 @@ lemma emitClauseIterProgram_bound_frame_two
     hbound1 hbound2 hpairBelow hpairNonzero hpairSafe hroom hok.split.below
     hok.split.ne_cursor hok.ne_length hok.split.ne_pol hok.split.ne_var
     hok.split.ne_done hok.split.ne_pol2 hok.split.ne_var2 hok.ne_outer
-  unfold emitClauseIterProgram
-  rw [eval_seq, emitClauseResetProg_frame lengthReg doneReg _
-    (r := boundReg) hok.ne_length hok.split.ne_done]
+  rw [emitClauseIterProgram_eq_head_seq_tail, eval_seq,
+    emitClauseIterTailProg_frame lengthReg doneReg remainingReg _
+      (r := boundReg) hok.not_mem_emitClauseIterTailReserved]
   exact hp
 
 lemma emitClauseIterProgram_bound_frame_three
@@ -675,9 +675,9 @@ lemma emitClauseIterProgram_bound_frame_three
     hok.split.below hok.split.ne_cursor hok.ne_length hok.split.ne_pol hok.split.ne_var
     hok.split.ne_done hok.split.ne_pol2 hok.split.ne_var2 hok.split.ne_pol3
     hok.split.ne_var3 hok.ne_outer hok.split.ne_fresh
-  unfold emitClauseIterProgram
-  rw [eval_seq, emitClauseResetProg_frame lengthReg doneReg _
-    (r := boundReg) hok.ne_length hok.split.ne_done]
+  rw [emitClauseIterProgram_eq_head_seq_tail, eval_seq,
+    emitClauseIterTailProg_frame lengthReg doneReg remainingReg _
+      (r := boundReg) hok.not_mem_emitClauseIterTailReserved]
   exact hp
 
 lemma emitClauseIterProgram_bound_frame_long
@@ -736,9 +736,11 @@ lemma emitClauseIterProgram_bound_frame_long
     hbound1 hbound2 hboundTail hls hroom hcap hinputPrep hcurJ htmpJ
     hprep.input_above hprep.start_at_input hwriterPrep hposPrep hfreshPrep hremPrep
     hcursorPrep hsafe hok.split.below hrnot
-  unfold emitClauseIterProgram emitClauseProgram
-  rw [eval_seq, emitClauseResetProg_frame lengthReg doneReg _
-    (r := boundReg) hok.ne_length hok.split.ne_done, eval_seq, ← hprep.decoded,
+  rw [emitClauseIterProgram_eq_head_seq_tail, eval_seq,
+    emitClauseIterTailProg_frame lengthReg doneReg remainingReg _
+      (r := boundReg) hok.not_mem_emitClauseIterTailReserved]
+  unfold emitClauseProgram
+  rw [eval_seq, ← hprep.decoded,
     emitClauseDispatchProg_long_eval curJ tmpJ cursorReg polReg varReg doneReg lengthReg
       remainingReg pol2Reg var2Reg pol3Reg var3Reg posPolReg negPolReg carryPolReg carryValReg
       freshReg outerReg bound tailBound σ0 hlen4]

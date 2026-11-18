@@ -137,6 +137,48 @@ lemma emitClauseResetProg_writer
   have hne' : doneReg ≠ lengthReg := Ne.symm hne
   simpa [writeReg_diff _ lengthReg 0 doneReg hne'] using hs2
 
+/-! ## The reserved tail of the clause-iteration program
+
+Consumers frame the tail of `emitClauseIterProgram` through the reservation
+below rather than through its precise writes, so a new scratch write inside the
+reservation does not change their statements.  The precise kernel of the current
+tail stays with `emitClauseResetProg`; the reservation additionally covers
+`remainingReg`, which the tail does not write today. -/
+
+/-- The registers the clause-iteration tail may write: the parser controls it
+clears today and the remaining counter reserved for the same scratch role. -/
+def emitClauseIterTailReserved (lengthReg doneReg remainingReg : ℕ) : Set ℕ :=
+  {lengthReg, doneReg, remainingReg}
+
+/-- The tail of the clause-iteration program: currently the parser reset.
+`_remainingReg` names the reserved scratch slot the tail owns. -/
+def emitClauseIterTailProg (lengthReg doneReg _remainingReg : ℕ) : Program :=
+  emitClauseResetProg lengthReg doneReg
+
+/-- Decomposition of the clause-iteration program into the clause program and the
+reserved tail. -/
+lemma emitClauseIterProgram_eq_head_seq_tail
+    (curJ tmpJ cursorReg polReg varReg doneReg lengthReg remainingReg
+      pol2Reg var2Reg pol3Reg var3Reg posPolReg negPolReg carryPolReg carryValReg
+      freshReg outerReg bound tailBound : ℕ) :
+    emitClauseIterProgram curJ tmpJ cursorReg polReg varReg doneReg lengthReg remainingReg
+      pol2Reg var2Reg pol3Reg var3Reg posPolReg negPolReg carryPolReg carryValReg
+      freshReg outerReg bound tailBound =
+      (emitClauseProgram curJ tmpJ cursorReg polReg varReg doneReg lengthReg remainingReg
+        pol2Reg var2Reg pol3Reg var3Reg posPolReg negPolReg carryPolReg carryValReg
+        freshReg outerReg bound tailBound).seq
+        (emitClauseIterTailProg lengthReg doneReg remainingReg) :=
+  rfl
+
+/-- The tail writes only inside its reserved region. -/
+lemma emitClauseIterTailProg_frame
+    (lengthReg doneReg remainingReg : ℕ) (σ : Store) {r : ℕ}
+    (hr : r ∉ emitClauseIterTailReserved lengthReg doneReg remainingReg) :
+    (emitClauseIterTailProg lengthReg doneReg remainingReg).eval σ r = σ r := by
+  have hrl : r ≠ lengthReg := fun h => hr (by simp [emitClauseIterTailReserved, h])
+  have hrd : r ≠ doneReg := fun h => hr (by simp [emitClauseIterTailReserved, h])
+  exact emitClauseResetProg_frame lengthReg doneReg σ hrl hrd
+
 lemma splitTailEmitLongClauseSetup_frame_after
     (M curJ tmpJ start cursorReg polReg varReg doneReg remainingReg
       pol2Reg var2Reg pol3Reg var3Reg carryPolReg carryValReg posPolReg freshReg

@@ -35,6 +35,18 @@ structure EmitClauseBoundRegOk
   ne_outer : boundReg ≠ outerReg
   ne_neg_pol : boundReg ≠ negPolReg
 
+lemma EmitClauseBoundRegOk.not_mem_emitClauseIterTailReserved
+    {boundReg start cursorReg polReg varReg doneReg lengthReg remainingReg
+      pol2Reg var2Reg pol3Reg var3Reg posPolReg negPolReg carryPolReg carryValReg
+      freshReg outerReg : ℕ}
+    (hok : EmitClauseBoundRegOk boundReg start cursorReg polReg varReg doneReg lengthReg
+      remainingReg pol2Reg var2Reg pol3Reg var3Reg posPolReg negPolReg carryPolReg
+      carryValReg freshReg outerReg) :
+    boundReg ∉ emitClauseIterTailReserved lengthReg doneReg remainingReg := by
+  intro hmem
+  simp only [emitClauseIterTailReserved, Set.mem_insert_iff, Set.mem_singleton_iff] at hmem
+  exact hmem.elim hok.ne_length (fun h => h.elim hok.split.ne_done hok.split.ne_remaining)
+
 lemma splitTailEmitLongClauseSetupAt_eq
     (curJ tmpJ cursorReg polReg varReg doneReg remainingReg
       pol2Reg var2Reg pol3Reg var3Reg carryPolReg carryValReg posPolReg freshReg
