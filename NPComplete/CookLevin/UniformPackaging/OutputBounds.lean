@@ -358,8 +358,8 @@ lemma scanFree_emitClauseProgramAt
 
 /-- The reserved tail of the clause-iteration program does not scan. -/
 lemma scanFree_emitClauseIterTailProg (lengthReg doneReg remainingReg : ℕ) :
-    ScanFree (emitClauseIterTailProg lengthReg doneReg remainingReg) :=
-  scanFree_emitClauseResetProg lengthReg doneReg
+    ScanFree (emitClauseIterTailProg lengthReg doneReg remainingReg) := by
+  simp [ScanFree, emitClauseIterTailProg, emitClauseResetProg]
 
 lemma scanFree_emitClauseIterProgramAt
     (curJ tmpJ cursorReg polReg varReg doneReg lengthReg remainingReg

@@ -194,6 +194,6 @@ def emitClauseIterProgramAt
   .seq (emitClauseProgramAt curJ tmpJ cursorReg polReg varReg doneReg lengthReg remainingReg
     pol2Reg var2Reg pol3Reg var3Reg posPolReg negPolReg carryPolReg carryValReg
     freshReg outerReg boundReg)
-    (emitClauseResetProg lengthReg doneReg)
+    (emitClauseIterTailProg lengthReg doneReg remainingReg)
 
 end NPComplete.CookLevin

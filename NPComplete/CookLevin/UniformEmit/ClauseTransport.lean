@@ -360,6 +360,6 @@ lemma emitClauseIterProgramAt_eq_of
         pol2Reg var2Reg pol3Reg var3Reg posPolReg negPolReg carryPolReg carryValReg
         freshReg outerReg bound tailBound).eval σ := by
   unfold emitClauseIterProgramAt emitClauseIterProgram
-  simp [eval_seq, hprog]
+  simp [eval_seq, hprog, emitClauseIterTailProg]
 
 end NPComplete.CookLevin

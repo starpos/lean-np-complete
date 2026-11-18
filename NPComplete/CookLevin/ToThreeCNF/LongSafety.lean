@@ -219,6 +219,26 @@ lemma LongClauseRegisterSafety.pair_pos_neg_nodup
   simp [longClauseRegisterList, List.nodup_cons] at hn ⊢
   aesop
 
+/-- The alias side conditions of the boundary clear, read off the long-clause safety
+bundle: the remaining counter lies below `start`, is nonzero, and differs from the
+registers a clear of it must not overwrite. -/
+lemma LongClauseRegisterSafety.remaining_alias_facts
+    {start cursorReg lengthReg polReg varReg doneReg outerReg negPolReg remainingReg
+      pol2Reg var2Reg pol3Reg var3Reg carryPolReg carryValReg posPolReg freshReg : ℕ}
+    (hs : LongClauseRegisterSafety start cursorReg lengthReg polReg varReg doneReg outerReg
+      negPolReg remainingReg pol2Reg var2Reg pol3Reg var3Reg carryPolReg carryValReg
+      posPolReg freshReg) :
+    remainingReg < start ∧ remainingReg ≠ 0 ∧ remainingReg ≠ cursorReg ∧
+      remainingReg ≠ freshReg ∧ remainingReg ≠ outerReg ∧ remainingReg ≠ negPolReg := by
+  have hbelow := hs.below remainingReg (by simp [longClauseRegisterList])
+  have hnonzero := hs.nonzero remainingReg (by simp [longClauseRegisterList])
+  have hne : remainingReg ≠ cursorReg ∧ remainingReg ≠ freshReg ∧
+      remainingReg ≠ outerReg ∧ remainingReg ≠ negPolReg := by
+    have hn := hs.register_nodup
+    simp [longClauseRegisterList, List.nodup_cons] at hn
+    aesop
+  exact ⟨hbelow, hnonzero, hne.1, hne.2.1, hne.2.2.1, hne.2.2.2⟩
+
 def splitTailEmitStepProg
     (curJ tmpJ cursorReg polReg varReg doneReg remainingReg pol2Reg var2Reg pol3Reg var3Reg
       carryPolReg carryValReg posPolReg freshReg bound : ℕ) : Program :=

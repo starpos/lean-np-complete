@@ -171,13 +171,18 @@ lemma emitClauseIterProgram_eq_head_seq_tail
   rfl
 
 /-- The tail writes only inside its reserved region. -/
+lemma emitClauseIterTailProg_avoids_reserved (lengthReg doneReg remainingReg : ℕ) :
+    (emitClauseIterTailProg lengthReg doneReg remainingReg).Avoids
+      (· ∉ emitClauseIterTailReserved lengthReg doneReg remainingReg) := by
+  simp [emitClauseIterTailProg, emitClauseResetProg, Program.Avoids,
+    emitClauseIterTailReserved]
+
+/-- The tail writes only inside its reserved region. -/
 lemma emitClauseIterTailProg_frame
     (lengthReg doneReg remainingReg : ℕ) (σ : Store) {r : ℕ}
     (hr : r ∉ emitClauseIterTailReserved lengthReg doneReg remainingReg) :
-    (emitClauseIterTailProg lengthReg doneReg remainingReg).eval σ r = σ r := by
-  have hrl : r ≠ lengthReg := fun h => hr (by simp [emitClauseIterTailReserved, h])
-  have hrd : r ≠ doneReg := fun h => hr (by simp [emitClauseIterTailReserved, h])
-  exact emitClauseResetProg_frame lengthReg doneReg σ hrl hrd
+    (emitClauseIterTailProg lengthReg doneReg remainingReg).eval σ r = σ r :=
+  (emitClauseIterTailProg_avoids_reserved lengthReg doneReg remainingReg).eval_frame σ hr
 
 /-- The reserved tail registers lie below `start`, so any register at or above `start`
 stays outside the reservation. -/
@@ -189,6 +194,64 @@ lemma emitClauseIterTailReserved_not_mem_of_start_le
   intro hmem
   simp only [emitClauseIterTailReserved, Set.mem_insert_iff, Set.mem_singleton_iff] at hmem
   rcases hmem with h | h | h <;> omega
+
+/-- The reserved tail keeps the writer state: it writes only registers below `start`,
+none of them the root cell. -/
+lemma emitClauseIterTailProg_writer
+    (M curJ start lengthReg doneReg remainingReg : ℕ) (pref : Bits) (σ : Store)
+    (hs : WriterState σ M curJ start pref)
+    (hlowLength : lengthReg < start) (hlowDone : doneReg < start)
+    (_hlowRemaining : remainingReg < start)
+    (hlength0 : lengthReg ≠ 0) (hdone0 : doneReg ≠ 0) (_hremaining0 : remainingReg ≠ 0) :
+    WriterState ((emitClauseIterTailProg lengthReg doneReg remainingReg).eval σ) M curJ
+      start pref := by
+  simp only [emitClauseIterTailProg, emitClauseResetProg, eval_seq, eval_assign, Expr.eval]
+  repeat' first
+    | apply writerState_assign_value
+    | assumption
+
+/-- The tail zeroes the two parser controls. -/
+lemma emitClauseIterTailProg_controls_zero
+    (lengthReg doneReg remainingReg : ℕ) (σ : Store) :
+    (emitClauseIterTailProg lengthReg doneReg remainingReg).eval σ lengthReg = 0 ∧
+      (emitClauseIterTailProg lengthReg doneReg remainingReg).eval σ doneReg = 0 := by
+  have h1 : (emitClauseIterTailProg lengthReg doneReg remainingReg).eval σ lengthReg = 0 := by
+    by_cases h : lengthReg = doneReg
+    · subst h
+      simp [emitClauseIterTailProg, emitClauseResetProg, eval_seq, eval_assign, Expr.eval,
+        writeReg_same]
+    · simp [emitClauseIterTailProg, emitClauseResetProg, eval_seq, eval_assign, Expr.eval,
+        writeReg_diff _ doneReg 0 lengthReg h, writeReg_same]
+  have h2 : (emitClauseIterTailProg lengthReg doneReg remainingReg).eval σ doneReg = 0 := by
+    simp [emitClauseIterTailProg, emitClauseResetProg, eval_seq, eval_assign, Expr.eval,
+      writeReg_same]
+  exact ⟨h1, h2⟩
+
+/-- The tail either leaves a register alone or writes `0` there. -/
+lemma emitClauseIterTailProg_zero_or_id
+    (lengthReg doneReg remainingReg : ℕ) (σ : Store) (x : ℕ) :
+    (emitClauseIterTailProg lengthReg doneReg remainingReg).eval σ x = σ x ∨
+      (emitClauseIterTailProg lengthReg doneReg remainingReg).eval σ x = 0 := by
+  by_cases hx : x = lengthReg
+  · rw [hx]
+    exact Or.inr (emitClauseIterTailProg_controls_zero lengthReg doneReg remainingReg σ).1
+  by_cases hd : x = doneReg
+  · rw [hd]
+    exact Or.inr (emitClauseIterTailProg_controls_zero lengthReg doneReg remainingReg σ).2
+  by_cases hr : x = remainingReg
+  · rw [hr]
+    have hx' : remainingReg ≠ lengthReg := fun h => hx (hr.trans h)
+    have hd' : remainingReg ≠ doneReg := fun h => hd (hr.trans h)
+    exact Or.inl (by
+      simp [emitClauseIterTailProg, emitClauseResetProg, eval_seq, eval_assign, Expr.eval,
+        writeReg_diff, hx', hd'])
+  exact Or.inl (emitClauseIterTailProg_frame lengthReg doneReg remainingReg σ (by
+    intro hmem
+    simp only [emitClauseIterTailReserved, Set.mem_insert_iff, Set.mem_singleton_iff] at hmem
+    rcases hmem with h | h | h
+    · exact hx h
+    · exact hd h
+    · exact hr h))
 
 lemma splitTailEmitLongClauseSetup_frame_after
     (M curJ tmpJ start cursorReg polReg varReg doneReg remainingReg

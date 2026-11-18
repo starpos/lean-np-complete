@@ -443,6 +443,14 @@ lemma programBoundedIn_emitClauseDispatchProgAt
         simp only [ExprBoundedIn]
         exact ⟨hlength, by omega⟩
 
+/-- The reserved tail is bounded whenever the parser reset is, provided the remaining
+counter stays within the bound. -/
+lemma programBoundedIn_emitClauseIterTailProg
+    (B : ℕ) (σ : Store) (_hremB : uctRemainingReg ≤ B)
+    (h : ProgramBoundedIn B σ (emitClauseResetProg uctLengthReg uctDoneReg)) :
+    ProgramBoundedIn B σ (emitClauseIterTailProg uctLengthReg uctDoneReg uctRemainingReg) :=
+  h
+
 lemma programBoundedIn_uniformEmitIterCoreBody_of_parts
     (B : ℕ) (σ : Store)
     (hdecode : ProgramBoundedIn B σ
@@ -460,10 +468,10 @@ lemma programBoundedIn_uniformEmitIterCoreBody_of_parts
         uctFreshReg uctOuterReg uctSavedBoundReg).eval
         ((decodeNatProgramAt uctCursorReg uctLengthReg uctDoneReg uctSavedBoundReg).eval σ)
       )
-      uniformEmitResetProg) :
+      (emitClauseIterTailProg uctLengthReg uctDoneReg uctRemainingReg)) :
     ProgramBoundedIn B σ uniformEmitIterCoreBody := by
   unfold uniformEmitIterCoreBody emitClauseIterProgramAt emitClauseProgramAt
-  simpa [uniformEmitResetProg] using ⟨⟨hdecode, hdispatch⟩, hreset⟩
+  exact ⟨⟨hdecode, hdispatch⟩, hreset⟩
 
 lemma programBoundedIn_uniformEmitIterBody_of_program_parts
     (B : ℕ) (σ : Store) (hB : uniformStartNat ≤ B)
@@ -487,6 +495,11 @@ lemma programBoundedIn_uniformEmitIterBody_of_program_parts
     ProgramBoundedIn B σ uniformEmitIterBody := by
   let σr := uniformEmitScratchResetProg.eval σ
   apply programBoundedIn_uniformEmitIterBody_of_reset B σ hB
-  exact programBoundedIn_uniformEmitIterCoreBody_of_parts B σr hdecode hdispatch hreset
+  have hremB : uctRemainingReg ≤ B := by
+    have := hB
+    simp only [uniformStartNat, relocateControlGap, uctRemainingReg] at this ⊢
+    omega
+  exact programBoundedIn_uniformEmitIterCoreBody_of_parts B σr hdecode hdispatch
+    (programBoundedIn_emitClauseIterTailProg B _ hremB hreset)
 
 end NPComplete.CookLevin

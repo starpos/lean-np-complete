@@ -290,6 +290,7 @@ lemma cnfEmitIterPost_of_endpoint
     freshReg outerReg bound tailBound base (c :: cs).length addr pref c.lits
     ((cs.map encodeClause).flatten ++ tail) σ τ₀ hendpoint hinput hframe hpos hneg
     hrel.input_above htmpJ hrel.safety hposLength hposDone hnegLength hnegDone
+    hrel.long_safety
   rcases hiter with ⟨τ0, hendpoint0, hreset, hinput0, hwriter0, hcursor0,
     hfresh0, houter0, hlength0, hdone0, hframe0⟩
   have hcap := cnfEmitRel_next_capacity M curJ start base c cs pref
@@ -327,15 +328,20 @@ lemma cnfEmitIterPost_eval
     _hfresh, _houter, _hlen, _hdone, _hframe⟩
   rcases hendpoint with ⟨hprog, _hwriter0, _hcursor0, _hfresh0, _houter0⟩
   calc
-    τ = (emitClauseResetProg lengthReg doneReg).eval τ₀ := hreset
-    _ = (emitClauseResetProg lengthReg doneReg).eval
+    τ = (emitClauseIterTailProg lengthReg doneReg remainingReg).eval τ₀ := hreset
+    _ = (emitClauseIterTailProg lengthReg doneReg remainingReg).eval
         ((emitClauseProgram curJ tmpJ cursorReg polReg varReg doneReg lengthReg remainingReg
           pol2Reg var2Reg pol3Reg var3Reg posPolReg negPolReg carryPolReg carryValReg
           freshReg outerReg bound tailBound).eval σ) := by rw [← hprog]
+    _ = ((emitClauseProgram curJ tmpJ cursorReg polReg varReg doneReg lengthReg remainingReg
+        pol2Reg var2Reg pol3Reg var3Reg posPolReg negPolReg carryPolReg carryValReg
+        freshReg outerReg bound tailBound).seq
+        (emitClauseIterTailProg lengthReg doneReg remainingReg)).eval σ := by
+        rw [eval_seq]
     _ = (emitClauseIterProgram curJ tmpJ cursorReg polReg varReg doneReg lengthReg
       remainingReg pol2Reg var2Reg pol3Reg var3Reg posPolReg negPolReg carryPolReg carryValReg
       freshReg outerReg bound tailBound).eval σ := by
-        simp only [emitClauseIterProgram, eval_seq]
+        rw [← emitClauseIterProgram_eq_head_seq_tail]
 
 /-! `cnfEmitRel_step_of_iter_post_core` is the existential-free core: it consumes a
 concrete post-state witness `τ` together with its `CNFEmitIterPost` facts.

@@ -1090,7 +1090,7 @@ def EmitClauseIterEndpoint
   ∃ τ₀, EmitClauseEndpoint M curJ tmpJ start cursorReg polReg varReg doneReg lengthReg
       remainingReg pol2Reg var2Reg pol3Reg var3Reg posPolReg negPolReg carryPolReg carryValReg
       freshReg outerReg bound tailBound base outer addr pref c σ τ₀ ∧
-    τ = (emitClauseResetProg lengthReg doneReg).eval τ₀ ∧
+    τ = (emitClauseIterTailProg lengthReg doneReg remainingReg).eval τ₀ ∧
     BitsFrom τ (addr + (encodeList encodeLiteral c).length) rest ∧
     WriterState τ M curJ start
       (pref ++ encodeThreeClausesPayload (clauseToThree base c).1) ∧
@@ -1112,83 +1112,81 @@ lemma emitClauseEndpoint_reset
     (hinputAbove : M + tmpJ < addr)
     (htmpJ : curJ < tmpJ)
     (hsafety : ClauseEmitSafety start cursorReg lengthReg polReg varReg doneReg
-      outerReg freshReg posPolReg negPolReg) :
+      outerReg freshReg posPolReg negPolReg)
+    (hlong : LongClauseRegisterSafety start cursorReg lengthReg polReg varReg doneReg
+      outerReg negPolReg remainingReg pol2Reg var2Reg pol3Reg var3Reg carryPolReg
+      carryValReg posPolReg freshReg) :
     EmitClauseIterEndpoint M curJ tmpJ start cursorReg polReg varReg doneReg lengthReg
-      remainingReg pol2Reg var2Reg pol3Reg var3Reg posPolReg negPolReg carryPolReg carryValReg
-      freshReg outerReg bound tailBound base outer addr pref c rest σ
-      ((emitClauseResetProg lengthReg doneReg).eval τ₀) := by
+      remainingReg pol2Reg var2Reg pol3Reg var3Reg posPolReg negPolReg
+      carryPolReg carryValReg freshReg outerReg bound tailBound base outer addr pref c rest σ
+      ((emitClauseIterTailProg lengthReg doneReg remainingReg).eval τ₀) := by
+  obtain ⟨hremBelow, _hremNonzero, hremCursor, hremFresh, hremOuter, _hremNeg⟩ :=
+    hlong.remaining_alias_facts
   rcases hendpoint with ⟨heval, hwriter, hcursor, hfresh, houter⟩
-  have hstart : start < M + curJ := by
+  have hstartTmp : start < M + tmpJ := by
     have := hwriter.safe
     omega
-  have hstartTmp : start < M + tmpJ := by omega
   have hlenBelow : lengthReg < start := hsafety.length_below
   have hdoneBelow : doneReg < start := hsafety.done_below
   have hlenNZ : lengthReg ≠ 0 := hsafety.length_nonzero
   have hdoneNZ : doneReg ≠ 0 := hsafety.done_nonzero
-  have hne : lengthReg ≠ doneReg := by
-    intro h
-    exact hsafety.ne_of_pair (a := lengthReg) (b := doneReg) (by simp) h
-  let τ := (emitClauseResetProg lengthReg doneReg).eval τ₀
-  have hwriter' := emitClauseResetProg_writer M curJ start lengthReg doneReg
-    (pref ++ encodeThreeClausesPayload (clauseToThree base c).1) τ₀ hwriter
-    hlenBelow hdoneBelow hlenNZ hdoneNZ hne
-  have hframeReset : ∀ r, M + tmpJ < r → τ r = τ₀ r := by
-    intro r hr
-    dsimp [τ]
-    apply emitClauseResetProg_frame
-    · intro h
-      have : r < start := by simpa [h] using hlenBelow
-      omega
-    · intro h
-      have : r < start := by simpa [h] using hdoneBelow
-      omega
-  have hframeResetAll : ∀ r, r ≠ lengthReg → r ≠ doneReg → τ r = τ₀ r := by
-    intro r hrl hrd
-    dsimp [τ]
-    exact emitClauseResetProg_frame lengthReg doneReg τ₀ hrl hrd
+  let τ := (emitClauseIterTailProg lengthReg doneReg remainingReg).eval τ₀
+  have hntail : ∀ r, start ≤ r →
+      r ∉ emitClauseIterTailReserved lengthReg doneReg remainingReg := fun r hr =>
+    emitClauseIterTailReserved_not_mem_of_start_le hr hlenBelow hdoneBelow hremBelow
+  have hwriter' : WriterState τ M curJ start
+      (pref ++ encodeThreeClausesPayload (clauseToThree base c).1) :=
+    emitClauseIterTailProg_writer M curJ start lengthReg doneReg remainingReg
+      (pref ++ encodeThreeClausesPayload (clauseToThree base c).1) τ₀ hwriter
+      hlenBelow hdoneBelow hremBelow hlenNZ hdoneNZ _hremNonzero
+  have hframeTail : ∀ r, M + tmpJ < r → τ r = τ₀ r := fun r hr =>
+    emitClauseIterTailProg_frame lengthReg doneReg remainingReg _
+      (hntail r (by omega))
   have hinput' : BitsFrom τ (addr + (encodeList encodeLiteral c).length) rest := by
     apply bitsFrom_of_eq_on (hb := hinput)
     intro i hi
-    exact hframeReset (addr + (encodeList encodeLiteral c).length + i) (by omega)
-  have hwriter' : WriterState τ M curJ start
-      (pref ++ encodeThreeClausesPayload (clauseToThree base c).1) := by
-    exact hwriter'
+    exact hframeTail (addr + (encodeList encodeLiteral c).length + i) (by omega)
   have hcursor' : τ cursorReg = addr + (encodeList encodeLiteral c).length := by
+    have hne : cursorReg ∉ emitClauseIterTailReserved lengthReg doneReg remainingReg := by
+      intro hmem
+      simp only [emitClauseIterTailReserved, Set.mem_insert_iff, Set.mem_singleton_iff] at hmem
+      rcases hmem with h | h | h
+      · exact hsafety.ne_of_pair (a := cursorReg) (b := lengthReg) (by simp) h
+      · exact hsafety.ne_of_pair (a := cursorReg) (b := doneReg) (by simp) h
+      · exact hremCursor h.symm
     calc
-      τ cursorReg = τ₀ cursorReg := by
-        apply hframeResetAll
-        · intro h'; exact hsafety.ne_of_pair (a := cursorReg) (b := lengthReg)
-            (by simp) h'
-        · intro h'; exact hsafety.ne_of_pair (a := cursorReg) (b := doneReg)
-            (by simp) h'
+      τ cursorReg = τ₀ cursorReg := emitClauseIterTailProg_frame lengthReg doneReg
+        remainingReg _ hne
       _ = addr + (encodeList encodeLiteral c).length := hcursor
   have hfresh' : τ freshReg = (clauseToThree base c).2 := by
+    have hne : freshReg ∉ emitClauseIterTailReserved lengthReg doneReg remainingReg := by
+      intro hmem
+      simp only [emitClauseIterTailReserved, Set.mem_insert_iff, Set.mem_singleton_iff] at hmem
+      rcases hmem with h | h | h
+      · exact hsafety.ne_of_pair (a := freshReg) (b := lengthReg) (by simp) h
+      · exact hsafety.ne_of_pair (a := freshReg) (b := doneReg) (by simp) h
+      · exact hremFresh h.symm
     calc
-      τ freshReg = τ₀ freshReg := by
-        apply hframeResetAll
-        · intro h'; exact hsafety.ne_of_pair (a := freshReg) (b := lengthReg)
-            (by simp) h'
-        · intro h'; exact hsafety.ne_of_pair (a := freshReg) (b := doneReg)
-            (by simp) h'
+      τ freshReg = τ₀ freshReg := emitClauseIterTailProg_frame lengthReg doneReg
+        remainingReg _ hne
       _ = _ := hfresh
   have houter' : τ outerReg = outer - 1 := by
+    have hne : outerReg ∉ emitClauseIterTailReserved lengthReg doneReg remainingReg := by
+      intro hmem
+      simp only [emitClauseIterTailReserved, Set.mem_insert_iff, Set.mem_singleton_iff] at hmem
+      rcases hmem with h | h | h
+      · exact hsafety.ne_of_pair (a := outerReg) (b := lengthReg) (by simp) h
+      · exact hsafety.ne_of_pair (a := outerReg) (b := doneReg) (by simp) h
+      · exact hremOuter h.symm
     calc
-      τ outerReg = τ₀ outerReg := by
-        apply hframeResetAll
-        · intro h'; exact hsafety.ne_of_pair (a := outerReg) (b := lengthReg)
-            (by simp) h'
-        · intro h'; exact hsafety.ne_of_pair (a := outerReg) (b := doneReg)
-            (by simp) h'
+      τ outerReg = τ₀ outerReg := emitClauseIterTailProg_frame lengthReg doneReg
+        remainingReg _ hne
       _ = _ := houter
-  have hframe' : ∀ r, M + tmpJ < r → τ r = σ r := by
-    intro r hr
-    exact (hframeReset r hr).trans (hframe r hr)
+  have hframe' : ∀ r, M + tmpJ < r → τ r = σ r := fun r hr =>
+    (hframeTail r hr).trans (hframe r hr)
+  have hzeros := emitClauseIterTailProg_controls_zero lengthReg doneReg remainingReg τ₀
   refine ⟨τ₀, ⟨heval, hwriter, hcursor, hfresh, houter⟩, rfl, hinput', hwriter',
-    hcursor', hfresh', houter', ?_, ?_, hframe'⟩
-  · rw [emitClauseResetProg_eval, writeReg_diff _ doneReg 0 lengthReg hne,
-      writeReg_same]
-  · rw [emitClauseResetProg_eval, writeReg_same]
+    hcursor', hfresh', houter', hzeros.1, hzeros.2, hframe'⟩
 
 lemma emitClauseEndpoint_iter_post_with_polarity
     (M curJ tmpJ start cursorReg polReg varReg doneReg lengthReg remainingReg
@@ -1205,27 +1203,48 @@ lemma emitClauseEndpoint_iter_post_with_polarity
     (hsafety : ClauseEmitSafety start cursorReg lengthReg polReg varReg doneReg
       outerReg freshReg posPolReg negPolReg)
     (hposLength : posPolReg ≠ lengthReg) (hposDone : posPolReg ≠ doneReg)
-    (hnegLength : negPolReg ≠ lengthReg) (hnegDone : negPolReg ≠ doneReg) :
+    (hnegLength : negPolReg ≠ lengthReg) (hnegDone : negPolReg ≠ doneReg)
+    (hlong : LongClauseRegisterSafety start cursorReg lengthReg polReg varReg doneReg
+      outerReg negPolReg remainingReg pol2Reg var2Reg pol3Reg var3Reg carryPolReg
+      carryValReg posPolReg freshReg) :
     ∃ τ, EmitClauseIterEndpoint M curJ tmpJ start cursorReg polReg varReg doneReg
       lengthReg remainingReg pol2Reg var2Reg pol3Reg var3Reg posPolReg negPolReg
       carryPolReg carryValReg freshReg outerReg bound tailBound base outer addr pref c
       rest σ τ ∧ τ posPolReg = 0 ∧ τ negPolReg = 1 := by
-  let τ := (emitClauseResetProg lengthReg doneReg).eval τ₀
+  let τ := (emitClauseIterTailProg lengthReg doneReg remainingReg).eval τ₀
   have hiter := emitClauseEndpoint_reset M curJ tmpJ start cursorReg polReg varReg
     doneReg lengthReg remainingReg pol2Reg var2Reg pol3Reg var3Reg posPolReg negPolReg
     carryPolReg carryValReg freshReg outerReg bound tailBound base outer addr pref c rest σ τ₀
-    hendpoint hinput hframe hinputAbove htmpJ hsafety
+    hendpoint hinput hframe hinputAbove htmpJ hsafety hlong
   have hpos' : τ posPolReg = 0 := by
-    calc
-      τ posPolReg = τ₀ posPolReg := by
-        simpa [τ] using
-          (emitClauseResetProg_frame lengthReg doneReg τ₀ hposLength hposDone)
-      _ = 0 := hpos
+    show (emitClauseIterTailProg lengthReg doneReg remainingReg).eval τ₀ posPolReg = 0
+    by_cases hmem : posPolReg ∈ emitClauseIterTailReserved lengthReg doneReg remainingReg
+    · have h : posPolReg = remainingReg := by
+        simp only [emitClauseIterTailReserved, Set.mem_insert_iff, Set.mem_singleton_iff] at hmem
+        rcases hmem with h | h | h
+        · exact absurd h hposLength
+        · exact absurd h hposDone
+        · exact h
+      rw [h] at hpos ⊢
+      rcases emitClauseIterTailProg_zero_or_id lengthReg doneReg remainingReg τ₀ remainingReg
+        with h' | h'
+      · rw [h']
+        exact hpos
+      · rw [h']
+    · rw [emitClauseIterTailProg_frame lengthReg doneReg remainingReg _ hmem]
+      exact hpos
   have hneg' : τ negPolReg = 1 := by
+    obtain ⟨_, _, _, _, _, hremNeg⟩ := hlong.remaining_alias_facts
+    have hne : negPolReg ∉ emitClauseIterTailReserved lengthReg doneReg remainingReg := by
+      intro hmem
+      simp only [emitClauseIterTailReserved, Set.mem_insert_iff, Set.mem_singleton_iff] at hmem
+      rcases hmem with h | h | h
+      · exact hnegLength h
+      · exact hnegDone h
+      · exact hremNeg h.symm
     calc
-      τ negPolReg = τ₀ negPolReg := by
-        simpa [τ] using
-          (emitClauseResetProg_frame lengthReg doneReg τ₀ hnegLength hnegDone)
+      τ negPolReg = τ₀ negPolReg := emitClauseIterTailProg_frame lengthReg doneReg
+        remainingReg _ hne
       _ = 1 := hneg
   exact ⟨τ, hiter, hpos', hneg'⟩
 
