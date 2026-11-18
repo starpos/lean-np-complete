@@ -122,22 +122,15 @@ lemma flipBindSetIfLt_clearDest_loop (dest : List Digit) (Sg : ∀ k, List (Γg 
   induction dest generalizing Sg v0 with
   | nil =>
       simp only [List.length_nil]
-      have hcollapse : Function.update Sg (Kg.reg rd) ([] : List Digit) = Sg := by
-        funext k; by_cases hk : k = Kg.reg rd
-        · subst hk; simp [Function.update, hRd]
-        · simp [Function.update, hk]
-      rw [hcollapse]
+      rw [← hRd, Function.update_eq_self]
       exact flipBindSetIfLt_clearDest_nil_exit rd rs rt Sg v0 hRd
   | cons d dest' ih =>
       rw [List.length_cons, Function.iterate_succ_apply,
         flipBindSetIfLt_clearDest_cons rd rs rt d dest' Sg v0 hRd,
         ih (Function.update Sg (Kg.reg rd) dest') ({v0 with left := some d} : CompareState)
           (by simp)]
-      simp only [Option.some.injEq, Turing.TM2.Cfg.mk.injEq, true_and]
-      funext k
-      by_cases hk : k = Kg.reg rd
-      · subst hk; simp [Function.update]
-      · simp [Function.update, hk]
+      simp only [Option.some.injEq, Turing.TM2.Cfg.mk.injEq, true_and]; funext k
+      by_cases hk : k = Kg.reg rd <;> simp [Function.update, hk]
 
 /-! ## `writeResult`: push `1` iff `acc = .lt` -/
 
@@ -562,22 +555,15 @@ lemma flipBindSetIfLtAliased_clearDest_loop (rd : Fin (regBound p)) (dest : List
   induction dest generalizing Sg v0 with
   | nil =>
       simp only [List.length_nil]
-      have hcollapse : Function.update Sg (Kg.reg rd) ([] : List Digit) = Sg := by
-        funext k; by_cases hk : k = Kg.reg rd
-        · subst hk; simp [Function.update, hRd]
-        · simp [Function.update, hk]
-      rw [hcollapse]
+      rw [← hRd, Function.update_eq_self]
       exact flipBindSetIfLtAliased_clearDest_nil_exit rd Sg v0 hRd
   | cons d dest' ih =>
       rw [List.length_cons, Function.iterate_succ_apply,
         flipBindSetIfLtAliased_clearDest_cons rd d dest' Sg v0 hRd,
         ih (Function.update Sg (Kg.reg rd) dest') ({v0 with left := some d} : CompareState)
           (by simp)]
-      simp only [Option.some.injEq, Turing.TM2.Cfg.mk.injEq, true_and]
-      funext k
-      by_cases hk : k = Kg.reg rd
-      · subst hk; simp [Function.update]
-      · simp [Function.update, hk]
+      simp only [Option.some.injEq, Turing.TM2.Cfg.mk.injEq, true_and]; funext k
+      by_cases hk : k = Kg.reg rd <;> simp [Function.update, hk]
 
 lemma flipBindSetIfLtAliased_writeResult_ne_lt (rd : Fin (regBound p)) (Sg : ∀ k, List (Γg p k))
     (v0 : CompareState) (hacc : v0.acc ≠ Ordering.lt) :
