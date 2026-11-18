@@ -774,11 +774,14 @@ lemma uniformEmitIterBody_tmp_bound_of_rel_body_tmp_eq (N : ℕ) (σ : Store) :
         uctNegPolReg uctCarryPolReg uctCarryValReg uctFreshReg uctOuterReg uctSavedBoundReg).eval
         ((decodeNatProgramAt uctCursorReg uctLengthReg uctDoneReg uctSavedBoundReg).eval
           (uniformEmitScratchResetProg.eval σ)) (uniformMNat N + uctTmpJ) := by
-  have htmpParser : uniformMNat N + uctTmpJ ≠ uctLengthReg ∧
-      uniformMNat N + uctTmpJ ≠ uctDoneReg := by
+  have hnum : uniformStartNat ≤ uniformMNat N + uctTmpJ ∧ uctLengthReg < uniformStartNat ∧
+      uctDoneReg < uniformStartNat ∧ uctRemainingReg < uniformStartNat := by
     simp only [uniformMNat, uniformStartNat, uniformSlackNat, relocateControlGap,
-      uctTmpJ, uctLengthReg, uctDoneReg]
+      uctTmpJ, uctLengthReg, uctDoneReg, uctRemainingReg]
     omega
+  have hntail : uniformMNat N + uctTmpJ ∉
+      emitClauseIterTailReserved uctLengthReg uctDoneReg uctRemainingReg :=
+    emitClauseIterTailReserved_not_mem_of_start_le hnum.1 hnum.2.1 hnum.2.2.1 hnum.2.2.2
   have htmpScratchRes : uniformMNat N + uctTmpJ ∉ uniformEmitScratchResetReserved := by
     intro hmem
     have hmem' : uniformMNat N + uctTmpJ ∈ uniformEmitScratchRegs ∨
@@ -807,15 +810,16 @@ lemma uniformEmitIterBody_tmp_bound_of_rel_body_tmp_eq (N : ℕ) (σ : Store) :
   calc
     uniformEmitIterBody.eval σ (uniformMNat N + uctTmpJ) =
         uniformEmitScratchResetProg.eval
-          ((emitClauseResetProg uctLengthReg uctDoneReg).eval (dispatch.eval σdec))
+          ((emitClauseIterTailProg uctLengthReg uctDoneReg uctRemainingReg).eval
+            (dispatch.eval σdec))
           (uniformMNat N + uctTmpJ) := by
       simp [uniformEmitIterBody, uniformEmitIterCoreBody, emitClauseIterProgramAt,
-        emitClauseProgramAt, σdec, dispatch, eval_seq]
-    _ = (emitClauseResetProg uctLengthReg uctDoneReg).eval (dispatch.eval σdec)
-          (uniformMNat N + uctTmpJ) :=
+        emitClauseProgramAt, emitClauseIterTailProg, σdec, dispatch, eval_seq]
+    _ = (emitClauseIterTailProg uctLengthReg uctDoneReg uctRemainingReg).eval
+          (dispatch.eval σdec) (uniformMNat N + uctTmpJ) :=
       uniformEmitScratchResetProg_frame _ htmpScratchRes
     _ = dispatch.eval σdec (uniformMNat N + uctTmpJ) :=
-      emitClauseResetProg_frame uctLengthReg uctDoneReg _ htmpParser.1 htmpParser.2
+      emitClauseIterTailProg_frame uctLengthReg uctDoneReg uctRemainingReg _ hntail
 
 lemma uniformEmitIterBody_tmp_bound_of_rel
     (N K : ℕ) (c : Clause) (cs : List Clause)
