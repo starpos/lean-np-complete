@@ -318,29 +318,16 @@ lemma sub_reverseLhs_loop (src : List Digit) (Sg : ∀ k, List (Γg p k)) (v0 : 
   induction src generalizing Sg v0 with
   | nil =>
       simp only [List.length_nil, List.reverse_nil, List.nil_append]
-      have hcollapse : Function.update (Function.update Sg (Kg.scratch .workRev) [])
-          (Kg.scratch .lhsOperand) (Sg (Kg.scratch .lhsOperand)) = Sg := by
-        funext k
-        by_cases hk : k = Kg.scratch .workRev
-        · subst hk; simp [Function.update, hWr]
-        · by_cases hk2 : k = Kg.scratch .lhsOperand
-          · subst hk2; simp [Function.update]
-          · simp [Function.update, hk, hk2]
-      rw [hcollapse]
+      rw [← hWr, Function.update_eq_self, Function.update_eq_self]
       exact flipBindSub_reverseLhs_nil_exit rd rs rt Sg v0 hWr
   | cons d src' ih =>
       rw [List.length_cons, Function.iterate_succ_apply,
         flipBindSub_reverseLhs_cons rd rs rt d src' Sg v0 hWr,
-        ih (Function.update (Function.update Sg (Kg.scratch .workRev) src')
-              (Kg.scratch .lhsOperand) (d :: Sg (Kg.scratch .lhsOperand))) {v0 with a := some d}
-           (by simp)]
-      simp only [Option.some.injEq, Turing.TM2.Cfg.mk.injEq, true_and]
-      funext k
-      by_cases hk : k = Kg.scratch .workRev
-      · subst hk; simp [Function.update]
-      · by_cases hk2 : k = Kg.scratch .lhsOperand
-        · subst hk2; simp [Function.update, List.reverse_cons, List.append_assoc]
-        · simp [Function.update, hk, hk2]
+        ih (Function.update (Function.update Sg (Kg.scratch .workRev) src') (Kg.scratch .lhsOperand)
+          (d :: Sg (Kg.scratch .lhsOperand))) {v0 with a := some d} (by simp)]
+      simp only [Option.some.injEq, Turing.TM2.Cfg.mk.injEq, true_and]; funext k
+      by_cases hk : k = Kg.scratch .workRev <;> by_cases hk2 : k = Kg.scratch .lhsOperand
+        <;> simp [Function.update, hk, hk2, List.reverse_cons, List.append_assoc]
 
 /-! ## `copyRhs` / `copyRhsRestore`: non-destructively snapshotting `rt` (mirrors `copyLhs`) -/
 
@@ -535,29 +522,16 @@ lemma sub_reverseRhs_loop (src : List Digit) (Sg : ∀ k, List (Γg p k)) (v0 : 
   induction src generalizing Sg v0 with
   | nil =>
       simp only [List.length_nil, List.reverse_nil, List.nil_append]
-      have hcollapse : Function.update (Function.update Sg (Kg.scratch .workRev) [])
-          (Kg.scratch .rhsOperand) (Sg (Kg.scratch .rhsOperand)) = Sg := by
-        funext k
-        by_cases hk : k = Kg.scratch .workRev
-        · subst hk; simp [Function.update, hWr]
-        · by_cases hk2 : k = Kg.scratch .rhsOperand
-          · subst hk2; simp [Function.update]
-          · simp [Function.update, hk, hk2]
-      rw [hcollapse]
+      rw [← hWr, Function.update_eq_self, Function.update_eq_self]
       exact flipBindSub_reverseRhs_nil_exit rd rs rt Sg v0 hWr
   | cons d src' ih =>
       rw [List.length_cons, Function.iterate_succ_apply,
         flipBindSub_reverseRhs_cons rd rs rt d src' Sg v0 hWr,
-        ih (Function.update (Function.update Sg (Kg.scratch .workRev) src')
-              (Kg.scratch .rhsOperand) (d :: Sg (Kg.scratch .rhsOperand))) {v0 with a := some d}
-           (by simp)]
-      simp only [Option.some.injEq, Turing.TM2.Cfg.mk.injEq, true_and]
-      funext k
-      by_cases hk : k = Kg.scratch .workRev
-      · subst hk; simp [Function.update]
-      · by_cases hk2 : k = Kg.scratch .rhsOperand
-        · subst hk2; simp [Function.update, List.reverse_cons, List.append_assoc]
-        · simp [Function.update, hk, hk2]
+        ih (Function.update (Function.update Sg (Kg.scratch .workRev) src') (Kg.scratch .rhsOperand)
+          (d :: Sg (Kg.scratch .rhsOperand))) {v0 with a := some d} (by simp)]
+      simp only [Option.some.injEq, Turing.TM2.Cfg.mk.injEq, true_and]; funext k
+      by_cases hk : k = Kg.scratch .workRev <;> by_cases hk2 : k = Kg.scratch .rhsOperand
+        <;> simp [Function.update, hk, hk2, List.reverse_cons, List.append_assoc]
 
 /-! ## `clearDest`: draining `rd`, discarding every digit -/
 
