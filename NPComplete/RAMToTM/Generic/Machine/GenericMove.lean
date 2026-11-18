@@ -228,22 +228,14 @@ lemma move_clearDest_loop (dest : List Digit) (Sg : ∀ k, List (Γg p k)) (v0 :
   induction dest generalizing Sg v0 with
   | nil =>
       simp only [List.length_nil]
-      have hcollapse : Function.update Sg (Kg.reg rd) ([] : List Digit) = Sg := by
-        funext k
-        by_cases hk : k = Kg.reg rd
-        · subst hk; simp [Function.update, hRd]
-        · simp [Function.update, hk]
-      rw [hcollapse]
+      rw [← hRd, Function.update_eq_self]
       exact flipBindMove_clearDest_nil_exit rd rs Sg v0 hRd
   | cons d dest' ih =>
       rw [List.length_cons, Function.iterate_succ_apply,
         flipBindMove_clearDest_cons rd rs d dest' Sg v0 hRd,
         ih (Function.update Sg (Kg.reg rd) dest') (some d) (by simp)]
-      simp only [Option.some.injEq, Turing.TM2.Cfg.mk.injEq, true_and]
-      funext k
-      by_cases hk : k = Kg.reg rd
-      · subst hk; simp [Function.update]
-      · simp [Function.update, hk]
+      simp only [Option.some.injEq, Turing.TM2.Cfg.mk.injEq, true_and]; funext k
+      by_cases hk : k = Kg.reg rd <;> simp [Function.update, hk]
 
 /-! ## `reverseCopy`: flipping `workRev` back to LSB-first order onto `rd` -/
 
