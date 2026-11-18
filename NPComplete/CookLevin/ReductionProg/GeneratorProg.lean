@@ -1719,6 +1719,92 @@ lemma clauseCountProg_preserves_generatorTableFrozen
 
 /-! ## Integrated generator contract -/
 
+/-- The two halves of the integrated generator contract share the whole staged
+pipeline up to the table-writer entry; this carries the post-count store and the
+writer's entry facts across both. -/
+lemma generator_prog_table_writer_entry (p time : Polynomial ℕ)
+    (d : TableauDescriptor) (allowedIdx outIdx prefIdx : List ℕ)
+    (σ : Store) (N : ℕ) (h0 : σ 0 = N)
+    (hlen : prefIdx.length = generatorPrefLen N)
+    (hw : GeneratorWordsAt p time d allowedIdx outIdx prefIdx N σ) :
+    ∃ κ : Store,
+      κ = (clauseCountProg d.numStates d.numLetters).eval
+          ((Program.assign 0 (setupME p time d allowedIdx)).eval
+            ((generatorSetupProg p time d allowedIdx outIdx).eval σ)) ∧
+      GeneratorPlacement (setupM p time d allowedIdx N) (generatorJmax d outIdx N)
+          (generatorPrefLen N) (generatorPrefBase p time d allowedIdx N)
+          (generatorKindBase p time d allowedIdx N)
+          (generatorArg1Base p time d allowedIdx N)
+          (generatorArg2Base p time d allowedIdx N)
+          (generatorOutBase p time d allowedIdx N) d prefIdx outIdx ∧
+      setupM p time d allowedIdx N + generatorJmax d outIdx N <
+        generatorTableBase p time d allowedIdx outIdx N ∧
+      κ 0 = setupM p time d allowedIdx N ∧
+      GeneratorTableFrozen (setupM p time d allowedIdx N)
+        ((cookWindowPoly p time).eval N) ((timePoly p time).eval N)
+        (p.eval N) (generatorPrefLen N) (generatorPrefBase p time d allowedIdx N)
+        prefIdx (generatorKindBase p time d allowedIdx N) (d.table.map transKind)
+        (generatorArg1Base p time d allowedIdx N) (d.table.map transArg1)
+        (generatorArg2Base p time d allowedIdx N) (d.table.map transArg2)
+        (generatorOutBase p time d allowedIdx N) outIdx κ ∧
+      κ (setupM p time d allowedIdx N + wpJ) =
+        generatorTableBase p time d allowedIdx outIdx N := by
+  let τ := (generatorSetupProg p time d allowedIdx outIdx).eval σ
+  let ρ := (Program.assign 0 (setupME p time d allowedIdx)).eval τ
+  have he := generator_setup_handoff_entry p time d allowedIdx outIdx prefIdx σ N h0 hw
+  change GeneratorTableFrozen (setupM p time d allowedIdx N)
+      ((cookWindowPoly p time).eval N) ((timePoly p time).eval N)
+      (p.eval N) (generatorPrefLen N) (generatorPrefBase p time d allowedIdx N)
+      prefIdx (generatorKindBase p time d allowedIdx N) (d.table.map transKind)
+      (generatorArg1Base p time d allowedIdx N) (d.table.map transArg1)
+      (generatorArg2Base p time d allowedIdx N) (d.table.map transArg2)
+      (generatorOutBase p time d allowedIdx N) outIdx ρ ∧
+    ρ 0 = setupM p time d allowedIdx N ∧
+    ρ (setupM p time d allowedIdx N + wpJ) =
+      generatorTableBase p time d allowedIdx outIdx N ∧
+    ρ (setupM p time d allowedIdx N + emTblJ) =
+      generatorTableBase p time d allowedIdx outIdx N ∧
+    ρ (setupM p time d allowedIdx N + generatorTableBaseReg) =
+      generatorTableBase p time d allowedIdx outIdx N at he
+  obtain ⟨hF, hρ0, hwp, _, _⟩ := he
+  have hp := generator_placement_of_layout p time d allowedIdx outIdx prefIdx N hlen
+  have hsep : setupM p time d allowedIdx N + generatorJmax d outIdx N <
+      generatorTableBase p time d allowedIdx outIdx N := by
+    simp [generatorTableBase]
+  let κ := (clauseCountProg d.numStates d.numLetters).eval ρ
+  have hκ0 : κ 0 = setupM p time d allowedIdx N := by
+    dsimp [κ]
+    exact clauseCountProg_zero d.numStates d.numLetters
+      (setupM p time d allowedIdx N) ρ hρ0
+  have hbases := generator_staged_bases_above_count_cells p time d allowedIdx N
+  have hκF : GeneratorTableFrozen (setupM p time d allowedIdx N)
+      ((cookWindowPoly p time).eval N) ((timePoly p time).eval N)
+      (p.eval N) (generatorPrefLen N) (generatorPrefBase p time d allowedIdx N)
+      prefIdx (generatorKindBase p time d allowedIdx N) (d.table.map transKind)
+      (generatorArg1Base p time d allowedIdx N) (d.table.map transArg1)
+      (generatorArg2Base p time d allowedIdx N) (d.table.map transArg2)
+      (generatorOutBase p time d allowedIdx N) outIdx κ := by
+    dsimp [κ]
+    exact clauseCountProg_preserves_generatorTableFrozen
+      d.numStates d.numLetters (setupM p time d allowedIdx N)
+      ((cookWindowPoly p time).eval N) ((timePoly p time).eval N) (p.eval N)
+      (generatorPrefLen N) (generatorPrefBase p time d allowedIdx N) prefIdx
+      (generatorKindBase p time d allowedIdx N) (d.table.map transKind)
+      (generatorArg1Base p time d allowedIdx N) (d.table.map transArg1)
+      (generatorArg2Base p time d allowedIdx N) (d.table.map transArg2)
+      (generatorOutBase p time d allowedIdx N) outIdx ρ
+      (by rw [hρ0]) hbases.1 hbases.2.1 hbases.2.2.1 hbases.2.2.2.1
+      hbases.2.2.2.2 hF
+  have hκwp : κ (setupM p time d allowedIdx N + wpJ) =
+      generatorTableBase p time d allowedIdx outIdx N := by
+    dsimp [κ]
+    rw [clauseCountProg_frame d.numStates d.numLetters
+      (setupM p time d allowedIdx N)
+      (setupM p time d allowedIdx N + wpJ) ρ hρ0 (by omega)
+      (by norm_num [wpJ, rowCountReg]) (by norm_num [wpJ, iterReg])]
+    exact hwp
+  exact ⟨κ, rfl, hp, hsep, hκ0, hκF, hκwp⟩
+
 lemma generator_prog_writes_table (p time : Polynomial ℕ)
     (d : TableauDescriptor) (allowedIdx outIdx prefIdx : List ℕ)
     (σ : Store) (N : ℕ) (h0 : σ 0 = N)
@@ -1730,60 +1816,8 @@ lemma generator_prog_writes_table (p time : Polynomial ℕ)
         (denseLayout (d.numStates + 1) ((cookWindowPoly p time).eval N)
           (d.numLetters + 1)) d prefIdx (p.eval N) allowedIdx outIdx
         ((cookWindowPoly p time).eval N) ((timePoly p time).eval N)) := by
-  let τ := (generatorSetupProg p time d allowedIdx outIdx).eval σ
-  let ρ := (Program.assign 0 (setupME p time d allowedIdx)).eval τ
-  have he := generator_setup_handoff_entry p time d allowedIdx outIdx prefIdx σ N h0 hw
-  change GeneratorTableFrozen (setupM p time d allowedIdx N)
-      ((cookWindowPoly p time).eval N) ((timePoly p time).eval N)
-      (p.eval N) (generatorPrefLen N) (generatorPrefBase p time d allowedIdx N)
-      prefIdx (generatorKindBase p time d allowedIdx N) (d.table.map transKind)
-      (generatorArg1Base p time d allowedIdx N) (d.table.map transArg1)
-      (generatorArg2Base p time d allowedIdx N) (d.table.map transArg2)
-      (generatorOutBase p time d allowedIdx N) outIdx ρ ∧
-    ρ 0 = setupM p time d allowedIdx N ∧
-    ρ (setupM p time d allowedIdx N + wpJ) =
-      generatorTableBase p time d allowedIdx outIdx N ∧
-    ρ (setupM p time d allowedIdx N + emTblJ) =
-      generatorTableBase p time d allowedIdx outIdx N ∧
-    ρ (setupM p time d allowedIdx N + generatorTableBaseReg) =
-      generatorTableBase p time d allowedIdx outIdx N at he
-  obtain ⟨hF, hρ0, hwp, _, _⟩ := he
-  have hp := generator_placement_of_layout p time d allowedIdx outIdx prefIdx N hlen
-  have hsep : setupM p time d allowedIdx N + generatorJmax d outIdx N <
-      generatorTableBase p time d allowedIdx outIdx N := by
-    simp [generatorTableBase]
-  let κ := (clauseCountProg d.numStates d.numLetters).eval ρ
-  have hκ0 : κ 0 = setupM p time d allowedIdx N := by
-    dsimp [κ]
-    exact clauseCountProg_zero d.numStates d.numLetters
-      (setupM p time d allowedIdx N) ρ hρ0
-  have hbases := generator_staged_bases_above_count_cells p time d allowedIdx N
-  have hκF : GeneratorTableFrozen (setupM p time d allowedIdx N)
-      ((cookWindowPoly p time).eval N) ((timePoly p time).eval N)
-      (p.eval N) (generatorPrefLen N) (generatorPrefBase p time d allowedIdx N)
-      prefIdx (generatorKindBase p time d allowedIdx N) (d.table.map transKind)
-      (generatorArg1Base p time d allowedIdx N) (d.table.map transArg1)
-      (generatorArg2Base p time d allowedIdx N) (d.table.map transArg2)
-      (generatorOutBase p time d allowedIdx N) outIdx κ := by
-    dsimp [κ]
-    exact clauseCountProg_preserves_generatorTableFrozen
-      d.numStates d.numLetters (setupM p time d allowedIdx N)
-      ((cookWindowPoly p time).eval N) ((timePoly p time).eval N) (p.eval N)
-      (generatorPrefLen N) (generatorPrefBase p time d allowedIdx N) prefIdx
-      (generatorKindBase p time d allowedIdx N) (d.table.map transKind)
-      (generatorArg1Base p time d allowedIdx N) (d.table.map transArg1)
-      (generatorArg2Base p time d allowedIdx N) (d.table.map transArg2)
-      (generatorOutBase p time d allowedIdx N) outIdx ρ
-      (by rw [hρ0]) hbases.1 hbases.2.1 hbases.2.2.1 hbases.2.2.2.1
-      hbases.2.2.2.2 hF
-  have hκwp : κ (setupM p time d allowedIdx N + wpJ) =
-      generatorTableBase p time d allowedIdx outIdx N := by
-    dsimp [κ]
-    rw [clauseCountProg_frame d.numStates d.numLetters
-      (setupM p time d allowedIdx N)
-      (setupM p time d allowedIdx N + wpJ) ρ hρ0 (by omega)
-      (by norm_num [wpJ, rowCountReg]) (by norm_num [wpJ, iterReg])]
-    exact hwp
+  obtain ⟨κ, hκeq, hp, hsep, hκ0, hκF, hκwp⟩ :=
+    generator_prog_table_writer_entry p time d allowedIdx outIdx prefIdx σ N h0 hlen hw
   have htable := table_writer_param_gives_clause_table_at
     (setupM p time d allowedIdx N) (generatorJmax d outIdx N)
     ((cookWindowPoly p time).eval N) ((timePoly p time).eval N)
@@ -1794,7 +1828,7 @@ lemma generator_prog_writes_table (p time : Polynomial ℕ)
     (generatorOutBase p time d allowedIdx N) d
     prefIdx allowedIdx outIdx hp κ (generatorTableBase p time d allowedIdx outIdx N)
     hκF hκ0 hκwp hsep
-  simpa only [generatorProg, eval_seq, τ, ρ, κ] using htable
+  simpa only [generatorProg, eval_seq, hκeq] using htable
 
 lemma generator_prog_emitter_base (p time : Polynomial ℕ)
     (d : TableauDescriptor) (allowedIdx outIdx prefIdx : List ℕ)
@@ -1804,60 +1838,8 @@ lemma generator_prog_emitter_base (p time : Polynomial ℕ)
     (generatorProg p time d allowedIdx outIdx).eval σ
         (setupM p time d allowedIdx N + emTblJ)
       = generatorTableBase p time d allowedIdx outIdx N := by
-  let τ := (generatorSetupProg p time d allowedIdx outIdx).eval σ
-  let ρ := (Program.assign 0 (setupME p time d allowedIdx)).eval τ
-  have he := generator_setup_handoff_entry p time d allowedIdx outIdx prefIdx σ N h0 hw
-  change GeneratorTableFrozen (setupM p time d allowedIdx N)
-      ((cookWindowPoly p time).eval N) ((timePoly p time).eval N)
-      (p.eval N) (generatorPrefLen N) (generatorPrefBase p time d allowedIdx N)
-      prefIdx (generatorKindBase p time d allowedIdx N) (d.table.map transKind)
-      (generatorArg1Base p time d allowedIdx N) (d.table.map transArg1)
-      (generatorArg2Base p time d allowedIdx N) (d.table.map transArg2)
-      (generatorOutBase p time d allowedIdx N) outIdx ρ ∧
-    ρ 0 = setupM p time d allowedIdx N ∧
-    ρ (setupM p time d allowedIdx N + wpJ) =
-      generatorTableBase p time d allowedIdx outIdx N ∧
-    ρ (setupM p time d allowedIdx N + emTblJ) =
-      generatorTableBase p time d allowedIdx outIdx N ∧
-    ρ (setupM p time d allowedIdx N + generatorTableBaseReg) =
-      generatorTableBase p time d allowedIdx outIdx N at he
-  obtain ⟨hF, hρ0, hwp, _, _⟩ := he
-  have hp := generator_placement_of_layout p time d allowedIdx outIdx prefIdx N hlen
-  have hsep : setupM p time d allowedIdx N + generatorJmax d outIdx N <
-      generatorTableBase p time d allowedIdx outIdx N := by
-    simp [generatorTableBase]
-  let κ := (clauseCountProg d.numStates d.numLetters).eval ρ
-  have hκ0 : κ 0 = setupM p time d allowedIdx N := by
-    dsimp [κ]
-    exact clauseCountProg_zero d.numStates d.numLetters
-      (setupM p time d allowedIdx N) ρ hρ0
-  have hbases := generator_staged_bases_above_count_cells p time d allowedIdx N
-  have hκF : GeneratorTableFrozen (setupM p time d allowedIdx N)
-      ((cookWindowPoly p time).eval N) ((timePoly p time).eval N)
-      (p.eval N) (generatorPrefLen N) (generatorPrefBase p time d allowedIdx N)
-      prefIdx (generatorKindBase p time d allowedIdx N) (d.table.map transKind)
-      (generatorArg1Base p time d allowedIdx N) (d.table.map transArg1)
-      (generatorArg2Base p time d allowedIdx N) (d.table.map transArg2)
-      (generatorOutBase p time d allowedIdx N) outIdx κ := by
-    dsimp [κ]
-    exact clauseCountProg_preserves_generatorTableFrozen
-      d.numStates d.numLetters (setupM p time d allowedIdx N)
-      ((cookWindowPoly p time).eval N) ((timePoly p time).eval N) (p.eval N)
-      (generatorPrefLen N) (generatorPrefBase p time d allowedIdx N) prefIdx
-      (generatorKindBase p time d allowedIdx N) (d.table.map transKind)
-      (generatorArg1Base p time d allowedIdx N) (d.table.map transArg1)
-      (generatorArg2Base p time d allowedIdx N) (d.table.map transArg2)
-      (generatorOutBase p time d allowedIdx N) outIdx ρ
-      (by rw [hρ0]) hbases.1 hbases.2.1 hbases.2.2.1 hbases.2.2.2.1
-      hbases.2.2.2.2 hF
-  have hκwp : κ (setupM p time d allowedIdx N + wpJ) =
-      generatorTableBase p time d allowedIdx outIdx N := by
-    dsimp [κ]
-    rw [clauseCountProg_frame d.numStates d.numLetters
-      (setupM p time d allowedIdx N)
-      (setupM p time d allowedIdx N + wpJ) ρ hρ0 (by omega)
-      (by norm_num [wpJ, rowCountReg]) (by norm_num [wpJ, iterReg])]
-    exact hwp
+  obtain ⟨κ, hκeq, hp, hsep, hκ0, hκF, hκwp⟩ :=
+    generator_prog_table_writer_entry p time d allowedIdx outIdx prefIdx σ N h0 hlen hw
   have hio := tableWriterProgParam_io_param
     (setupM p time d allowedIdx N) (generatorJmax d outIdx N)
     ((cookWindowPoly p time).eval N) ((timePoly p time).eval N)
@@ -1874,7 +1856,7 @@ lemma generator_prog_emitter_base (p time : Polynomial ℕ)
     simp [generatorOutBase, generatorTableBase, generatorJmax]
     omega
   rw [hbase] at hem
-  simpa only [generatorProg, eval_seq, τ, ρ, κ] using hem
+  simpa only [generatorProg, eval_seq, hκeq] using hem
 
 /-! ## Concrete input stores and input-uniformity -/
 
