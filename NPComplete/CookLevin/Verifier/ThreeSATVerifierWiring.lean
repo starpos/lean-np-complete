@@ -31,14 +31,23 @@ open NPComplete.SAT
 
 /-! ## The composed program
 
-Registers 1 and 5 use the instance and witness bases from the paired-input contract. Register 15
-is the output accumulator, while register 16 skips `ThreeCNF`'s `numVars` header. -/
+The evaluator is instantiated at `threeStdLayout`, so its register numbers are read off
+`threeStdReg`. Registers 1 and 5 use the instance and witness bases from the paired-input contract
+and register 15 is the output accumulator, so moving `cursor`, `wBase`, `bound` or `cnf` edits the
+contract too; register 16 skips `ThreeCNF`'s `numVars` header. -/
+
+/-- The ThreeCNF evaluator at the standard register placement. -/
+def decodeThreeCNFEvalProgramAtStd : Program :=
+  decodeThreeCNFEvalProgramAt (threeStdLayout.reg .cursor) (threeStdLayout.reg .pol)
+    (threeStdLayout.reg .var) (threeStdLayout.reg .done) (threeStdLayout.reg .outer)
+    (threeStdLayout.reg .remaining) (threeStdLayout.reg .sat) (threeStdLayout.reg .bit)
+    (threeStdLayout.reg .val) (threeStdLayout.reg .wBase) (threeStdLayout.reg .cnf)
+    (threeStdLayout.reg .bound) (threeStdLayout.reg .numVarsSkip)
 
 /-- The whole verifier: apply the paired-input prelude, seed the accumulator, then evaluate. -/
 def threeSatVerifierProg : Program :=
   pairPreludeProg.seq
-    ((Program.assign 15 (.const 1)).seq
-      (decodeThreeCNFEvalProgramAt 1 6 7 9 8 10 11 12 13 5 15 0 16))
+    ((Program.assign 15 (.const 1)).seq decodeThreeCNFEvalProgramAtStd)
 
 /-! ## `ScanFree` -/
 
@@ -54,9 +63,13 @@ lemma scanFree_decodeThreeCNFEvalProgramAt
       bitReg valReg wBaseReg cnfReg boundReg⟩
 
 lemma scanFree_threeSatVerifierProg : ScanFree threeSatVerifierProg := by
-  unfold threeSatVerifierProg
+  unfold threeSatVerifierProg decodeThreeCNFEvalProgramAtStd
   exact ⟨ScanFree_pairPreludeProg, trivial,
-    scanFree_decodeThreeCNFEvalProgramAt 1 6 7 9 8 10 11 12 13 5 15 0 16⟩
+    scanFree_decodeThreeCNFEvalProgramAt (threeStdLayout.reg .cursor) (threeStdLayout.reg .pol)
+      (threeStdLayout.reg .var) (threeStdLayout.reg .done) (threeStdLayout.reg .outer)
+      (threeStdLayout.reg .remaining) (threeStdLayout.reg .sat) (threeStdLayout.reg .bit)
+      (threeStdLayout.reg .val) (threeStdLayout.reg .wBase) (threeStdLayout.reg .cnf)
+      (threeStdLayout.reg .bound) (threeStdLayout.reg .numVarsSkip)⟩
 
 /-! ## Correctness -/
 
@@ -168,14 +181,10 @@ lemma threeSatVerifierProg_correct (f : ValidThreeCNF) (w : List Bool) :
           (by have := encodeThreeCNF_numVars_succ_le f.1; omega))
       · exact hσ3wbits c.l3.var (lt_of_lt_of_le (f.2 c hc c.l3 (by simp [ThreeClause.literals]))
           (by have := encodeThreeCNF_numVars_succ_le f.1; omega)))
-  have hfinalLit :
-      (decodeThreeCNFEvalProgramAt 1 6 7 9 8 10 11 12 13 5 15 0 16).eval σ3 15 =
-        (if threeCnfSatBool w f.1 then 1 else 0) := by
-    simpa only [threeStdLayout_reg_cursor, threeStdLayout_reg_pol, threeStdLayout_reg_var,
-      threeStdLayout_reg_done, threeStdLayout_reg_outer, threeStdLayout_reg_remaining,
-      threeStdLayout_reg_sat, threeStdLayout_reg_bit, threeStdLayout_reg_val,
-      threeStdLayout_reg_wBase, threeStdLayout_reg_cnf, threeStdLayout_reg_bound,
-      threeStdLayout_reg_numVarsSkip] using hfinal
+  have hfinalLit : decodeThreeCNFEvalProgramAtStd.eval σ3 15 =
+      (if threeCnfSatBool w f.1 then 1 else 0) := by
+    rw [← threeStdLayout_reg_cnf]
+    exact hfinal
   show threeSatVerifierProg.eval (bitInputStore (pairBits (encodeThreeCNF f.1) w)) 15 = _
   rw [threeSatVerifierProg, eval_seq, eval_seq, hfinalLit]
 
@@ -224,7 +233,7 @@ lemma threeSatVerifierProg_bounded_in_phase2 (f : ValidThreeCNF) (w : List Bool)
     ProgramBoundedIn (200 * ((pairBits (encodeThreeCNF f.1) w).length+1)^4)
       ((Program.assign 15 (Expr.const 1)).eval
         (pairPreludeProg.eval (bitInputStore (pairBits (encodeThreeCNF f.1) w))))
-      (decodeThreeCNFEvalProgramAt 1 6 7 9 8 10 11 12 13 5 15 0 16) := by
+      decodeThreeCNFEvalProgramAtStd := by
   have hLeq : (pairBits (encodeThreeCNF f.1) w).length =
       2 * (encodeThreeCNF f.1).length + 1 + w.length :=
     pairBits_length (encodeThreeCNF f.1) w
@@ -269,8 +278,7 @@ lemma threeSatVerifierProg_bounded_in_phase2 (f : ValidThreeCNF) (w : List Bool)
     rw [hσ31, hσ30, hBdef]
     have haddr' : τ 1 ≤ 5 * L + 101 := by simpa [pairPreludeBound] using haddr
     nlinarith [haddr', sq_nonneg L, sq_nonneg (L * L)]
-  have hp4 : ProgramBoundedIn B σ3
-      (decodeThreeCNFEvalProgramAt 1 6 7 9 8 10 11 12 13 5 15 0 16) := by
+  have hp4 : ProgramBoundedIn B σ3 decodeThreeCNFEvalProgramAtStd := by
     have hRB : threeStdLayout.top ≤ B + 1 := by
       rw [threeStdLayout_top, hBdef]
       nlinarith [pow_pos (show 0 < L + 1 by omega) 4]
@@ -286,11 +294,7 @@ lemma threeSatVerifierProg_bounded_in_phase2 (f : ValidThreeCNF) (w : List Bool)
       ⟨valuesLeOn_of_storeValuesLe hσ3_le, rfl, rfl, rfl⟩
     have hstage := decodeThreeCNFEvalProgramAt_resource_stage_layout threeStdLayout B σ3 hRB
       hbudget
-    simpa only [threeStdLayout_reg_cursor, threeStdLayout_reg_pol, threeStdLayout_reg_var,
-      threeStdLayout_reg_done, threeStdLayout_reg_outer, threeStdLayout_reg_remaining,
-      threeStdLayout_reg_sat, threeStdLayout_reg_bit, threeStdLayout_reg_val,
-      threeStdLayout_reg_wBase, threeStdLayout_reg_cnf, threeStdLayout_reg_bound,
-      threeStdLayout_reg_numVarsSkip] using (hstage σ3 hfacts).2.2
+    exact (hstage σ3 hfacts).2.2
   exact ⟨hp1, hp3, hp4⟩
 
 /-- `threeSatVerifierProg` stays within the coarse polynomial access budget. -/

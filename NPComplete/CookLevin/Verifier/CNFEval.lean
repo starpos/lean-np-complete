@@ -39,10 +39,11 @@ stage_default boundary
 
 /-! ## Register layout
 
-The roles name the jobs the registers do; the standard placement matches the
-numbered instantiation of the wiring (`1 6 7 9 8 10 11 12 13 5 14 15 0`), so a
-renumbering edits `stdReg` and the value lemmas below only.  Register 0 holds
-the resource bound, register 5 the certificate base. -/
+The roles name the jobs the registers do, and the verifier wiring reads its register numbers off
+`stdLayout`, so moving a scratch role (`pol`, `var`, `done`, ...) edits `stdReg` and the value
+lemmas below only.  The roles `bound` (0), `cursor` (1), `wBase` (5) and `cnf` (15) are also fixed
+by the paired-input contract and by the decider's output register, so moving those edits the
+contract as well. -/
 
 /-- Register roles of the CNF-evaluator stages. -/
 @[stage_layout] inductive CNFEvalRole where

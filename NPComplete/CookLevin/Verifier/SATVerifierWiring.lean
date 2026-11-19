@@ -45,14 +45,14 @@ stage_default_free impl
 
 /-! ## The composed program
 
-The cursor and witness-base registers published by the paired-input contract are shared with
-`decodeCNFEvalProgramAt`; register 15 doubles as `BoundedWhileDecider.outReg`. -/
+The evaluator is instantiated at `stdLayout`, so its register numbers are read off `stdReg`. The
+registers `bound` (0), `cursor` (1), `wBase` (5) and `cnf` (15) are also fixed by the paired-input
+contract and by `BoundedWhileDecider.outReg`, so moving those edits the contract too. -/
 
 /-- The whole verifier: apply the paired-input prelude, seed the accumulator, then evaluate. -/
 def satVerifierProg : Program :=
   pairPreludeProg.seq
-    ((Program.assign 15 (.const 1)).seq
-      (decodeCNFEvalProgramAt 1 6 7 9 8 10 11 12 13 5 14 15 0))
+    ((Program.assign 15 (.const 1)).seq (decodeCNFEvalProgramAtL stdLayout.reg))
 
 /-! ## `ScanFree` -/
 
@@ -69,7 +69,11 @@ lemma scanFree_decodeCNFEvalProgramAt
 lemma scanFree_satVerifierProg : ScanFree satVerifierProg := by
   unfold satVerifierProg
   exact ⟨ScanFree_pairPreludeProg, trivial,
-    scanFree_decodeCNFEvalProgramAt 1 6 7 9 8 10 11 12 13 5 14 15 0⟩
+    scanFree_decodeCNFEvalProgramAt (stdLayout.reg .cursor) (stdLayout.reg .pol)
+      (stdLayout.reg .var) (stdLayout.reg .done) (stdLayout.reg .outer)
+      (stdLayout.reg .remaining) (stdLayout.reg .sat) (stdLayout.reg .bit) (stdLayout.reg .val)
+      (stdLayout.reg .wBase) (stdLayout.reg .length) (stdLayout.reg .cnf)
+      (stdLayout.reg .bound)⟩
 
 /-! ## Correctness -/
 
@@ -269,7 +273,7 @@ lemma satVerifierProg_bounded_in_phase2 (φ : CNF) (w : List Bool) :
     ProgramBoundedIn (200 * ((pairBits (encodeCNF φ) w).length+1)^4)
       ((Program.assign 15 (Expr.const 1)).eval
         (pairPreludeProg.eval (bitInputStore (pairBits (encodeCNF φ) w))))
-      (decodeCNFEvalProgramAt 1 6 7 9 8 10 11 12 13 5 14 15 0) := by
+      (decodeCNFEvalProgramAtL stdLayout.reg) := by
   have hLeq : (pairBits (encodeCNF φ) w).length = 2 * (encodeCNF φ).length + 1 + w.length :=
     pairBits_length (encodeCNF φ) w
   obtain ⟨hp1, _, _⟩ := satVerifierProg_bounded_in_phase1 φ w
@@ -352,11 +356,7 @@ lemma satVerifierProg_bounded_in_phase2 (φ : CNF) (w : List Bool) :
     · intro c hc l hl
       exact hσ3wbits l.var (lt_of_lt_of_le (cnfVarBound_gt φ c hc l hl)
         (cnfVarBound_le_encodeCNF φ))
-  have hp4 : ProgramBoundedIn B σ3
-      (decodeCNFEvalProgramAt 1 6 7 9 8 10 11 12 13 5 14 15 0) :=
-    show ProgramBoundedIn B σ3 (decodeCNFEvalProgramAtL stdLayout.reg) from
-      (hstage.spec σ3 hfact).2.2
-  exact ⟨hp1, hp3, hp4⟩
+  exact ⟨hp1, hp3, (hstage.spec σ3 hfact).2.2⟩
 
 lemma satVerifierProg_bounded_in (φ : CNF) (w : List Bool) :
     ProgramBoundedIn (200 * ((pairBits (encodeCNF φ) w).length+1)^4)
