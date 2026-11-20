@@ -264,7 +264,8 @@ def isRaw (c : Name) : Bool :=
   let rm := `NPComplete.RAMToTM
   let direct : List Name :=
     [`writeReg, `writeReg_same, `writeReg_diff, `emptyStore, `bitInputStore, `StageSpec.of_avoids, `StageSpec.of_writesIn,
-      `StageSpec.assign, `LayoutSpec.of_direct, `LayoutSpec.assign, `LayoutSpec.assignCell]
+      `StageSpec.assign, `LayoutSpec.of_direct, `LayoutSpec.of_direct_regs, `LayoutSpec.of_writesIn,
+      `LayoutSpec.assign, `LayoutSpec.assignCell]
   (direct.any fun d => c == bw ++ d || c == rm ++ d) ||
     ((bw.isPrefixOf c || rm.isPrefixOf c) &&
       (match c with

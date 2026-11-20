@@ -68,6 +68,13 @@ variable {Role : Type} {R : RegLayout Role}
   ext x
   simp [mem_denote, regsOnly, eq_comm]
 
+/-- A register outside a register-only footprint is the register of no role in it. -/
+@[construction_api] lemma not_mem_regsOnly {s : Finset Role} {r : ℕ} :
+    r ∉ (regsOnly s : Foot R).denote ↔ ∀ ρ ∈ s, R.reg ρ ≠ r := by
+  refine ⟨fun hr _ hρ e => hr (e ▸ reg_mem_denote hρ), fun h hr => ?_⟩
+  obtain ⟨ρ, hρ, e⟩ := (mem_denote.1 hr).resolve_right (Set.notMem_empty _)
+  exact h ρ hρ e
+
 @[construction_api] lemma denote_union [DecidableEq Role] (F G : Foot R) :
     (F.union G).denote = F.denote ∪ G.denote := by
   ext x
@@ -217,6 +224,20 @@ certificate, correctness and the resource bound from a direct argument. -/
     (hc : p.Avoids (· ∉ W.denote)) (hQ : ∀ σ, P σ → Q (p.eval σ))
     (hb : ∀ σ, P σ → ProgramBoundedIn B σ p) : LayoutSpec R B P p W Q :=
   StageSpec.of_avoids hc hQ hb
+
+/-- Entry for a stage whose destinations depend on the store: the footprint comes from a `WritesIn`
+certificate at every store satisfying the precondition. -/
+@[construction_api] lemma of_writesIn {B : ℕ} {P Q : Store → Prop} {p : Program} {W : Foot R}
+    (hW : ∀ σ, P σ → WritesIn (· ∈ W.denote) p σ) (hQ : ∀ σ, P σ → Q (p.eval σ))
+    (hb : ∀ σ, P σ → ProgramBoundedIn B σ p) : LayoutSpec R B P p W Q :=
+  StageSpec.of_writesIn hW hQ hb
+
+/-- `of_direct` for a register-only footprint, whose certificate is stated on role sets. -/
+@[construction_api] lemma of_direct_regs {B : ℕ} {P Q : Store → Prop} {p : Program}
+    {s : Finset Role} (hc : p.Avoids (fun r => ∀ ρ ∈ s, R.reg ρ ≠ r))
+    (hQ : ∀ σ, P σ → Q (p.eval σ)) (hb : ∀ σ, P σ → ProgramBoundedIn B σ p) :
+    LayoutSpec R B P p (Foot.regsOnly s) Q :=
+  of_direct (hc.mono fun _ hr => Foot.not_mem_regsOnly.1 hr) hQ hb
 
 /-- A loop whose body has the loop's own footprint. -/
 @[construction_api] lemma forN_fixed {B N : ℕ} {P : Store → Prop} {n : Expr} {body : Program}

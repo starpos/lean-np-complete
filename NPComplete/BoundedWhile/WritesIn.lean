@@ -164,6 +164,20 @@ the protected range, at every store. -/
   simp only [WritesIn]
   split <;> assumption
 
+/-- A static `Avoids` certificate is a `WritesIn` certificate for the complement of the protected
+set, at every store. -/
+@[construction_api] lemma Program.Avoids.writesIn {p : Program} {P : ℕ → Prop} (h : p.Avoids P) :
+    ∀ σ, WritesIn (fun a => ¬ P a) p σ := by
+  induction p with
+  | skip => intro _; trivial
+  | assign r _ => intro _; exact h
+  | assignInd _ _ => exact h.elim
+  | seq _ _ ihp ihq => intro σ; exact ⟨ihp h.1 σ, ihq h.2 _⟩
+  | ifNZ _ _ _ iht ihf => intro σ; exact WritesIn.ifNZ_of (iht h.1 σ) (ihf h.2 σ)
+  | forN _ _ ih => intro σ m _; exact ih h _
+  | scanList _ _ _ ih => intro σ; exact ⟨h.1, fun _ _ => ih h.2 _⟩
+  | lookup _ _ _ => intro _; exact h
+
 /-- An invariant that carries a `WritesIn` step discharges the visited-store obligations
 of `forN` without unfolding `loopEval`. -/
 @[construction_api] lemma WritesIn.forN_of_inv {S : ℕ → Prop} {n : Expr} {b : Program} {σ : Store}

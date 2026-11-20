@@ -129,6 +129,45 @@ only `S`.  Any memory fact whose shape is not an existing constructor is built h
     (ofMem S above p hp).foot.Sep H ↔ Disjoint S H.mem :=
   ⟨fun h => h.2, fun h => ⟨Finset.disjoint_empty_left _, h⟩⟩
 
+/-- A fact over the registers of the roles in `s`, from a predicate that reads only those
+registers: a relation between several roles that no single-role constructor states. -/
+@[construction_api] def ofRegs (s : Finset Role) (p : Store → Prop)
+    (hp : ReadsOnly (fun r => ∃ ρ ∈ s, R.reg ρ = r) p) : LayoutFact R :=
+  ⟨p, ⟨s, ∅, by simp⟩, by
+    have h : (⟨s, ∅, by simp⟩ : Foot R).denote = {r | ∃ ρ ∈ s, R.reg ρ = r} := by
+      ext x
+      simp [Foot.denote]
+    rw [h]
+    exact hp⟩
+
+@[simp, construction_api] lemma holds_ofRegs (s : Finset Role) (p : Store → Prop)
+    (hp : ReadsOnly (fun r => ∃ ρ ∈ s, R.reg ρ = r) p) (σ : Store) :
+    (ofRegs (R := R) s p hp).holds σ ↔ p σ := Iff.rfl
+
+@[simp, construction_api] lemma regs_foot_ofRegs (s : Finset Role) (p : Store → Prop)
+    (hp : ReadsOnly (fun r => ∃ ρ ∈ s, R.reg ρ = r) p) :
+    (ofRegs (R := R) s p hp).foot.regs = s := rfl
+
+@[simp, construction_api] lemma mem_foot_ofRegs (s : Finset Role) (p : Store → Prop)
+    (hp : ReadsOnly (fun r => ∃ ρ ∈ s, R.reg ρ = r) p) :
+    (ofRegs (R := R) s p hp).foot.mem = ∅ := rfl
+
+@[construction_api] lemma ofRegs_foot_sep_iff {s : Finset Role} {p : Store → Prop}
+    {hp : ReadsOnly (fun r => ∃ ρ ∈ s, R.reg ρ = r) p} {H : Foot R} :
+    (ofRegs (R := R) s p hp).foot.Sep H ↔ Disjoint s H.regs :=
+  ⟨fun h => h.1, fun h => ⟨h, Set.empty_disjoint _⟩⟩
+
+@[simp, construction_api] lemma regs_foot_block (b n : ℕ) (f : ℕ → ℕ) (hb : R.top ≤ b) :
+    (block b n f hb : LayoutFact R).foot.regs = ∅ := rfl
+
+@[simp, construction_api] lemma mem_foot_block (b n : ℕ) (f : ℕ → ℕ) (hb : R.top ≤ b) :
+    (block b n f hb : LayoutFact R).foot.mem = Set.Ico b (b + n) := rfl
+
+@[construction_api] lemma block_foot_sep_iff {b n : ℕ} {f : ℕ → ℕ} {hb : R.top ≤ b}
+    {H : Foot R} :
+    (block b n f hb : LayoutFact R).foot.Sep H ↔ Disjoint (Set.Ico b (b + n)) H.mem :=
+  ⟨fun h => h.2, fun h => ⟨Finset.disjoint_empty_left _, h⟩⟩
+
 @[simp, construction_api] lemma holds_reg (r : Role) (v : ℕ) (σ : Store) :
     (reg r v : LayoutFact R).holds σ ↔ σ (R.reg r) = v := Iff.rfl
 
