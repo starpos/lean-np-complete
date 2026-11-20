@@ -281,16 +281,18 @@ variable {Role : Type} {R : RegLayout Role}
     (decodeLiteralValueProgramAtL R cursor pol var done bound).eval σ (R.reg cursor) =
         addr + l.var + 2 ∧
     (decodeLiteralValueProgramAtL R cursor pol var done bound).eval σ (R.reg pol) =
-        (match l with | .pos _ => 0 | .neg _ => 1) ∧
+        (if l.is_pos then 0 else 1) ∧
     (decodeLiteralValueProgramAtL R cursor pol var done bound).eval σ (R.reg var) = l.var ∧
     (decodeLiteralValueProgramAtL R cursor pol var done bound).eval σ (R.reg done) = 1 ∧
     (∀ r, r ≠ R.reg cursor → r ≠ R.reg pol → r ≠ R.reg var → r ≠ R.reg done →
-      (decodeLiteralValueProgramAtL R cursor pol var done bound).eval σ r = σ r) :=
-  decodeLiteralValueProgramAt_correct (R.reg cursor) (R.reg pol) (R.reg var) (R.reg done)
-    (R.reg bound) bound' addr l rest σ
-    (R.reg_ne hcp) (R.reg_ne hcv) (R.reg_ne hcd) (R.reg_ne hpv) (R.reg_ne hpd) (R.reg_ne hvd)
-    (R.reg_ne hbc) (R.reg_ne hbp) (R.reg_ne hbv) (R.reg_ne hbd)
-    hca hpa hva hda hbound hb hc hbits
+      (decodeLiteralValueProgramAtL R cursor pol var done bound).eval σ r = σ r) := by
+  unfold decodeLiteralValueProgramAtL
+  rw [decodeLiteralValueProgramAt_eq (R.reg cursor) (R.reg pol) (R.reg var) (R.reg done)
+    (R.reg bound) bound' σ hb (R.reg_ne hbc) (R.reg_ne hbp) (R.reg_ne hbv) (R.reg_ne hbd)]
+  have h := decodeLiteralValueProgram_correct (R.reg cursor) (R.reg pol) (R.reg var) (R.reg done)
+    bound' addr l rest σ (R.reg_ne hcp) (R.reg_ne hcv) (R.reg_ne hcd) (R.reg_ne hpv)
+    (R.reg_ne hpd) (R.reg_ne hvd) hca hpa hva hda hbound hc hbits
+  cases l <;> simpa [Literal.is_pos] using h
 
 @[construction_api, stage_contract] lemma decodeLiteralValueProgramAtL_frame_rest
     (cursor pol var done bound : Role) (b : ℕ) (l : Literal) (rest : Bits) (σ : Store)
