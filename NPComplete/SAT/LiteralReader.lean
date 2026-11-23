@@ -20,7 +20,7 @@ open NPComplete.RAMToTM
 open NPComplete.BoundedWhile
 open NPComplete.BitEncoding (Bits encodeNat)
 
-@[construction_api, stage_raw_ctor] def decodeLiteralValueProgramAt
+@[stage_raw_ctor] def decodeLiteralValueProgramAt
     (cursorReg polReg varReg doneReg boundReg : ℕ) : Program :=
   .seq (readBitAdvanceProg cursorReg polReg)
   <| .seq (.assign varReg (.const 0))
@@ -50,7 +50,7 @@ lemma decodeLiteralValueProgramAt_eq
   exact decodeUnaryProgAt_eq cursorReg varReg doneReg (.reg boundReg) bound σ3
     (by simp [Expr.eval, hσ3])
 
-@[construction_api] lemma decodeLiteralValueProgramAt_avoids_frame
+lemma decodeLiteralValueProgramAt_avoids_frame
     (cursorReg polReg varReg doneReg boundReg : ℕ) :
     (decodeLiteralValueProgramAt cursorReg polReg varReg doneReg boundReg).Avoids
       (fun r => r ≠ cursorReg ∧ r ≠ polReg ∧ r ≠ varReg ∧ r ≠ doneReg) := by
@@ -66,7 +66,7 @@ lemma decodeLiteralValueProgramAt_bound_frame
   exact (decodeLiteralValueProgramAt_avoids_frame cursorReg polReg varReg doneReg boundReg).eval_frame
     σ ⟨hbc, hbp, hbv, hbd⟩
 
-@[construction_api] lemma decodeLiteralValueProgramAt_correct
+lemma decodeLiteralValueProgramAt_correct
     (cursorReg polReg varReg doneReg boundReg bound addr : ℕ) (l : Literal)
     (rest : Bits) (σ : Store)
     (hcp : cursorReg ≠ polReg) (hcv : cursorReg ≠ varReg)
@@ -95,7 +95,7 @@ lemma decodeLiteralValueProgramAt_bound_frame
   exact decodeLiteralValueProgram_correct cursorReg polReg varReg doneReg bound addr l
     rest σ hcp hcv hcd hpv hpd hvd hca hpa hva hda hbound hc hbits
 
-@[construction_api] lemma decodeLiteralValueProgramAt_frame_rest
+lemma decodeLiteralValueProgramAt_frame_rest
     (c p v d lr b : ℕ) (l : Literal) (rest : Bits) (σ : Store)
     (hc : c < b) (hp : p < b) (hv : v < b) (hd : d < b)
     (hbits : BitsFrom σ b (encodeLiteral l ++ rest)) :
@@ -109,7 +109,7 @@ lemma decodeLiteralValueProgramAt_bound_frame
   exact ⟨hf, bitsFrom_of_eq_on (fun i _ => hf _ (by omega))
     (bitsFrom_append σ b (encodeLiteral l) rest hbits).2⟩
 
-@[construction_api] lemma decodeLiteralValueProgramAt_frame
+lemma decodeLiteralValueProgramAt_frame
     (cursorReg polReg varReg doneReg boundReg r : ℕ) (σ : Store)
     (hrc : r ≠ cursorReg) (hrp : r ≠ polReg) (hrv : r ≠ varReg)
     (hrd : r ≠ doneReg) :
@@ -117,7 +117,7 @@ lemma decodeLiteralValueProgramAt_bound_frame
   exact (decodeLiteralValueProgramAt_avoids_frame cursorReg polReg varReg doneReg boundReg).eval_frame
     σ ⟨hrc, hrp, hrv, hrd⟩
 
-@[construction_api] lemma decodeLiteralValueProgramAt_bounded
+lemma decodeLiteralValueProgramAt_bounded
     {c p k d lr b B : ℕ} {l : NPComplete.SAT.Literal} {rest : Bits} {σ : Store}
     (hcb : c < b) (hpb : p < b) (hkb : k < b) (hdb : d < b)
     (hcp : c ≠ p) (hck : c ≠ k) (hcd : c ≠ d) (hkd : k ≠ d)
@@ -150,7 +150,7 @@ lemma decodeLiteralValueProgramAt_bound_frame
       writeReg_diff _ _ _ _ hcp, hc]; omega
   · simpa [τ, eval_seq, eval_assign, Expr.eval, writeReg_diff _ _ _ _ hcp] using hread
 
-@[construction_api] lemma scanFree_decodeLiteralValueProgramAt
+lemma scanFree_decodeLiteralValueProgramAt
     (cursorReg polReg varReg doneReg boundReg : ℕ) :
     ScanFree (decodeLiteralValueProgramAt cursorReg polReg varReg doneReg
       boundReg) := by
@@ -161,7 +161,7 @@ lemma decodeLiteralValueProgramAt_bound_frame
 store hypothesis replaced by the bound on the one cell whose value enters an operand: the
 `regInd` address cell `cursorReg`.  `StoreValuesLe` is not needed for any other cell
 (`ProgramBoundedIn` never bounds a read cell's value). -/
-@[construction_api] lemma programBoundedIn_decodeLiteralValueProgramAt_of_local_bounds
+lemma programBoundedIn_decodeLiteralValueProgramAt_of_local_bounds
     (B cursorReg polReg varReg doneReg boundReg : ℕ) (σ : Store)
     (hidx : cursorReg ≤ B ∧ polReg ≤ B ∧ varReg ≤ B ∧ doneReg ≤ B ∧ boundReg ≤ B)
     (hdist : cursorReg ≠ polReg ∧ cursorReg ≠ varReg ∧ cursorReg ≠ doneReg ∧
@@ -234,7 +234,7 @@ store hypothesis replaced by the bound on the one cell whose value enters an ope
 
 /-- Wrapper over `programBoundedIn_decodeLiteralValueProgramAt_of_local_bounds` at a global
 store bound: `StoreValuesLe` supplies the one local bound the body needs. -/
-@[construction_api] lemma programBoundedIn_decodeLiteralValueProgramAt_of_bounds
+lemma programBoundedIn_decodeLiteralValueProgramAt_of_bounds
     (B cursorReg polReg varReg doneReg boundReg : ℕ) (σ : Store)
     (hidx : cursorReg ≤ B ∧ polReg ≤ B ∧ varReg ≤ B ∧ doneReg ≤ B ∧ boundReg ≤ B)
     (hdist : cursorReg ≠ polReg ∧ cursorReg ≠ varReg ∧ cursorReg ≠ doneReg ∧

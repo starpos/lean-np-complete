@@ -20,7 +20,7 @@ def unaryStep (base c : ℕ) : Program :=
   (Program.assignInd (.add (.const base) (.reg c)) (.const 0)).seq
     (Program.assign c (.add (.reg c) (.const 1)))
 
-@[construction_api, stage_raw_ctor] def writeUnaryProgAt (base c k : ℕ) : Program :=
+@[stage_raw_ctor] def writeUnaryProgAt (base c k : ℕ) : Program :=
   (Program.forN (.reg k) (unaryStep base c)).seq
     ((Program.assignInd (.add (.const base) (.reg c)) (.const 1)).seq
       (Program.assign c (.add (.reg c) (.const 1))))
@@ -78,7 +78,7 @@ lemma unary_eval {base c k p n : ℕ} {σ : Store} (hc : c < base + p) (hk : k <
   simp only [writeUnaryProgAt, eval_seq, eval_forN, eval_assignInd, eval_assign, Expr.eval, hn, h.1,
     writeReg_diff _ _ _ _ (show c ≠ base + (p + n) by omega)]
 
-@[construction_api] lemma writeUnaryProgAt_correct {base c k : ℕ} {σ : Store} (hck : c ≠ k)
+lemma writeUnaryProgAt_correct {base c k : ℕ} {σ : Store} (hck : c ≠ k)
     (hc : c < base + σ c) (hk : k < base + σ c) :
     (writeUnaryProgAt base c k).eval σ c = σ c + σ k + 1 ∧
     BitsFrom ((writeUnaryProgAt base c k).eval σ) (base + σ c) (encodeNat (σ k)) ∧
@@ -100,7 +100,7 @@ lemma unary_eval {base c k p n : ℕ} {σ : Store} (hc : c < base + p) (hk : k <
   · rw [writeReg_diff _ _ _ _ (by omega), writeReg_diff _ _ _ _ (by omega)]
     exact hI.2.1
 
-@[construction_api] lemma writeUnaryProgAt_writesIn {base c k : ℕ} {σ : Store} (hck : c ≠ k)
+lemma writeUnaryProgAt_writesIn {base c k : ℕ} {σ : Store} (hck : c ≠ k)
     (hc : c < base + σ c) (hk : k < base + σ c) :
     WritesIn (fun r => r = c ∨ (base + σ c ≤ r ∧ r < base + σ c + σ k + 1))
       (writeUnaryProgAt base c k) σ := by
@@ -120,7 +120,7 @@ lemma unary_eval {base c k p n : ℕ} {σ : Store} (hc : c < base + p) (hk : k <
   simp only [eval_forN, Expr.eval, hI.1, S]
   exact ⟨Or.inr ⟨by omega, by omega⟩, Or.inl trivial⟩
 
-@[construction_api] lemma writeUnaryProgAt_frame {base c k r : ℕ} {σ : Store} (hck : c ≠ k)
+lemma writeUnaryProgAt_frame {base c k r : ℕ} {σ : Store} (hck : c ≠ k)
     (hc : c < base + σ c) (hk : k < base + σ c) (hr : r ≠ c)
     (hout : r < base + σ c ∨ base + σ c + σ k + 1 ≤ r) :
     (writeUnaryProgAt base c k).eval σ r = σ r := by
@@ -130,11 +130,11 @@ lemma unary_eval {base c k p n : ℕ} {σ : Store} (hc : c < base + p) (hk : k <
   · exact hr h
   · omega
 
-@[construction_api] lemma scanFree_writeUnaryProgAt (base c k : ℕ) :
+lemma scanFree_writeUnaryProgAt (base c k : ℕ) :
     ScanFree (writeUnaryProgAt base c k) := by
   simp only [writeUnaryProgAt, unaryStep, ScanFree, and_self]
 
-@[construction_api] lemma writeUnaryProgAt_bounded {base c k B : ℕ} {σ : Store} (hck : c ≠ k)
+lemma writeUnaryProgAt_bounded {base c k B : ℕ} {σ : Store} (hck : c ≠ k)
     (hc : c < base + σ c) (hk : k < base + σ c) (hcb : c ≤ B) (hkb : k ≤ B)
     (h1 : 1 ≤ B) (hB : base + σ c + σ k + 1 ≤ B) :
     ProgramBoundedIn B σ (writeUnaryProgAt base c k) := by

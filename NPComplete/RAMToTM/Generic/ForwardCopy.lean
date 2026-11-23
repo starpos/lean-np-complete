@@ -20,7 +20,7 @@ namespace NPComplete.RAMToTM
 open NPComplete.BoundedWhile
 
 /-- Copy `src .. src + σ lr` to the address computed at entry by `dst`. -/
-@[construction_api, stage_raw_ctor] def forwardCopyProg (src lr a b : ℕ) (dst : Expr) : Program :=
+@[stage_raw_ctor] def forwardCopyProg (src lr a b : ℕ) (dst : Expr) : Program :=
   let s : Expr := .add (.reg lr) (.const a)
   let d : Expr := .add (.reg lr) (.const b)
   let step : Program :=
@@ -35,7 +35,7 @@ open NPComplete.BoundedWhile
   0 < src ∧ src ≤ a ∧ src ≤ b ∧ a ≠ b ∧
     N + a ≠ lr ∧ N + b ≠ lr ∧ max (N + a) (N + b) < D ∧ lr < D
 
-@[construction_api] lemma scanFree_forwardCopyProg (src lr a b : ℕ) (dst : Expr) :
+lemma scanFree_forwardCopyProg (src lr a b : ℕ) (dst : Expr) :
     ScanFree (forwardCopyProg src lr a b dst) := by
   simp [forwardCopyProg, ScanFree]
 
@@ -144,7 +144,7 @@ lemma forwardCopyProg_inv {src lr a b N : ℕ} {dst : Expr} {σ : Store}
     (ForwardCopyInv src lr a b N (dst.eval σ) σ)
     (fun _ _ hm hi => forwardCopyInv_step hl hi hm) N _ le_rfl (forwardCopyInv_zero hN hl)
 
-@[construction_api] lemma forwardCopyProg_writesIn (src lr a b : ℕ) (dst : Expr) (σ : Store)
+lemma forwardCopyProg_writesIn (src lr a b : ℕ) (dst : Expr) (σ : Store)
     (hl : ForwardCopyLayout src lr a b (σ lr) (dst.eval σ)) :
     WritesIn (fun r => r = σ lr + a ∨ r = σ lr + b ∨
       dst.eval σ ≤ r ∧ r < dst.eval σ + σ lr) (forwardCopyProg src lr a b dst) σ := by
@@ -177,7 +177,7 @@ lemma forwardCopyProg_inv {src lr a b N : ℕ} {dst : Expr} {σ : Store}
   · dsimp [D] at h1
     simpa only [eval_assignInd, Expr.eval, h0, h1, D, init] using hw
 
-@[construction_api] lemma forwardCopyProg_frame (src lr a b : ℕ) (dst : Expr) (σ : Store)
+lemma forwardCopyProg_frame (src lr a b : ℕ) (dst : Expr) (σ : Store)
     (hl : ForwardCopyLayout src lr a b (σ lr) (dst.eval σ)) (r : ℕ)
     (ha : r ≠ σ lr + a) (hb : r ≠ σ lr + b)
     (hr : r < dst.eval σ ∨ dst.eval σ + σ lr ≤ r) :
@@ -189,7 +189,7 @@ lemma forwardCopyProg_inv {src lr a b N : ℕ} {dst : Expr} {σ : Store}
   · exact hb h
   · omega
 
-@[construction_api] lemma forwardCopyProg_correct (src lr a b : ℕ) (dst : Expr)
+lemma forwardCopyProg_correct (src lr a b : ℕ) (dst : Expr)
     (σ : Store) (bits : NPComplete.BitEncoding.Bits) (hlen : σ lr = bits.length)
     (hlayout : ForwardCopyLayout src lr a b bits.length (dst.eval σ))
     (hbits : BitsFrom σ src bits) :
@@ -204,7 +204,7 @@ lemma forwardCopyProg_inv {src lr a b N : ℕ} {dst : Expr} {σ : Store}
   · exact hf _ (by omega) (by omega) (by omega)
   · exact hf _ (by omega) (by omega) (by omega)
 
-@[construction_api] lemma forwardCopyProg_programBoundedIn (src lr a b B : ℕ)
+lemma forwardCopyProg_programBoundedIn (src lr a b B : ℕ)
     (dst : Expr) (σ : Store) (hl : ForwardCopyLayout src lr a b (σ lr) (dst.eval σ))
     (hdst : ExprBoundedIn B σ dst) (hB : max lr (dst.eval σ + σ lr) ≤ B) :
     ProgramBoundedIn B σ (forwardCopyProg src lr a b dst) := by
@@ -246,7 +246,7 @@ lemma forwardCopyProg_inv {src lr a b N : ℕ} {dst : Expr} {σ : Store}
   · dsimp [D] at h1
     simpa only [eval_assignInd, Expr.eval, h0, h1, D, init] using hloop
 
-@[construction_api] lemma forwardCopyProg_correct_bitInputStore
+lemma forwardCopyProg_correct_bitInputStore
     (bits : NPComplete.BitEncoding.Bits) (dst : Expr)
     (hgap : bits.length + 2 < dst.eval (bitInputStore bits)) :
     let σ := bitInputStore bits
@@ -262,7 +262,7 @@ lemma forwardCopyProg_inv {src lr a b N : ℕ} {dst : Expr} {σ : Store}
     (by simpa only [bitInputStore_zero] using hl) r
   apply hf <;> simp only [bitInputStore_zero] <;> omega
 
-@[construction_api] lemma forwardCopyProg_programBoundedIn_bitInputStore
+lemma forwardCopyProg_programBoundedIn_bitInputStore
     (bits : NPComplete.BitEncoding.Bits) (dst : Expr) (B : ℕ)
     (hgap : bits.length + 2 < dst.eval (bitInputStore bits))
     (hdst : ExprBoundedIn B (bitInputStore bits) dst)

@@ -397,25 +397,25 @@ lemma decodeUnaryProgAt_eq (cursorReg countReg doneReg : ℕ) (boundE : Expr)
     ScanFree (decodeUnaryProgAt c k d e) := by
   simp [ScanFree, decodeUnaryProgAt, decodeUnaryStep]
 
-@[construction_api, stage_raw_ctor] def readUnaryProgAt (c k d lr : ℕ) : Program :=
+@[stage_raw_ctor] def readUnaryProgAt (c k d lr : ℕ) : Program :=
   .seq (.assign k (.const 0)) (.seq (.assign d (.const 0)) (decodeUnaryProgAt c k d (.reg lr)))
 
-@[construction_api] lemma scanFree_readUnaryProgAt (c k d lr : ℕ) :
+lemma scanFree_readUnaryProgAt (c k d lr : ℕ) :
     ScanFree (readUnaryProgAt c k d lr) := by
   simp [readUnaryProgAt, ScanFree, scanFree_decodeUnaryProgAt]
 
-@[construction_api] lemma readUnaryProgAt_avoids {c k d lr : ℕ} {P : ℕ → Prop}
+lemma readUnaryProgAt_avoids {c k d lr : ℕ} {P : ℕ → Prop}
     (hc : ¬ P c) (hk : ¬ P k) (hd : ¬ P d) :
     (readUnaryProgAt c k d lr).Avoids P := by
   simp [readUnaryProgAt, Program.Avoids, decodeUnaryProgAt, decodeUnaryStep, hc, hk, hd]
 
-@[construction_api] lemma readUnaryProgAt_frame (c k d lr r : ℕ) (σ : Store)
+lemma readUnaryProgAt_frame (c k d lr r : ℕ) (σ : Store)
     (hc : r ≠ c) (hk : r ≠ k) (hd : r ≠ d) :
     (readUnaryProgAt c k d lr).eval σ r = σ r :=
   (readUnaryProgAt_avoids (P := fun x => x = r) (c := c) (k := k) (d := d) (lr := lr)
     (fun h => hc h.symm) (fun h => hk h.symm) (fun h => hd h.symm)).eval_frame σ rfl
 
-@[construction_api] lemma readUnaryProgAt_correct {c k d lr b n : ℕ} {rest : Bits} {σ : Store}
+lemma readUnaryProgAt_correct {c k d lr b n : ℕ} {rest : Bits} {σ : Store}
     (hcb : c < b) (hkb : k < b) (hdb : d < b) (hck : c ≠ k) (hcd : c ≠ d) (hkd : k ≠ d)
     (hlk : lr ≠ k) (hld : lr ≠ d)
     (hc : σ c = b) (hN : n + 1 ≤ σ lr) (hbits : BitsFrom σ b (encodeNat n ++ rest)) :
@@ -440,7 +440,7 @@ lemma decodeUnaryProgAt_eq (cursorReg countReg doneReg : ℕ) (boundE : Expr)
   intro r hrc hrk hrd
   rw [hrun.2.2.2 r hrc hrk hrd, show τ r = σ r by simp [τ, writeReg_diff _ _ _ _ hrd, writeReg_diff _ _ _ _ hrk]]
 
-@[construction_api] lemma readUnaryProgAt_frame_rest {c k d lr b n : ℕ} {rest : Bits}
+lemma readUnaryProgAt_frame_rest {c k d lr b n : ℕ} {rest : Bits}
     {σ : Store} (hcb : c < b) (hkb : k < b) (hdb : d < b)
     (hbits : BitsFrom σ b (encodeNat n ++ rest)) :
     (∀ r, b ≤ r → (readUnaryProgAt c k d lr).eval σ r = σ r) ∧
@@ -501,7 +501,7 @@ lemma unary_loop_bounds_aux (c k d : ℕ)
   exact unary_step_bounded_aux B c k d _ hck hcd ⟨by omega, by omega, by omega⟩
     (hsteps m).1 (hsteps m).2
 
-@[construction_api] lemma readUnaryProgAt_bounded {c k d lr addr n B : ℕ}
+lemma readUnaryProgAt_bounded {c k d lr addr n B : ℕ}
     {rest : Bits} {σ : Store}
     (hca : c < addr) (hka : k < addr) (hda : d < addr)
     (hck : c ≠ k) (hcd : c ≠ d) (hkd : k ≠ d)
