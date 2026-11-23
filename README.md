@@ -266,17 +266,15 @@ resource and store obligations:
   `RAMToTM.programBoundedIn_forN_of_indexed` uses an indexed invariant for a loop body. The explicit `bounded_simp [...]` tactic simplifies straight-line resource obligations.
 - `RAMToTM.BitsFrom` describes bits stored from a given cell, useful for verifier and producer
   correctness proofs.
-- `RAMToTM.readUnaryProgAt` reads unary data with initialized counters; `decodeUnaryProgAt` is the
-  lower-level reader. `SAT.decodeLiteralValueProgramAt` reads an encoded literal's value. Their
-  layout wrappers `readUnaryProgAtL` and `decodeLiteralValueProgramAtL` take the registers as
-  roles of a `RegLayout`.
-- `RAMToTM.writeUnaryProgAt` writes a unary encoding at a cursor, with correctness, frame and
-  resource bounds; its layout wrapper is `writeUnaryProgAtL`.
-- `RAMToTM.periodicCounterProg` advances a counter and a bounded phase, with correctness, frame
-  and resource contracts; its layout wrapper is `periodicCounterProgL`.
-- `RAMToTM.forwardCopyProg` moves an input region to a higher, non-overlapping destination while
-  preserving the source, providing workspace for a verifier or producer; its layout wrapper is
-  `forwardCopyProgL`.
+- `RAMToTM.readUnaryProgAtL` reads unary data with initialized counters, and
+  `SAT.decodeLiteralValueProgramAtL` reads an encoded literal's value; both take the registers as
+  roles of a `RegLayout`. `decodeUnaryProgAt` is the lower-level reader.
+- `RAMToTM.writeUnaryProgAtL` writes a unary encoding at a cursor, with correctness, frame and
+  resource bounds stated over the roles of a `RegLayout`.
+- `RAMToTM.periodicCounterProgL` advances a counter and a bounded phase, with correctness, frame
+  and resource contracts stated over roles.
+- `RAMToTM.forwardCopyProgL` moves an input region to a higher, non-overlapping destination while
+  preserving the source, providing workspace for a verifier or producer.
 - `RAMToTM.SameOff`, `BX` and `Comp` express frame, bounded Boolean-expression and computation
   contracts. `forCnt` / `CntStep` support indexed loops, and `accAll` / `AccStep` support
   conjunction scans; their lemmas establish correctness and boundedness under their hypotheses.
