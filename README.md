@@ -211,7 +211,7 @@ compatibility guarantee.
   `tmRealizable_of_boundedWhileDecider`, `bitInputStore`, `CompiledOperandBound` and
   `compiledOperandBound_of_programBoundedIn` (with its hypothesis predicates `ProgramBoundedIn`
   `ScanFree` `StoreValuesLe`), `TM2ComputableInPolyTime.toTM0`,
-  `TM0ComputableInPolyTime.congr_map` / `congr_enc`, the high-level entry points below, and the
+  `TM0ComputableInPolyTime.congr_map` / `congr_enc`, the BoundedWhile entry points below, and the
   semantic `WritesIn` family (`WritesIn` `WritesIn.eval_frame` `WritesIn.mono` `WritesIn.ifNZ_of`
   `WritesIn.forN_of_inv` `WritesIn.forN_of_indexed` `WritesIn.scanList_of_inv`
   `Program.AvoidsAbove.writesIn` `loopEval_eq_of_writesIn` `scanListEval_eq_of_writesIn`).
@@ -221,9 +221,9 @@ compatibility guarantee.
   below the instance base, leaving registers 0 through 99 free for caller control. This is a
   workspace and ordering guarantee, not a placement formula. Declarations whose types mention
   RAM-layer predicates, along with the `WritesIn` family, are not stable.
-  The BitCostRAM types (`RAM` `Instruction` `Bank`) and `bitLen` `run` are also construction API,
-  but only because the statement of `CompiledOperandBound` refers to them and the layer check
-  requires it. Ordinary users do not need to handle `RAM` `Instruction` `Bank` `run` directly.
+  The `BitCostRAM` types (`RAM` `Instruction` `Bank`) and operations (`bitLen` `run`) used in
+  compiled operand bounds are also construction API. Ordinary users do not need to handle
+  `RAM` `Instruction` `Bank` `run` directly.
   `bitLen` appears only when writing an upper bound for an operand bound (for example, through
   `bitLen_le_succ` in the external usage example below).
   The stage-contract layer (`RegLayout`, `StageSpec`, `LayoutSpec`, `LayoutStage` and their
@@ -282,8 +282,10 @@ resource and store obligations:
   lemmas under the stated register-separation and expression hypotheses.
 
 The producer entry points do not expose ABI types in their statements. Their hypotheses are
-facts about the final store: cell 0 holds the output start address, cell 1 the output length,
-cell `outputBase + i` the `i`-th bit (`0`/`1`), plus a polynomial bound on the output length.
+facts about the final store: for every input, cell 0 holds the same fixed `outputBase`, cell 1
+the output length, and cell `outputBase + i` the `i`-th output bit as `0` or `1`; the output
+length is polynomially bounded. The reduction entry point also requires `Lα x ↔ Lβ (f x)` for
+every input.
 **In addition, the output `eb (f x)` must end with `true` and have length at least 2**
 (`hends` `hlen2`; needed to decode the raw tape). Length-prefixing alone does not guarantee
 these conditions (for example, `encodeList encodeNat [] = [true]` has length 1, and
@@ -317,11 +319,15 @@ construction.  A *register layout* `RegLayout Role` embeds the roles into regist
 stage contract says what one program does to a store:
 
 - `StageSpec B P p W Q`: from a store satisfying `P`, `p` reaches `Q`, agrees with the start
-  outside the reserved footprint `W`, and stays within the resource bound `B`;
-- `LayoutSpec R B P p W Q` states the same over roles, so a statement names roles and facts and
-  never a raw store; `LayoutStage R B p P Q W` packages it with the program, the facts and the
-  footprint as indices, so stages compose (`seq` `frame` `weaken` `forNConst` `forNReg`) by
-  naming facts and footprints.  `LayoutStage.ofSpec` imports a contract proved on raw stores.
+  outside the reserved footprint `W`, and stays within the resource bound `B`.  The footprint
+  bounds the changes between the initial and the final store, not the writes during the run, and
+  `B` is a `ProgramBoundedIn` bound, not a running-time bound;
+- `LayoutSpec R B P p W Q` expresses the footprint `W` in terms of the layout, while `P` and `Q`
+  are still predicates on stores.  `LayoutStage R B p P Q W` packages it with the program and uses
+  named facts for `P` and `Q` and the footprint as indices, so stages compose (`seq` `frame`
+  `weaken` `forNConst` `forNReg`) by naming facts and footprints.  `LayoutStage.ofSpec` packages a
+  proof of `LayoutSpec R B P.holds p W Q.holds` as a `LayoutStage`; under the stage checker, use it
+  to publish a contract, not to compose stages at a boundary.
 
 The program constructors that take register numbers (`RAMToTM.writeUnaryProgAt`
 `periodicCounterProg` `forwardCopyProg` `readUnaryProgAt` `SAT.decodeLiteralValueProgramAt`) have
@@ -331,8 +337,8 @@ those roles.  Stage code calls the wrappers and the wrapper's restated contracts
 constructors and the raw constructors' own contract lemmas stay on the implementation side, and
 the checker below rejects both from a boundary or a contract.
 
-**Writing discipline.**  Every change that leaked outside its stage broke one of these rules; the
-checker below enforces the first four.
+**Writing discipline.**  Follow these guidelines so that stages can be composed without unfolding
+their programs.
 
 1. Never write a register number outside the layout: stage programs take roles, and the layout is
    the one place where a role becomes a register.
@@ -347,10 +353,13 @@ checker below enforces the first four.
 
 **Checking the discipline.**  `#check_stage_discipline ns A B ...` (or `#check_stage_discipline
 all`) is the command of `NPComplete.Meta.StageDisciplineCheck` (import it with
-`meta import`, together with `NPComplete.Meta.StageDiscipline`); it turns violations of rules 1–4
-in the named scope into build errors.  Every declaration of the scope carries exactly one
-classification — `stage_layout` (the numbers and their accessors), `stage_impl` (program
-definitions, evaluation formulas, raw proofs), `stage_contract` (the published contracts),
+`meta import`, together with `NPComplete.Meta.StageDiscipline`); in the named scope it turns
+the violations it detects into build errors.  It reports classification errors and rejects
+register numbers, concrete stores and forbidden references in the parts it checks; it does not
+detect duplicated program syntax or require named `LayoutFact`s.  Every declaration of the scope
+carries exactly one classification — `stage_layout` (the numbers and their accessors),
+`stage_impl` (program definitions, evaluation formulas, raw proofs), `stage_contract` (the
+published contracts),
 `stage_boundary` (facts, programs written against a layout, compositions), `stage_adapter` (the
 entry that imports a raw contract) or `stage_unchecked` (a visible, greppable exemption) — or is
 covered by a `stage_default boundary` / `stage_default contract` registered for its namespace
@@ -366,13 +375,15 @@ they are defined and never opened elsewhere.
 **Hiding stage programs.**  A stage program can be defined without `@[expose]` (in a
 `public section`), so importers cannot unfold it; publish its contract, `ScanFree` and resource
 lemmas from the same module instead of equations that tie the program to its syntax.  This holds
-for module importers only — a non-module importer and `import all` see the body regardless — and
-contract proofs and evaluation formulas stay in `stage_impl`, which the checker does not read.
+for module importers only — a non-module importer and `import all` see the body regardless.  The
+stage checker inspects the statement of a `stage_contract` lemma, not its proof; keep equations
+that expose the program's syntax on the implementation side (`stage_impl`).
 
 **One layout per producer.**  Give a whole producer one register layout rather than one layout per
-stage: every register then lives in a single embedding, a collision fails the injectivity check at
-the layout, `top` is the true top of the allocation, and stages are separated by role distinctness
-instead of per-pair non-overlap lemmas.
+stage, so that distinct roles map to distinct registers below `top`: a collision fails the
+injectivity check at the layout, and the registers of distinct roles are separated without
+per-pair non-overlap lemmas.  Disjointness of memory regions at or above `top` still needs its own
+proof where required.
 
 ### External usage example
 
@@ -519,7 +530,7 @@ declarations. You may import a leaf module directly, but you bear the risk that 
 
 | Layer | How changes are made |
 | --- | --- |
-| `@[stable_api]` | The statement is a compatibility promise. A change is a breaking change and is made deliberately, with the pinned statements in `NPComplete/Test/StableApi.lean` updated. |
+| `@[stable_api]` | The statement is a compatibility promise. A change to it is a breaking change under the version policy below. |
 | `@[construction_api]` | You may use it, but it may change. A change raises the minor version. |
 | Untagged (internal) | Changed without notice. You may use it, but you bear the risk that it changes silently. |
 
