@@ -130,6 +130,33 @@ lemma exec_bin_bounded (c1 c2 : List Instruction) (opI : Instruction) (dst sb B 
   | .lt e1 e2 => ExprBoundedIn B σ e1 ∧ ExprBoundedIn B σ e2
   | .eq e1 e2 => ExprBoundedIn B σ e1 ∧ ExprBoundedIn B σ e2
 
+@[construction_api] lemma exprBoundedIn_const_iff (B : ℕ) (σ : Store) (n : ℕ) :
+    ExprBoundedIn B σ (.const n) ↔ n ≤ B := Iff.rfl
+
+@[construction_api] lemma exprBoundedIn_reg_iff (B : ℕ) (σ : Store) (r : ℕ) :
+    ExprBoundedIn B σ (.reg r) ↔ r ≤ B := Iff.rfl
+
+@[construction_api] lemma exprBoundedIn_regInd_iff (B : ℕ) (σ : Store) (e : Expr) :
+    ExprBoundedIn B σ (.regInd e) ↔ ExprBoundedIn B σ e ∧ e.eval σ ≤ B := Iff.rfl
+
+@[construction_api] lemma exprBoundedIn_add_iff (B : ℕ) (σ : Store) (a b : Expr) :
+    ExprBoundedIn B σ (.add a b) ↔
+      ExprBoundedIn B σ a ∧ ExprBoundedIn B σ b ∧ a.eval σ + b.eval σ ≤ B := Iff.rfl
+
+@[construction_api] lemma exprBoundedIn_sub_iff (B : ℕ) (σ : Store) (a b : Expr) :
+    ExprBoundedIn B σ (.sub a b) ↔
+      ExprBoundedIn B σ a ∧ ExprBoundedIn B σ b ∧ a.eval σ ≤ B := Iff.rfl
+
+@[construction_api] lemma exprBoundedIn_mul_iff (B : ℕ) (σ : Store) (a b : Expr) :
+    ExprBoundedIn B σ (.mul a b) ↔
+      ExprBoundedIn B σ a ∧ ExprBoundedIn B σ b ∧ a.eval σ * b.eval σ ≤ B := Iff.rfl
+
+@[construction_api] lemma exprBoundedIn_lt_iff (B : ℕ) (σ : Store) (a b : Expr) :
+    ExprBoundedIn B σ (.lt a b) ↔ ExprBoundedIn B σ a ∧ ExprBoundedIn B σ b := Iff.rfl
+
+@[construction_api] lemma exprBoundedIn_eq_iff (B : ℕ) (σ : Store) (a b : Expr) :
+    ExprBoundedIn B σ (.eq a b) ↔ ExprBoundedIn B σ a ∧ ExprBoundedIn B σ b := Iff.rfl
+
 /-- Induction-hypothesis shape of `compileExpr_exec_bounded`: the bounded execution contract of
     `compileExpr e` for every destination, scratch base and start state. -/
 def CompileExprBoundedGoal (B : ℕ) (e : Expr) : Prop :=
@@ -358,6 +385,17 @@ lemma expr_eval_le_of_bounded_in {B : ℕ} {σ : Store} (hσ : ∀ i, σ i ≤ B
    | .scanList _ _ _ => True
    | .lookup _ _ _ => True
 
+@[construction_api] lemma programBoundedIn_skip_iff (B : ℕ) (σ : Store) :
+    ProgramBoundedIn B σ .skip ↔ True := Iff.rfl
+
+@[construction_api] lemma programBoundedIn_scanList_iff (B : ℕ) (σ : Store)
+    (xs : List ℕ) (r : ℕ) (p : Program) :
+    ProgramBoundedIn B σ (.scanList xs r p) ↔ True := Iff.rfl
+
+@[construction_api] lemma programBoundedIn_lookup_iff (B : ℕ) (σ : Store)
+    (xs : List (ℕ × ℕ)) (k v : ℕ) :
+    ProgramBoundedIn B σ (.lookup xs k v) ↔ True := Iff.rfl
+
 @[construction_api] lemma programBoundedIn_assign_iff (B : ℕ) (σ : Store) (r : ℕ) (e : Expr) :
     ProgramBoundedIn B σ (.assign r e) ↔ r ≤ B ∧ ExprBoundedIn B σ e := Iff.rfl
 
@@ -419,6 +457,29 @@ lemma programBoundedIn_forN_congr_bound (B : ℕ) (σ : Store) (e₁ e₂ : Expr
   | .forN _ body => ScanFree body
   | .scanList _ _ _ => False
   | .lookup _ _ _ => False
+
+@[construction_api] lemma scanFree_skip_iff : ScanFree .skip ↔ True := Iff.rfl
+
+@[construction_api] lemma scanFree_assign_iff (r : ℕ) (e : Expr) :
+    ScanFree (.assign r e) ↔ True := Iff.rfl
+
+@[construction_api] lemma scanFree_assignInd_iff (a v : Expr) :
+    ScanFree (.assignInd a v) ↔ True := Iff.rfl
+
+@[construction_api] lemma scanFree_seq_iff (p q : Program) :
+    ScanFree (.seq p q) ↔ ScanFree p ∧ ScanFree q := Iff.rfl
+
+@[construction_api] lemma scanFree_ifNZ_iff (e : Expr) (t f : Program) :
+    ScanFree (.ifNZ e t f) ↔ ScanFree t ∧ ScanFree f := Iff.rfl
+
+@[construction_api] lemma scanFree_forN_iff (e : Expr) (p : Program) :
+    ScanFree (.forN e p) ↔ ScanFree p := Iff.rfl
+
+@[construction_api] lemma scanFree_scanList_iff (xs : List ℕ) (r : ℕ) (p : Program) :
+    ScanFree (.scanList xs r p) ↔ False := Iff.rfl
+
+@[construction_api] lemma scanFree_lookup_iff (xs : List (ℕ × ℕ)) (k v : ℕ) :
+    ScanFree (.lookup xs k v) ↔ False := Iff.rfl
 
 /-- Appending a bounded continuation to a bounded prefix of a run keeps the whole trace bounded. -/
 lemma compile_exec_bounded_trace_append (B n k : ℕ) (rr : RAM)

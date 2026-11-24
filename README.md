@@ -210,11 +210,13 @@ compatibility guarantee.
   `BoundedWhileDecider` (`.ofBounds` `.result` `.TMRealizable`),
   `tmRealizable_of_boundedWhileDecider`, `seqDecider`, `bitInputStore`, `CompiledOperandBound` and
   `compiledOperandBound_of_programBoundedIn` (with its hypothesis predicates `ProgramBoundedIn`
-  `ScanFree` `StoreValuesLe`), `TM2ComputableInPolyTime.toTM0`,
+  `ScanFree` `StoreValuesLe`) and the constructor-specific `scanFree_*_iff`,
+  `exprBoundedIn_*_iff`, and `programBoundedIn_*_iff` lemmas, `TM2ComputableInPolyTime.toTM0`,
   `TM0ComputableInPolyTime.congr_map` / `congr_enc`, the BoundedWhile entry points below, and the
   semantic `WritesIn` family (`WritesIn` `WritesIn.eval_frame` `WritesIn.mono` `WritesIn.ifNZ_of`
   `WritesIn.forN_of_inv` `WritesIn.forN_of_indexed` `WritesIn.scanList_of_inv`
   `Program.AvoidsAbove.writesIn` `loopEval_eq_of_writesIn` `scanListEval_eq_of_writesIn`).
+  `ProgramBoundedIn` imposes no constraint on `scanList` or `lookup`; `ScanFree` excludes them.
   The pair-prelude contract (`pairPreludeProg`, `pairPreludeBound`, `PairPreludeSpec`,
   `ScanFree_pairPreludeProg`, `pairPreludeProg_runs`) for splitting BoundedWhile verifier inputs is
   also construction API. It guarantees `100 ≤ τ 5 < τ 1`: the witness base is at least 100 and

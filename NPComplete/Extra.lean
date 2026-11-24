@@ -21,6 +21,7 @@ public import NPComplete.Test.LayoutCombinatorExample
 public import NPComplete.Test.StageDisciplineExample
 public import NPComplete.Test.StageBundleExample
 public import NPComplete.Test.SeqDeciderSmoke
+public import NPComplete.Test.BoundedPredicatesSyntaxSmoke
 
 /-!
 # Additional build coverage
