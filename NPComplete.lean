@@ -26,6 +26,9 @@ public import NPComplete.RAMToTM.Generic.Api.SameOff
 public import NPComplete.RAMToTM.Generic.Api.BoolExpr
 public import NPComplete.RAMToTM.Generic.Api.CountedLoop
 public import NPComplete.RAMToTM.Generic.Api.ConjunctionScan
+public import NPComplete.RAMToTM.Generic.Api.CompileExecTwoRun
+public import NPComplete.RAMToTM.Generic.Api.CompiledOperandBoundTransfer
+public import NPComplete.RAMToTM.Generic.Api.SeqDecider
 public import NPComplete.RAMToTM.Generic.Emit.ClearRangeProg
 public import NPComplete.RAMToTM.Generic.ForwardCopy
 public import NPComplete.RAMToTM.Generic.UnaryWriter

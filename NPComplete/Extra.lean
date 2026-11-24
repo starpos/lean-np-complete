@@ -20,6 +20,7 @@ public import NPComplete.Test.LayoutContractExample
 public import NPComplete.Test.LayoutCombinatorExample
 public import NPComplete.Test.StageDisciplineExample
 public import NPComplete.Test.StageBundleExample
+public import NPComplete.Test.SeqDeciderSmoke
 
 /-!
 # Additional build coverage

@@ -208,7 +208,7 @@ compatibility guarantee.
   `DecidableEq`, and `Inhabited` instances on stable types.
 - **Construction API (`@[construction_api]`)**: usable, but may change. This layer contains
   `BoundedWhileDecider` (`.ofBounds` `.result` `.TMRealizable`),
-  `tmRealizable_of_boundedWhileDecider`, `bitInputStore`, `CompiledOperandBound` and
+  `tmRealizable_of_boundedWhileDecider`, `seqDecider`, `bitInputStore`, `CompiledOperandBound` and
   `compiledOperandBound_of_programBoundedIn` (with its hypothesis predicates `ProgramBoundedIn`
   `ScanFree` `StoreValuesLe`), `TM2ComputableInPolyTime.toTM0`,
   `TM0ComputableInPolyTime.congr_map` / `congr_enc`, the BoundedWhile entry points below, and the
@@ -250,6 +250,7 @@ needed.
 | `TM0ComputableInPolyTime.of_forwardBitProducer` | The same, as computability before forming a `PolyTimeReduction` |
 | `BoundedWhileDecider.ofBounds` | For producers: defines the decided predicate from the program's output and requires only cost and operand-bound proofs |
 | `NPHard.of_threeSAT` / `NPComplete.of_threeSAT` | `NPHard` / `NPComplete` from a reduction from 3SAT (and `InNP`) |
+| `RAMToTM.seqDecider` | A `BoundedWhileDecider` on the source promise, from a scan-free program that produces the canonical target input and a decider for the target promise |
 
 For constructing verifiers and reduction producers, these construction-layer tools help discharge
 resource and store obligations:
