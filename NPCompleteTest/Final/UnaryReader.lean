@@ -26,6 +26,12 @@ example : (readUnaryProgAt 0 1 2 3).eval sampleStore 1 = 3 := by
 example {P : ℕ → Prop} (h0 : ¬ P 0) (h1 : ¬ P 1) (h2 : ¬ P 2) :
     (readUnaryProgAt 0 1 2 3).Avoids P := readUnaryProgAt_avoids h0 h1 h2
 
+example (σ : Store) (addr : ℕ) : BitsFrom σ addr [] := bitsFrom_nil σ addr
+
+attribute [local irreducible] BitsFrom in
+example (σ : Store) (h : σ 0 = 0) : BitsFrom σ 0 [false] :=
+  (bitsFrom_cons_iff σ 0 false []).2 ⟨h, bitsFrom_nil σ 1⟩
+
 example {σ : Store} {b : ℕ} {xs ys : Bits} (h : BitsFrom σ b xs)
     (h' : BitsFrom σ (b + xs.length) ys) : BitsFrom σ b (xs ++ ys) :=
   BitsFrom.append h h'

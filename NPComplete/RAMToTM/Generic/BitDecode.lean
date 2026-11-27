@@ -51,6 +51,23 @@ open NPComplete.BitEncoding (Bits encodeNat encodeNat_succ encodeNat_length)
     simp only [List.getElem_cons_succ] at hs
     rwa [show addr + (i + 1) = addr + 1 + i from by omega] at hs
 
+/-- Construct evidence for an empty bit region without exposing its representation. -/
+@[construction_api] lemma bitsFrom_nil (σ : Store) (addr : ℕ) : BitsFrom σ addr [] := by
+  intro i hi
+  simp at hi
+
+/-- Construct or decompose bit-region evidence using the first cell and the remaining region. -/
+@[construction_api] lemma bitsFrom_cons_iff (σ : Store) (addr : ℕ) (b : Bool) (rest : Bits) :
+    BitsFrom σ addr (b :: rest) ↔
+      σ addr = (if b then 1 else 0) ∧ BitsFrom σ (addr + 1) rest := by
+  refine ⟨bitsFrom_cons σ addr b rest, ?_⟩
+  rintro ⟨h0, hrest⟩ i hi
+  cases i with
+  | zero => simpa using h0
+  | succ i =>
+      have hi' : i < rest.length := by simpa using hi
+      simpa [Nat.add_assoc, Nat.add_comm, Nat.add_left_comm] using hrest i hi'
+
 /-- One iteration of the unary-`encodeNat` decode scan: while `doneReg = 0`, read the bit at
     `cursorReg`; a `1` (`true`) bit is the terminator — it sets `doneReg` and advances the cursor
     past it; a `0` (`false`) bit increments `countReg` and advances the cursor by one. Once

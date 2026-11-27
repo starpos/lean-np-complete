@@ -178,7 +178,7 @@ lemma depair_loop_correct (cursorReg dstReg countReg doneReg : ℕ)
       intro addr dst0 c0 rest σ _ _ _ _ hgap hc hd hk hn hbits
       simp only [doubleBits, List.flatMap_nil, List.nil_append] at hgap hbits
       simp only [List.length_nil, Nat.mul_zero, Nat.add_zero, loopEval]
-      exact ⟨hc, hd, hk, hn, fun i hi => by simp at hi, hbits, fun r _ _ _ _ _ => trivial⟩
+      exact ⟨hc, hd, hk, hn, bitsFrom_nil _ dst0, hbits, fun r _ _ _ _ _ => trivial⟩
   | cons b bs ih =>
       intro addr dst0 c0 rest σ hca hda hka hna hgap hc hd hk hn hbits
       rw [doubleBits_cons] at hgap hbits
@@ -224,19 +224,9 @@ lemma depair_loop_correct (cursorReg dstReg countReg doneReg : ℕ)
       · rw [f1]; ring
       · rw [f2]; ring
       · rw [f3]; ring
-      · intro i hi
-        rcases Nat.eq_zero_or_pos i with hi0 | hi0
-        · subst hi0
-          have hne : ∀ j, j < bs.length → dst0 ≠ dst0 + 1 + j := fun j _ => by omega
-          have hfr := f7 dst0 (by omega) (by omega) (by omega) (by omega) hne
-          rw [show dst0 + 0 = dst0 by omega, hfr, h1writev]
-          simp
-        · obtain ⟨i', rfl⟩ : ∃ i', i = i' + 1 := ⟨i - 1, by omega⟩
-          have hi' : i' < bs.length := by simp at hi; omega
-          have hfi := f5 i' hi'
-          rw [show dst0 + 1 + i' = dst0 + (i' + 1) by omega] at hfi
-          rw [hfi]
-          simp
+      · refine (bitsFrom_cons_iff _ _ _ _).2 ⟨?_, f5⟩
+        have hne : ∀ j, j < bs.length → dst0 ≠ dst0 + 1 + j := fun j _ => by omega
+        rw [f7 dst0 (by omega) (by omega) (by omega) (by omega) hne, h1writev]
       · rw [show addr + 2 * (bs.length + 1) = addr + 2 + 2 * bs.length by ring]
         exact f6
       · intro r h1 h2 h3 h4 h5
