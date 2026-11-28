@@ -212,6 +212,26 @@ lemma decodeUnaryStep_cursor_succ_le (cursorReg countReg doneReg : ℕ) (τ : St
     · simp [hd, hb, writeReg, hcd]
   · simp [hd]
 
+lemma decodeUnaryStep_cursor_nondecreasing (cursorReg countReg doneReg : ℕ) (σ : Store)
+    (hcc : cursorReg ≠ countReg) (hcd : cursorReg ≠ doneReg) :
+    σ cursorReg ≤ (decodeUnaryStep cursorReg countReg doneReg).eval σ cursorReg := by
+  unfold decodeUnaryStep
+  simp only [Program.eval, Expr.eval]
+  by_cases hd : σ doneReg = 0
+  · by_cases hb : σ (σ cursorReg) = 0
+    · simp [hd, hb, writeReg, hcc]
+    · simp [hd, hb, writeReg, hcd]
+  · simp [hd]
+
+lemma loopEval_decodeUnaryStep_cursor_ge (cursorReg countReg doneReg : ℕ)
+    (hcc : cursorReg ≠ countReg) (hcd : cursorReg ≠ doneReg) (m : ℕ) (σ : Store) :
+    σ cursorReg ≤ (loopEval (decodeUnaryStep cursorReg countReg doneReg) m σ) cursorReg := by
+  induction m generalizing σ with
+  | zero => simp
+  | succ m ih =>
+    rw [loopEval_succ]
+    exact le_trans (decodeUnaryStep_cursor_nondecreasing cursorReg countReg doneReg σ hcc hcd) (ih _)
+
 lemma decodeUnaryStep_count_succ_le (cursorReg countReg doneReg : ℕ) (τ : Store)
     (hcc : cursorReg ≠ countReg) (hkd : countReg ≠ doneReg) :
     (decodeUnaryStep cursorReg countReg doneReg).eval τ countReg ≤ τ countReg + 1 := by
@@ -351,6 +371,90 @@ lemma decodeUnaryProgAt_eq (cursorReg countReg doneReg : ℕ) (boundE : Expr)
   rw [decodeUnaryProgAt_eq cursorReg countReg doneReg boundE bound σ hbE]
   exact decodeUnaryProg_correct cursorReg countReg doneReg hcc hcd hkd n bound addr c0 σ
     hbound hca hka hda hc hk hd hbits
+
+lemma loopEval_decodeUnaryStep_scan (c k d : ℕ) (hck : c ≠ k) (hcd : c ≠ d) (hkd : k ≠ d)
+    (σ : Store) (n : ℕ) (hc : c < σ c) (hk : k < σ c) (hd : d < σ c) (hzero : σ d = 0) :
+    (∃ j < n, (∀ i < j, σ (σ c + i) = 0) ∧ σ (σ c + j) ≠ 0 ∧
+      (loopEval (decodeUnaryStep c k d) n σ) c = σ c + j + 1 ∧
+      (loopEval (decodeUnaryStep c k d) n σ) k = σ k + j ∧
+      (loopEval (decodeUnaryStep c k d) n σ) d = 1) ∨
+    ((∀ i < n, σ (σ c + i) = 0) ∧
+      (loopEval (decodeUnaryStep c k d) n σ) c = σ c + n ∧
+      (loopEval (decodeUnaryStep c k d) n σ) k = σ k + n ∧
+      (loopEval (decodeUnaryStep c k d) n σ) d = 0) := by
+  induction n with
+  | zero => simp [hzero]
+  | succ n ih =>
+    let τ := loopEval (decodeUnaryStep c k d) n σ
+    have hs : loopEval (decodeUnaryStep c k d) (n + 1) σ =
+        (decodeUnaryStep c k d).eval τ := by
+      rw [loopEval_add, loopEval_one]
+    rw [hs]
+    rcases ih with ⟨j, hj, hz, hn, h1, h2, h3⟩ | ⟨hz, h1, h2, h3⟩
+    · change τ c = _ at h1
+      change τ k = _ at h2
+      change τ d = _ at h3
+      rw [decodeUnaryStep_done c k d τ (by rw [h3]; decide)]
+      exact Or.inl ⟨j, by omega, hz, hn, h1, h2, h3⟩
+    · change τ c = _ at h1
+      change τ k = _ at h2
+      change τ d = _ at h3
+      have hmem : τ (σ c + n) = σ (σ c + n) := by
+        exact loopEval_frame_of_step_frame _ _ (fun s => decodeUnaryStep_frame c k d _ s
+          (by omega) (by omega) (by omega)) n σ
+      by_cases hb : σ (σ c + n) = 0
+      · have hread : τ (τ c) = 0 := by rw [h1, hmem, hb]
+        rw [decodeUnaryStep_zero_bit c k d τ hck h3 hread]
+        right
+        refine ⟨?_, ?_, ?_, ?_⟩
+        · intro i hi
+          exact (Nat.lt_succ_iff_lt_or_eq.mp hi).elim (hz i) (fun he => he ▸ hb)
+        · simp [writeReg, h1]; omega
+        · simp [writeReg, Ne.symm hck, h2]; omega
+        · simp [writeReg, Ne.symm hcd, Ne.symm hkd, h3]
+      · have hread : τ (τ c) ≠ 0 := by rw [h1, hmem]; exact hb
+        rw [decodeUnaryStep_one_bit c k d τ hcd h3 hread]
+        left
+        refine ⟨n, by omega, hz, hb, ?_, ?_, ?_⟩
+        · simp [writeReg, h1]
+        · simp [writeReg, Ne.symm hck, hkd, h2]
+        · simp [writeReg, Ne.symm hcd]
+
+/-- The cursor never decreases, and both cursor and counter increase by at most the loop bound. -/
+@[construction_api] lemma decodeUnaryProgAt_growth (cursorReg countReg doneReg : ℕ)
+    (hcc : cursorReg ≠ countReg) (hcd : cursorReg ≠ doneReg) (hkd : countReg ≠ doneReg)
+    (σ : Store) (boundE : Expr) :
+    σ cursorReg ≤ (decodeUnaryProgAt cursorReg countReg doneReg boundE).eval σ cursorReg ∧
+    (decodeUnaryProgAt cursorReg countReg doneReg boundE).eval σ cursorReg ≤
+      σ cursorReg + boundE.eval σ ∧
+    (decodeUnaryProgAt cursorReg countReg doneReg boundE).eval σ countReg ≤
+      σ countReg + boundE.eval σ := by
+  unfold decodeUnaryProgAt
+  rw [eval_forN]
+  exact ⟨loopEval_decodeUnaryStep_cursor_ge cursorReg countReg doneReg hcc hcd _ _,
+    loopEval_decodeUnaryStep_cursor_le cursorReg countReg doneReg hcc hcd _ _,
+    loopEval_decodeUnaryStep_count_le cursorReg countReg doneReg hcc hkd _ _⟩
+
+/-- Starting with a clear done register, the scanner stops at the first nonzero cell or exhausts
+    its bound; scanned values need not be legal bits. A nonzero initial done register is excluded. -/
+@[construction_api] lemma decodeUnaryProgAt_scan (cursorReg countReg doneReg : ℕ)
+    (hcc : cursorReg ≠ countReg) (hcd : cursorReg ≠ doneReg) (hkd : countReg ≠ doneReg)
+    (σ : Store) (boundE : Expr) (hca : cursorReg < σ cursorReg)
+    (hka : countReg < σ cursorReg) (hda : doneReg < σ cursorReg) (hd : σ doneReg = 0) :
+    (∃ j < boundE.eval σ, (∀ i < j, σ (σ cursorReg + i) = 0) ∧
+      σ (σ cursorReg + j) ≠ 0 ∧
+      (decodeUnaryProgAt cursorReg countReg doneReg boundE).eval σ cursorReg = σ cursorReg + j + 1 ∧
+      (decodeUnaryProgAt cursorReg countReg doneReg boundE).eval σ countReg = σ countReg + j ∧
+      (decodeUnaryProgAt cursorReg countReg doneReg boundE).eval σ doneReg = 1) ∨
+    ((∀ i < boundE.eval σ, σ (σ cursorReg + i) = 0) ∧
+      (decodeUnaryProgAt cursorReg countReg doneReg boundE).eval σ cursorReg =
+        σ cursorReg + boundE.eval σ ∧
+      (decodeUnaryProgAt cursorReg countReg doneReg boundE).eval σ countReg =
+        σ countReg + boundE.eval σ ∧
+      (decodeUnaryProgAt cursorReg countReg doneReg boundE).eval σ doneReg = 0) := by
+  unfold decodeUnaryProgAt
+  simp only [eval_forN]
+  exact loopEval_decodeUnaryStep_scan cursorReg countReg doneReg hcc hcd hkd σ _ hca hka hda hd
 
 @[construction_api] lemma decodeUnaryProgAt_frame (cursorReg countReg doneReg : ℕ) (boundE : Expr)
     (r : ℕ) (σ : Store) (h1 : r ≠ cursorReg) (h2 : r ≠ countReg)

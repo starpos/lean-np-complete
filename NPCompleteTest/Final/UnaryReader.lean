@@ -46,4 +46,20 @@ example {S P : ℕ → Prop} {Q : Store → Prop} {p : Program} {σ : Store}
     (hp : WritesIn S p σ) (hq : ReadsOnly P Q) (h : ∀ r, P r → ¬ S r) (hσ : Q σ) :
     Q (p.eval σ) := hp.preserves hq h hσ
 
+attribute [local irreducible] decodeUnaryProgAt in
+example (c k d : ℕ) (hck : c ≠ k) (hcd : c ≠ d) (hkd : k ≠ d)
+    (σ : Store) (e : Expr) : σ c ≤ (decodeUnaryProgAt c k d e).eval σ c :=
+  (decodeUnaryProgAt_growth c k d hck hcd hkd σ e).1
+
+attribute [local irreducible] decodeUnaryProgAt in
+example (c k d : ℕ) (hck : c ≠ k) (hcd : c ≠ d) (hkd : k ≠ d)
+    (σ : Store) (e : Expr) (hc : c < σ c) (hk : k < σ c) (hd : d < σ c)
+    (hzero : σ d = 0) :
+    (decodeUnaryProgAt c k d e).eval σ d = 1 ∨
+      (decodeUnaryProgAt c k d e).eval σ d = 0 := by
+  rcases decodeUnaryProgAt_scan c k d hck hcd hkd σ e hc hk hd hzero with
+    ⟨_, _, _, _, _, _, h⟩ | ⟨_, _, _, h⟩
+  · exact Or.inl h
+  · exact Or.inr h
+
 end NPCompleteTest.UnaryReader
