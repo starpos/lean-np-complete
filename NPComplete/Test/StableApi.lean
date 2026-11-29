@@ -2001,6 +2001,13 @@ fun f => NPComplete.SAT.encodeThreeCNF ↑f
 #print NPComplete.SAT.ValidThreeCNF.encode
 
 /--
+info: NPComplete.SAT.ValidThreeCNF.encode_eq : ∀ (f : NPComplete.SAT.ValidThreeCNF),
+  f.encode = NPComplete.SAT.encodeThreeCNF ↑f
+-/
+#guard_msgs in
+#check @NPComplete.SAT.ValidThreeCNF.encode_eq
+
+/--
 info: NPComplete.SAT.ValidThreeCNF.encode_injective : Function.Injective NPComplete.SAT.ValidThreeCNF.encode
 -/
 #guard_msgs in
@@ -2036,6 +2043,15 @@ fun f =>
 -/
 #guard_msgs in
 #print NPComplete.SAT.encodeThreeCNF
+
+/--
+info: NPComplete.SAT.encodeThreeCNF_eq : ∀ (f : NPComplete.SAT.ThreeCNF),
+  NPComplete.SAT.encodeThreeCNF f =
+    NPComplete.BitEncoding.encodeNat f.numVars ++
+      (NPComplete.BitEncoding.encodeNat f.clauses.length ++ List.flatMap NPComplete.SAT.encodeThreeClause f.clauses)
+-/
+#guard_msgs in
+#check @NPComplete.SAT.encodeThreeCNF_eq
 
 /--
 info: NPComplete.SAT.encodeThreeClause : NPComplete.SAT.ThreeClause → NPComplete.BitEncoding.Bits

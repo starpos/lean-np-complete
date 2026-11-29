@@ -75,6 +75,13 @@ lemma encodeThreeClause_append_inj {a b : ThreeClause} {xs ys : Bits}
 @[stable_api] def encodeThreeCNF (f : ThreeCNF) : Bits :=
   encodeNat f.numVars ++ encodeList encodeThreeClause f.clauses
 
+/-- Expose the variable and clause count headers and the clause payload without unfolding
+`encodeList`. -/
+@[stable_api] lemma encodeThreeCNF_eq (f : ThreeCNF) :
+    encodeThreeCNF f = encodeNat f.numVars ++
+      (encodeNat f.clauses.length ++ f.clauses.flatMap encodeThreeClause) := by
+  rw [encodeThreeCNF.eq_1, encodeList.eq_1, List.flatMap_def]
+
 lemma encodeThreeCNF_append_inj {a b : ThreeCNF} {xs ys : Bits}
     (h : encodeThreeCNF a ++ xs = encodeThreeCNF b ++ ys) : a = b ∧ xs = ys := by
   simp only [encodeThreeCNF, List.append_assoc] at h
@@ -102,6 +109,11 @@ lemma encodeThreeCNF_injective : Function.Injective encodeThreeCNF := by
 /-- Encode a `ValidThreeCNF`: the `Bounded` proof carries no data, so this is just
     `encodeThreeCNF` on the underlying formula. -/
 @[stable_api] def ValidThreeCNF.encode (f : ValidThreeCNF) : Bits := encodeThreeCNF f.1
+
+/-- The boundedness proof does not contribute to the encoding. -/
+@[stable_api] lemma ValidThreeCNF.encode_eq (f : ValidThreeCNF) :
+    f.encode = encodeThreeCNF f.1 := by
+  rw [ValidThreeCNF.encode.eq_1]
 
 @[stable_api] lemma ValidThreeCNF.encode_injective : Function.Injective ValidThreeCNF.encode := by
   intro a b h
