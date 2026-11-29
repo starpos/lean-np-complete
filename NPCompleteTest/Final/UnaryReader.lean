@@ -62,4 +62,12 @@ example (c k d : ℕ) (hck : c ≠ k) (hcd : c ≠ d) (hkd : k ≠ d)
   · exact Or.inl h
   · exact Or.inr h
 
+attribute [local irreducible] decodeUnaryProgAt in
+/-- A bound that is not a bare register read: the scanner's resource contract follows from the
+expression-level budget lemma without unfolding the decoder. -/
+example : ProgramBoundedIn 10 sampleStore (decodeUnaryProgAt 3 8 9 (.add (.reg 0) (.const 1))) :=
+  programBoundedIn_decodeUnaryProgAt_of_exprBudget 10 3 8 9 _ sampleStore (by decide) (by decide)
+    (by decide) ⟨by decide, by decide, by decide⟩ (by simp [ExprBoundedIn]; decide)
+    (by simp [Expr.eval]; decide) (by simp [Expr.eval]; decide)
+
 end NPCompleteTest.UnaryReader

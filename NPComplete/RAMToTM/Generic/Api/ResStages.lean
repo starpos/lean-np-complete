@@ -65,6 +65,23 @@ registers other than `r`), and the pin `r = v` is established. -/
 
 /-! ## The runtime-bound unary decoder as a fact-carrying stage -/
 
+/-- `ProgramBoundedIn` for the runtime-bound unary decoder with an arbitrary loop-bound
+expression: the resource contract of the scanner is stated in terms of the bound's value at the
+entry store, so it covers any bounded expression and not only a register read. -/
+@[construction_api] lemma programBoundedIn_decodeUnaryProgAt_of_exprBudget (B c k d : ℕ)
+    (boundE : Expr) (σ : Store) (hcc : c ≠ k) (hcd : c ≠ d) (hkd : k ≠ d)
+    (hidx : c ≤ B ∧ k ≤ B ∧ d ≤ B) (hboundE : ExprBoundedIn B σ boundE)
+    (hcursor : σ c + boundE.eval σ ≤ B) (hcount : σ k + boundE.eval σ ≤ B) :
+    ProgramBoundedIn B σ (decodeUnaryProgAt c k d boundE) := by
+  unfold decodeUnaryProgAt
+  simp only [ProgramBoundedIn]
+  refine ⟨hboundE, fun m hm => ?_⟩
+  apply unary_step_bounded_aux B c k d (loopEval (decodeUnaryStep c k d) m σ) hcc hcd hidx
+  · have hc := loopEval_decodeUnaryStep_cursor_le c k d hcc hcd m σ
+    omega
+  · have hk := loopEval_decodeUnaryStep_count_le c k d hcc hkd m σ
+    omega
+
 /-- `ProgramBoundedIn` for the runtime-bound unary decoder from the two budgets at the entry
 store: the bound register indexes the loop, and every visit's step is bounded because the cursor
 and the counter grow by at most the loop count. -/
@@ -73,15 +90,9 @@ and the counter grow by at most the loop count. -/
     (hidx : c ≤ B ∧ k ≤ B ∧ d ≤ B ∧ lr ≤ B)
     (hcursor : σ c + σ lr ≤ B) (hcount : σ k + σ lr ≤ B) :
     ProgramBoundedIn B σ (decodeUnaryProgAt c k d (.reg lr)) := by
-  unfold decodeUnaryProgAt
-  simp only [ProgramBoundedIn, ExprBoundedIn, Expr.eval]
-  refine ⟨hidx.2.2.2, fun m hm => ?_⟩
-  apply unary_step_bounded_aux B c k d (loopEval (decodeUnaryStep c k d) m σ) hcc hcd
-    ⟨hidx.1, hidx.2.1, hidx.2.2.1⟩
-  · have hc := loopEval_decodeUnaryStep_cursor_le c k d hcc hcd m σ
-    omega
-  · have hk := loopEval_decodeUnaryStep_count_le c k d hcc hkd m σ
-    omega
+  exact programBoundedIn_decodeUnaryProgAt_of_exprBudget B c k d (.reg lr) σ hcc hcd hkd
+    ⟨hidx.1, hidx.2.1, hidx.2.2.1⟩ (by simpa [ExprBoundedIn] using hidx.2.2.2)
+    (by simpa [Expr.eval] using hcursor) (by simpa [Expr.eval] using hcount)
 
 /-- The runtime-bound unary decoder as a fact-carrying stage: from a store whose cursor is at
 most `cg`, whose counter holds `k0` and whose bound register holds `lrv`, the decoder leaves the
