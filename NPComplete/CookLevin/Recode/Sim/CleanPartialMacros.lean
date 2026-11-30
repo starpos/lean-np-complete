@@ -101,7 +101,7 @@ lemma simCleanMachine_partial_write_macro {Γ Λ : Type} [Inhabited Γ]
     (t₂ := 3 * e.n + 1) _ hfirst hwrite
   refine ⟨bits, R', hbits, ?_, rfl⟩
   convert htotal using 1
-  all_goals omega
+  omega
 
 lemma simCleanMachine_partial_write_macro_occupied {Γ Λ : Type} [Inhabited Γ]
     [Finite Γ] [Inhabited Λ] (M : TM0.Machine Γ Λ) (e : BlockEnc Γ)
@@ -362,7 +362,7 @@ lemma simCleanMachine_partial_move_macro {Γ Λ : Type} [Inhabited Γ]
     hsecond hzero2'
   refine ⟨bits, U', hbits, ?_, rfl⟩
   convert htotal using 1
-  all_goals omega
+  omega
 
 lemma simCleanMachine_partial_move_right_macro_occupied {Γ Λ : Type} [Inhabited Γ]
     [Finite Γ] [Inhabited Λ] (M : TM0.Machine Γ Λ) (e : BlockEnc Γ)

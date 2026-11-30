@@ -287,7 +287,7 @@ lemma simCleanMachine_write_prefix {Γ Λ : Type} [Inhabited Γ] [Finite Γ]
       rw [hT] at hpair
       have htotal := stepsTo_trans (t₁ := 2 * i) (t₂ := 2) _ hpref hpair
       convert htotal using 1
-      all_goals omega
+      omega
 
 /-- The final write-and-move restores the full encoded block. -/
 lemma sim_clean_write_phase_tape {n : ℕ} (bits : List.Vector Bool n)
@@ -361,7 +361,7 @@ lemma simCleanMachine_write_phase_prefix {Γ Λ : Type} [Inhabited Γ] [Finite �
   rw [hT] at hpair
   have hforward := stepsTo_trans (t₁ := 2 * (e.n - 1)) (t₂ := 2) _ hp hpair
   convert hforward using 1
-  all_goals omega
+  omega
 
 /-- Finish write-back by restoring the input head and marking its first cell. -/
 lemma simCleanMachine_write_phase_finish {Γ Λ : Type} [Inhabited Γ] [Finite Γ]
@@ -399,7 +399,7 @@ lemma simCleanMachine_write_phase_finish {Γ Λ : Type} [Inhabited Γ] [Finite �
   have hone := stepsTo_cons _ hzero (stepsTo_zero _ _)
   have htotal := stepsTo_trans (t₁ := e.n) (t₂ := 1) _ hback hone
   convert htotal using 1
-  all_goals omega
+  omega
 
 lemma simCleanMachine_write_phase {Γ Λ : Type} [Inhabited Γ] [Finite Γ]
     [Inhabited Λ] (M : TM0.Machine Γ Λ) (e : BlockEnc Γ)
@@ -416,7 +416,7 @@ lemma simCleanMachine_write_phase {Γ Λ : Type} [Inhabited Γ] [Finite Γ]
   have hfinish := simCleanMachine_write_phase_finish M e q bits L R hn
   have htotal := stepsTo_trans (t₁ := 2 * e.n) (t₂ := e.n + 1) _ hforward hfinish
   convert htotal using 1
-  all_goals omega
+  omega
 
 lemma simCleanMachine_ready_mark_step {Γ Λ : Type} [Inhabited Γ] [Finite Γ]
     [Inhabited Λ] (M : TM0.Machine Γ Λ) (e : BlockEnc Γ)
@@ -537,7 +537,7 @@ lemma simCleanMachine_read_prefix_mark {Γ Λ : Type} [Inhabited Γ] [Finite Γ]
           simpa using hlt
         exact (tape_take_succ_getI (b.map (Option.getD · false)) k hmap).symm
       · convert htotal using 1
-        all_goals omega
+        omega
 
 lemma simCleanMachine_read_rewind_any {Γ Λ : Type} [Inhabited Γ]
     [Finite Γ] [Inhabited Λ] (M : TM0.Machine Γ Λ) (e : BlockEnc Γ)

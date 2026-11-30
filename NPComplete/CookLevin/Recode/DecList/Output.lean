@@ -323,8 +323,8 @@ lemma decListMachine_checkInput_to_block (tm : FinTM2) (out : tm.Γ tm.k₁ ≃ 
   have hv' : v.toList = block.reverse := by simpa using hv
   refine ⟨v, hv', ?_⟩
   convert hchain using 1
-  all_goals simp [List.length_append, List.length_reverse, Nat.add_assoc]
-  all_goals omega
+  simp [List.length_append, List.length_reverse, Nat.add_assoc]
+  omega
 
 
 end NPComplete.CookLevin

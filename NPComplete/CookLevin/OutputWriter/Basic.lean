@@ -75,8 +75,8 @@ lemma writerAppendNatProg_eval
   refine ⟨hnat.2.2.2, ?_, ?_, hstart, ?_⟩
   · have hc := hnat.2.1
     convert hc using 1
-    all_goals simp [cur, List.length_append, encodeNat_length]
-    all_goals omega
+    simp [cur, List.length_append, encodeNat_length]
+    omega
   · rw [bitsAt_append]
     refine ⟨?_, hnat.1⟩
     intro i hi

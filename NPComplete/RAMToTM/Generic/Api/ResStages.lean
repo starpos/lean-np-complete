@@ -110,12 +110,10 @@ write) and the local value bound survive.  The intermediate pin forms of a resou
     StageSpec B
       (fun ρ => ValuesLeOn B S ρ ∧ C ρ ∧ ρ c ≤ cg ∧ ρ lr = lrv ∧ ρ k = k0)
       (decodeUnaryProgAt c k d (.reg lr))
-      (fun r => r = c ∨ r = k ∨ r = d)
+      {r | r = c ∨ r = k ∨ r = d}
       (fun τ => ValuesLeOn B S τ ∧ C τ ∧ τ lr = lrv ∧ τ c ≤ cg + lrv ∧ τ k ≤ k0 + lrv) := by
   refine StageSpec.of_avoids ?_ (fun ρ hρ => ?_) (fun ρ hρ => ?_)
   · simp [Program.Avoids, decodeUnaryProgAt, decodeUnaryStep]
-    refine ⟨?_, ?_⟩ <;> refine ⟨?_, ?_⟩ <;>
-      first | exact Or.inl rfl | exact Or.inr (Or.inl rfl) | exact Or.inr (Or.inr rfl)
   · obtain ⟨hvals, hCρ, hcur, hLR, hk⟩ := hρ
     have hframe : ∀ a, a ≠ c → a ≠ k → a ≠ d →
         (decodeUnaryProgAt c k d (.reg lr)).eval ρ a = ρ a :=

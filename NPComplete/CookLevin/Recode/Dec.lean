@@ -134,8 +134,8 @@ lemma decMachine_supports (tm : FinTM2) (out : tm.Γ tm.k₁ ≃ Bool) :
     revert q' s hstep
     cases q <;> intro q' s hstep <;>
       simp [decMachine] at hstep <;>
-      (try cases a) <;> (try split_ifs at hstep) <;>
-      (try rcases hstep with ⟨rfl, rfl⟩) <;>
+      cases a <;> (try split_ifs at hstep) <;>
+      rcases hstep with ⟨rfl, rfl⟩ <;>
       first
       | exact mem_decSupport_done _
       | exact mem_decSupport_skipBit _

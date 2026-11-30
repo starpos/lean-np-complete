@@ -89,7 +89,7 @@ lemma decodeUnaryStep_frame (cursorReg countReg doneReg r : ℕ) (σ : Store)
   unfold decodeUnaryStep
   simp only [eval_ifNZ, eval_seq, eval_assign, Expr.eval]
   split_ifs <;> simp_all [writeReg]
-  all_goals split_ifs <;> simp_all [writeReg]
+  split_ifs <;> simp_all [writeReg]
 
 lemma decodeUnaryStep_zero_bit (cursorReg countReg doneReg : ℕ) (σ : Store)
     (hcc : cursorReg ≠ countReg) (hd : σ doneReg = 0) (hb : σ (σ cursorReg) = 0) :

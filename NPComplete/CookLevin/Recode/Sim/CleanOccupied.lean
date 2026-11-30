@@ -238,7 +238,7 @@ lemma simCleanMachine_partial_halt_macro_rep {Γ Λ : Type} [Inhabited Γ]
       ⟨.final, Tape.mk₁ (tapeSymbols out)⟩
       (3 * e.n + 3 * ls.length + 7) := by
     convert htotal using 1
-    all_goals omega
+    omega
   refine ⟨htime, ?_, ?_⟩
   let vM : List.Vector Bool e.n :=
     ⟨(simMarkBlock old).map (Option.getD · false), by

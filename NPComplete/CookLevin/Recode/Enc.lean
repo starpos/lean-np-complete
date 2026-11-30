@@ -185,7 +185,9 @@ lemma mem_encSupport_lookAhead (n : ℕ) (hasOutput b : Bool) :
 
 lemma mem_encSupport_seekOutLeft (n : ℕ) (hasOutput isB b : Bool) :
     EncPhase.seekOutLeft hasOutput isB b ∈ encSupport n := by
-  cases hasOutput <;> cases isB <;> cases b <;> simp [encSupport, encElems]
+  simp only [encSupport, List.mem_toFinset, encElems, List.mem_append, List.mem_flatMap,
+    List.mem_map, List.mem_cons]
+  cases hasOutput <;> cases isB <;> cases b <;> simp
 
 lemma mem_encSupport_seekOutBlock (n : ℕ) (isB b : Bool) :
     EncPhase.seekOutBlock isB b ∈ encSupport n := by
@@ -226,8 +228,8 @@ lemma encMachine_supports (tm : FinTM2) (inp : tm.Γ tm.k₀ ≃ Bool) :
     revert q' s hstep
     cases q <;> intro q' s hstep <;>
       simp [encMachine] at hstep <;>
-      (try cases a) <;> (try split_ifs at hstep) <;>
-      (try rcases hstep with ⟨rfl, rfl⟩) <;>
+      cases a <;> (try split_ifs at hstep) <;>
+      rcases hstep with ⟨rfl, rfl⟩ <;>
       first
       | exact mem_encSupport_done _
        | exact mem_encSupport_checkLast _ _ _

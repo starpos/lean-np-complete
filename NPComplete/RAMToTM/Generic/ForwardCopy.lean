@@ -134,7 +134,7 @@ lemma forwardCopyStep_bounded {src lr a b N D m B : ℕ} {σ τ : Store}
   simp only [forwardCopyStep, ProgramBoundedIn, ExprBoundedIn, Expr.eval, eval_assignInd,
     writeReg, h0, h1, h2]
   split_ifs <;> simp_all
-  all_goals omega
+  omega
 
 lemma forwardCopyProg_inv {src lr a b N : ℕ} {dst : Expr} {σ : Store}
     (hN : σ lr = N) (hl : ForwardCopyLayout src lr a b N (dst.eval σ)) :

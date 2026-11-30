@@ -265,8 +265,8 @@ lemma exprBoundedIn_clauseCountExpr (B K M n m T W F : ℕ) (σ : Store)
     persistTReg, persistWReg, initFreeLenReg, rowCountReg]
   rw [hT', hW', hF', hA']
   clear h0 hT hW hF hA hT' hW' hF' hA'
-  all_goals (try constructor)
-  all_goals (try constructor)
+  constructor
+  all_goals constructor
   all_goals (try constructor)
   all_goals (try constructor)
   all_goals (try constructor)

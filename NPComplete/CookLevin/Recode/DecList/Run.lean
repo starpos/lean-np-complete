@@ -158,8 +158,8 @@ lemma decListMachine_seekEnd_to_readBack (tm : FinTM2) (out : tm.Γ tm.k₁ ≃ 
   | nil => exact (hraw rfl).elim
   | cons b raw =>
       convert htot using 1
-      all_goals simp
-      all_goals omega
+      simp
+      omega
 
 lemma decListMachine_seekEnd_to_block (tm : FinTM2) (out : tm.Γ tm.k₁ ≃ Bool)
     (hasOutput : Bool) (pre block : List Bool) (L : List (Option Bool))

@@ -32,7 +32,7 @@ lemma decodeUnaryStep_cursor_ge
   simp only [eval_ifNZ, eval_seq, eval_assign, eval_skip, Expr.eval]
   by_cases hd : σ doneReg = 0
   · split_ifs <;> simp_all [writeReg]
-    all_goals split_ifs <;> simp_all [writeReg]
+    split_ifs <;> simp_all [writeReg]
   · simp [hd]
 
 lemma decode_unary_loop_cursor_ge

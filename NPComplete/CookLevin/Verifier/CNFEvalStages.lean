@@ -534,10 +534,10 @@ the pairs it separates and the index bounds of the roles it names. -/
     StageSpec B (decodeCNFEvalResBounds B reg σ)
       (decodeCNFEvalProgramAtL reg)
       (({reg .done} : Set ℕ) ∪ ({reg .outer} ∪
-        ((fun r => r = reg .cursor ∨ r = reg .outer ∨ r = reg .done) ∪
-          (fun r => r = reg .cursor ∨ r = reg .pol ∨ r = reg .var ∨ r = reg .done ∨
+        ({r | r = reg .cursor ∨ r = reg .outer ∨ r = reg .done} ∪
+          {r | r = reg .cursor ∨ r = reg .pol ∨ r = reg .var ∨ r = reg .done ∨
             r = reg .remaining ∨ r = reg .sat ∨ r = reg .bit ∨ r = reg .val ∨
-            r = reg .length ∨ r = reg .cnf))))
+            r = reg .length ∨ r = reg .cnf})))
       (fun _ => True) := by
   rcases hb with ⟨hwbudget, houterCoarse⟩
   rcases (⟨hidx .cursor (by simp [progUsed, clauseLoopUsed, clauseStepUsed]), hidx .pol (by simp [progUsed, clauseLoopUsed, clauseStepUsed]), hidx .var (by simp [progUsed, clauseLoopUsed, clauseStepUsed]), hidx .done (by simp [progUsed, clauseLoopUsed, clauseStepUsed]), hidx .outer (by simp [progUsed, clauseLoopUsed, clauseStepUsed]), hidx .remaining (by simp [progUsed, clauseLoopUsed, clauseStepUsed]), hidx .sat (by simp [progUsed, clauseLoopUsed, clauseStepUsed]), hidx .bit (by simp [progUsed, clauseLoopUsed, clauseStepUsed]), hidx .val (by simp [progUsed, clauseLoopUsed, clauseStepUsed]), hidx .wBase (by simp [progUsed, clauseLoopUsed, clauseStepUsed]), hidx .length (by simp [progUsed, clauseLoopUsed, clauseStepUsed]), hidx .cnf (by simp [progUsed, clauseLoopUsed, clauseStepUsed]), hidx .bound (by simp [progUsed, clauseLoopUsed, clauseStepUsed])⟩ :
@@ -595,7 +595,7 @@ the pairs it separates and the index bounds of the roles it names. -/
   have s3 : StageSpec B
       (decodeCNFEvalSeededFacts B reg σ)
       (decodeNatProgramAt (reg .cursor) (reg .outer) (reg .done) (reg .bound))
-      (fun r => r = (reg .cursor) ∨ r = (reg .outer) ∨ r = (reg .done))
+      {r | r = (reg .cursor) ∨ r = (reg .outer) ∨ r = (reg .done)}
       (decodeCNFEvalDecodedFacts B reg σ) :=
     StageSpec.decodeUnaryAt (cg := σ (reg .cursor)) (k0 := 0) (lrv := σ (reg .bound))
       (c := (reg .cursor)) (k := (reg .outer)) (d := (reg .done)) (lr := (reg .bound))
@@ -606,8 +606,8 @@ the pairs it separates and the index bounds of the roles it names. -/
       (Program.forN (.reg (reg .outer))
         (decodeCNFEvalClauseStepAt (reg .cursor) (reg .pol) (reg .var) (reg .done) (reg .remaining) (reg .sat) (reg .bit)
           (reg .val) (reg .wBase) (reg .length) (reg .cnf) (reg .bound)))
-      (fun r => r = (reg .cursor) ∨ r = (reg .pol) ∨ r = (reg .var) ∨ r = (reg .done) ∨ r = (reg .remaining) ∨
-        r = (reg .sat) ∨ r = (reg .bit) ∨ r = (reg .val) ∨ r = (reg .length) ∨ r = (reg .cnf))
+      {r | r = (reg .cursor) ∨ r = (reg .pol) ∨ r = (reg .var) ∨ r = (reg .done) ∨ r = (reg .remaining) ∨
+        r = (reg .sat) ∨ r = (reg .bit) ∨ r = (reg .val) ∨ r = (reg .length) ∨ r = (reg .cnf)}
       (fun _ => True) := by
     refine StageSpec.of_avoids ?_ (fun _ _ => trivial) (fun ρ hρ => ?_)
     · refine Program.Avoids.mono (P := fun r => r ≠ (reg .cursor) ∧ r ≠ (reg .pol) ∧ r ≠ (reg .var) ∧
@@ -638,10 +638,10 @@ wholesale from the layout. -/
     StageSpec B (decodeCNFEvalResBounds B R.reg σ)
       (decodeCNFEvalProgramAtL R.reg)
       (({R.reg .done} : Set ℕ) ∪ ({R.reg .outer} ∪
-        ((fun r => r = R.reg .cursor ∨ r = R.reg .outer ∨ r = R.reg .done) ∪
-          (fun r => r = R.reg .cursor ∨ r = R.reg .pol ∨ r = R.reg .var ∨ r = R.reg .done ∨
+        ({r | r = R.reg .cursor ∨ r = R.reg .outer ∨ r = R.reg .done} ∪
+          {r | r = R.reg .cursor ∨ r = R.reg .pol ∨ r = R.reg .var ∨ r = R.reg .done ∨
             r = R.reg .remaining ∨ r = R.reg .sat ∨ r = R.reg .bit ∨ r = R.reg .val ∨
-            r = R.reg .length ∨ r = R.reg .cnf))))
+            r = R.reg .length ∨ r = R.reg .cnf})))
       (fun _ => True) :=
   decodeCNFEvalProgramAt_resource_stage_core B R.reg σ
     (R.separates progPairs progPairs_ne) (R.regsLe progUsed hRB) hb

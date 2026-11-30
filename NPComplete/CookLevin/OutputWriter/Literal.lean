@@ -94,8 +94,8 @@ lemma writerAppendLiteralProg_eval
   refine ⟨hnat.2.2.2, ?_, ?_, hstart, ?_⟩
   · have hc := hnat.2.1
     convert hc using 1
-    all_goals simp [cur, List.length_append, encodedLiteralBits, encodeNat_length]
-    all_goals ring
+    simp [cur, List.length_append, encodedLiteralBits, encodeNat_length]
+    ring
   · rw [bitsAt_append]
     have hwhole : BitsAt ((emitNatProg curJ tmpJ (.reg varReg)).eval σ1) cur
         (encodedLiteralBits polarity varVal) := by

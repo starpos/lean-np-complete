@@ -240,8 +240,8 @@ lemma simCleanMachine_rewindLeft_final {Γ Λ : Type} [Inhabited Γ] [Finite Γ]
         (ys.length + 1) x rs hx
       have htotal := stepsTo_cons _ h1 (stepsTo_trans _ h2 h3)
       convert htotal using 1
-      all_goals simp [Nat.add_assoc]
-      all_goals omega
+      simp [Nat.add_assoc]
+      omega
 
 lemma simCleanMachine_run_halt_cleanup {Γ Λ : Type} [Inhabited Γ] [Finite Γ]
     [Inhabited Λ] (M : TM0.Machine Γ Λ) (e : BlockEnc Γ)

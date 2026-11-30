@@ -353,7 +353,7 @@ lemma enc_writeBlank_on_bit :
         (2 * (encN tm - 1 - j) + 1) := by
     intro d
     induction d using Nat.strong_induction_on with
-    | h d ih =>
+    | ind d ih =>
         intro j hj hd
         by_cases hnext : j + 1 < encN tm
         · have hstep := enc_writeBlank_mid tm inp ⟨j, hj⟩
@@ -484,7 +484,7 @@ lemma enc_block_write_nonbottom_left (R : List (Option Bool)) (b : Bool) :
         simp [T, bits, TM0.step, encMachine]
       refine stepsTo_cons _ hs (stepsTo_cons _ hm ?_)
       have ih' := ih htail
-      convert ih' using 1; try simp [T, bits, hdrop', Tape.move_left_mk', ListBlank.head_mk,
+      convert ih' using 1; simp [T, bits, hdrop', Tape.move_left_mk', ListBlank.head_mk,
         ListBlank.tail_mk, ListBlank.cons_mk, default]
 
 /-- The writeLeftMove phase of `enc_block_write_nonbottom`: from bit `i`, it moves left
@@ -524,7 +524,7 @@ lemma enc_block_write_nonbottom_move (R : List (Option Bool)) (b : Bool) :
       have hdrop := enc_drop_cons bits (i + 1)
         (by rw [encBlock_length]; exact hi)
       have hmid := enc_block_write_nonbottom_left tm inp R b i htail'
-      convert hmid using 1; try simp [T, bits, hdrop, Tape.move_left_mk', ListBlank.head_mk,
+      convert hmid using 1; simp [T, bits, hdrop, Tape.move_left_mk', ListBlank.head_mk,
         ListBlank.tail_mk, ListBlank.cons_mk, default, Nat.add_assoc]
 
 lemma enc_block_write_nonbottom (R : List (Option Bool)) (b : Bool) :
@@ -607,7 +607,7 @@ lemma enc_block_write_bottom_left (R : List (Option Bool)) (b : Bool) :
         simp [T, bits, TM0.step, encMachine]
       refine stepsTo_cons _ hs (stepsTo_cons _ hm ?_)
       have ih' := ih htail
-      convert ih' using 1; try simp [T, bits, hdrop, Tape.move_left_mk', ListBlank.head_mk,
+      convert ih' using 1; simp [T, bits, hdrop, Tape.move_left_mk', ListBlank.head_mk,
         ListBlank.tail_mk, ListBlank.cons_mk, default]
 
 lemma enc_block_write_bottom (R : List (Option Bool)) (b : Bool) :
@@ -893,8 +893,8 @@ lemma enc_return_to_check (out : List Bool) (k : ℕ) (c : Bool)
       have h₁ := stepsTo_trans _ hwalk (stepsTo_cons _ hstep (stepsTo_zero _ _))
       have h₂ := stepsTo_trans _ h₁
         (stepsTo_trans _ hgap (stepsTo_cons _ hlast (stepsTo_zero _ _)))
-      convert h₂ using 1 <;> try simp [T, R, tapeSymbols]
-      all_goals omega
+      convert h₂ using 1 <;> simp [T, R, tapeSymbols]
+      omega
 
 /-- Seek phase of `enc_nonbottom_run_nil`: check the flag, look ahead, position the head,
     and write the block's top bit. -/
@@ -1196,10 +1196,10 @@ lemma enc_block_write_bottom_tail (R : List (Option Bool)) (b : Bool)
       ⟨.done, Tape.mk' (ListBlank.mk [])
         (ListBlank.mk (bits.map some ++ R))⟩ (2 * i - 1) := by
     convert hleft using 1 <;>
-      try simp [T, bits, hdrop, hidx, List.map_drop, Tape.move_left_mk',
+      simp [T, bits, hdrop, hidx, List.map_drop, Tape.move_left_mk',
         ListBlank.head_mk,
         ListBlank.tail_mk, ListBlank.cons_mk, default]
-    all_goals omega
+    omega
   have htime : 2 * i - 1 + 1 = 2 * i := by omega
   simpa [bits, htime] using (stepsTo_cons _ hstep hmid)
 
@@ -1265,7 +1265,7 @@ lemma enc_bottom_run_nil (b : Bool) :
   have hn := encN_pos tm
   convert hrun using 1 <;>
     simp [T0, encCheck, encLeft, encOut, tapeSymbols, Tape.mk₁, Tape.mk₂]
-  all_goals omega
+  omega
 
 /-- Non-empty case of `enc_bottom_run`: check the last flag, then seek to the bottom block. -/
 lemma enc_bottom_run_cons_seek (a : Bool) (xs : List Bool) (b : Bool) :

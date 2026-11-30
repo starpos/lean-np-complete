@@ -150,8 +150,8 @@ lemma decodeProg_correct_header (σ0 : Store) (n : ℕ) (c : ThreeClause) (N : �
     have h := (bitsFrom_append σ0 _ (encodeNat n ++ encodeNat 1)
       (encodeThreeClause c) hfull).2
     convert h using 1
-    all_goals simp [encodeNat_length]
-    all_goals omega
+    simp [encodeNat_length]
+    omega
   refine ⟨_, rfl, hhead.1, hhead.2.1, ?_, ?_, ?_, ?_⟩
   · simpa [Nat.add_assoc, Nat.add_comm, Nat.add_left_comm] using hhead.2.2
   · exact (hframe 0 (by norm_num [decodeCursorReg]) (by norm_num [decodeNumVarsReg])

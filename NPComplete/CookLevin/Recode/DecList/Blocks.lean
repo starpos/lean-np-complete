@@ -333,7 +333,7 @@ lemma decListRawBlocksBits_exists (tm : FinTM2) {raw : List Bool}
         decListRawBlocksBits tm blocks = xs := by
     intro len
     induction len using Nat.strong_induction_on with
-    | h len ih =>
+    | ind len ih =>
         intro xs hxs hdiv'
         by_cases hnil : xs = []
         · subst xs

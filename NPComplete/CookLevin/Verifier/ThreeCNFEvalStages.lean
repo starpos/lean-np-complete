@@ -285,12 +285,12 @@ lemma threeProgPairs_ne (a b : ThreeCNFEvalRole) (h : (a, b) ∈ threeProgPairs)
         (reg .outer) (reg .remaining) (reg .sat) (reg .bit) (reg .val) (reg .wBase)
         (reg .cnf) (reg .bound) (reg .numVarsSkip))
       (({reg .done} : Set ℕ) ∪ ({reg .numVarsSkip} ∪
-        ((fun r => r = reg .cursor ∨ r = reg .numVarsSkip ∨ r = reg .done) ∪
+        ({r | r = reg .cursor ∨ r = reg .numVarsSkip ∨ r = reg .done} ∪
           (({reg .done} : Set ℕ) ∪ ({reg .outer} ∪
-            ((fun r => r = reg .cursor ∨ r = reg .outer ∨ r = reg .done) ∪
-              (fun r => r = reg .cursor ∨ r = reg .pol ∨ r = reg .var ∨ r = reg .done ∨
+            ({r | r = reg .cursor ∨ r = reg .outer ∨ r = reg .done} ∪
+              {r | r = reg .cursor ∨ r = reg .pol ∨ r = reg .var ∨ r = reg .done ∨
                 r = reg .remaining ∨ r = reg .sat ∨ r = reg .bit ∨ r = reg .val ∨
-                r = reg .cnf)))))))
+                r = reg .cnf}))))))
       (fun _ => True) := by
   rcases hb with ⟨hwbudget, h3, houterCoarse⟩
   rcases (⟨hidx .cursor (by simp [threeProgUsed, threeStepUsed]), hidx .pol (by simp [threeProgUsed, threeStepUsed]), hidx .var (by simp [threeProgUsed, threeStepUsed]), hidx .done (by simp [threeProgUsed, threeStepUsed]), hidx .outer (by simp [threeProgUsed, threeStepUsed]), hidx .remaining (by simp [threeProgUsed, threeStepUsed]), hidx .sat (by simp [threeProgUsed, threeStepUsed]), hidx .bit (by simp [threeProgUsed, threeStepUsed]), hidx .val (by simp [threeProgUsed, threeStepUsed]), hidx .wBase (by simp [threeProgUsed, threeStepUsed]), hidx .cnf (by simp [threeProgUsed, threeStepUsed]), hidx .bound (by simp [threeProgUsed, threeStepUsed]), hidx .numVarsSkip (by simp [threeProgUsed, threeStepUsed])⟩ :
@@ -345,7 +345,7 @@ lemma threeProgPairs_ne (a b : ThreeCNFEvalRole) (h : (a, b) ∈ threeProgPairs)
       (fun ρ => ValuesLeOn B {(reg .wBase), (reg .bound), (reg .cursor)} ρ ∧ ρ (reg .wBase) = σ (reg .wBase) ∧
         ρ (reg .cursor) ≤ σ (reg .cursor) ∧ ρ (reg .bound) = σ (reg .bound) ∧ ρ (reg .numVarsSkip) = 0)
       (decodeNatProgramAt (reg .cursor) (reg .numVarsSkip) (reg .done) (reg .bound))
-      (fun r => r = (reg .cursor) ∨ r = (reg .numVarsSkip) ∨ r = (reg .done))
+      {r | r = (reg .cursor) ∨ r = (reg .numVarsSkip) ∨ r = (reg .done)}
       (fun τ => ValuesLeOn B {(reg .wBase), (reg .bound), (reg .cursor)} τ ∧ τ (reg .wBase) = σ (reg .wBase) ∧
         τ (reg .bound) = σ (reg .bound) ∧ τ (reg .cursor) ≤ σ (reg .cursor) + σ (reg .bound) ∧
         τ (reg .numVarsSkip) ≤ 0 + σ (reg .bound)) :=
@@ -400,7 +400,7 @@ lemma threeProgPairs_ne (a b : ThreeCNFEvalRole) (h : (a, b) ∈ threeProgPairs)
       (fun ρ => ValuesLeOn B {(reg .wBase), (reg .bound), (reg .cursor)} ρ ∧ ρ (reg .wBase) = σ (reg .wBase) ∧
         ρ (reg .cursor) ≤ σ (reg .cursor) + σ (reg .bound) ∧ ρ (reg .bound) = σ (reg .bound) ∧ ρ (reg .outer) = 0)
       (decodeNatProgramAt (reg .cursor) (reg .outer) (reg .done) (reg .bound))
-      (fun r => r = (reg .cursor) ∨ r = (reg .outer) ∨ r = (reg .done))
+      {r | r = (reg .cursor) ∨ r = (reg .outer) ∨ r = (reg .done)}
       (fun τ => ValuesLeOn B {(reg .wBase), (reg .bound), (reg .cursor)} τ ∧ τ (reg .wBase) = σ (reg .wBase) ∧
         τ (reg .bound) = σ (reg .bound) ∧ τ (reg .cursor) ≤ (σ (reg .cursor) + σ (reg .bound)) + σ (reg .bound) ∧
         τ (reg .outer) ≤ 0 + σ (reg .bound)) :=
@@ -415,8 +415,8 @@ lemma threeProgPairs_ne (a b : ThreeCNFEvalRole) (h : (a, b) ∈ threeProgPairs)
       (Program.forN (.reg (reg .outer))
         (decodeThreeCNFEvalClauseStepAt (reg .cursor) (reg .pol) (reg .var) (reg .done) (reg .remaining) (reg .sat)
           (reg .bit) (reg .val) (reg .wBase) (reg .cnf) (reg .bound)))
-      (fun r => r = (reg .cursor) ∨ r = (reg .pol) ∨ r = (reg .var) ∨ r = (reg .done) ∨ r = (reg .remaining) ∨
-        r = (reg .sat) ∨ r = (reg .bit) ∨ r = (reg .val) ∨ r = (reg .cnf))
+      {r | r = (reg .cursor) ∨ r = (reg .pol) ∨ r = (reg .var) ∨ r = (reg .done) ∨ r = (reg .remaining) ∨
+        r = (reg .sat) ∨ r = (reg .bit) ∨ r = (reg .val) ∨ r = (reg .cnf)}
       (fun _ => True) := by
     refine StageSpec.forN_le (N := σ (reg .bound))
       (I := fun j τ => τ (reg .bound) = σ (reg .bound) ∧ τ (reg .wBase) = σ (reg .wBase) ∧
@@ -482,12 +482,12 @@ come wholesale from the layout. -/
         (R.reg .outer) (R.reg .remaining) (R.reg .sat) (R.reg .bit) (R.reg .val) (R.reg .wBase)
         (R.reg .cnf) (R.reg .bound) (R.reg .numVarsSkip))
       (({R.reg .done} : Set ℕ) ∪ ({R.reg .numVarsSkip} ∪
-        ((fun r => r = R.reg .cursor ∨ r = R.reg .numVarsSkip ∨ r = R.reg .done) ∪
+        ({r | r = R.reg .cursor ∨ r = R.reg .numVarsSkip ∨ r = R.reg .done} ∪
           (({R.reg .done} : Set ℕ) ∪ ({R.reg .outer} ∪
-            ((fun r => r = R.reg .cursor ∨ r = R.reg .outer ∨ r = R.reg .done) ∪
-              (fun r => r = R.reg .cursor ∨ r = R.reg .pol ∨ r = R.reg .var ∨ r = R.reg .done ∨
+            ({r | r = R.reg .cursor ∨ r = R.reg .outer ∨ r = R.reg .done} ∪
+              {r | r = R.reg .cursor ∨ r = R.reg .pol ∨ r = R.reg .var ∨ r = R.reg .done ∨
                 r = R.reg .remaining ∨ r = R.reg .sat ∨ r = R.reg .bit ∨ r = R.reg .val ∨
-                r = R.reg .cnf)))))))
+                r = R.reg .cnf}))))))
       (fun _ => True) :=
   decodeThreeCNFEvalProgramAt_resource_stage_core B R.reg σ
     (R.separates threeProgPairs threeProgPairs_ne) (R.regsLe threeProgUsed hRB) hb

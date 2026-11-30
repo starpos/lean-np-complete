@@ -345,8 +345,8 @@ lemma decListMachine_supports (tm : FinTM2) (out : tm.Γ tm.k₁ ≃ Bool) :
     revert q' s hstep
     cases q <;> intro q' s hstep <;>
       simp [decListMachine] at hstep <;>
-      (try cases a) <;> (try split_ifs at hstep) <;>
-      (try rcases hstep with ⟨rfl, rfl⟩) <;>
+      cases a <;> (try split_ifs at hstep) <;>
+      rcases hstep with ⟨rfl, rfl⟩ <;>
       first
       | exact mem_decListSupport_seekEnd _ _
       | exact mem_decListSupport_seekSep _ _
