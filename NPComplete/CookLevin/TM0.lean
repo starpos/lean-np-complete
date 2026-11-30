@@ -34,6 +34,9 @@ variable {Γ Λ : Type*}
 @[stable_api] def tapeSymbols (l : List Γ) : List (Option Γ) :=
   l.map some
 
+/-- `tapeSymbols` wraps each symbol in `some` and adds no blank cells. -/
+@[stable_api] lemma tapeSymbols_eq (l : List Γ) : tapeSymbols l = l.map some := rfl
+
 /-- Halt on a tape that is exactly the output list, head at its first cell. -/
 def MachineOutputs [Inhabited Γ] [Inhabited Λ] (M : Machine Γ Λ)
     (input output : List Γ) : Prop :=

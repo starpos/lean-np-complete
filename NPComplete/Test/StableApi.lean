@@ -7,9 +7,11 @@ public import NPComplete
 
 Every `stable_api` declaration appears here with its statement. `#check @X` pins the type; for a
 structure, an inductive type or a definition whose value is itself the statement (a predicate or
-a type), and for a few small encodings, `#print X` pins the definition as well. A change to any of
-these fails the build of this module, so changing a stable declaration forces an intentional edit
-of the expected output below, which is the review point for a breaking change.
+a type), `#print X` pins the definition as well. For a nonrecursive definition returning data,
+`#print X` appears only when its body is part of the compatibility promise (README §6), so this
+file is the authoritative list of such definitions. A change to any of these fails the build of
+this module, so changing a stable declaration forces an intentional edit of the expected output
+below, which is the review point for a breaking change.
 
 Construction API declarations are deliberately not pinned: they are allowed to change.
 -/
@@ -928,6 +930,12 @@ info: NPComplete.BoundedWhile.emptyStore : NPComplete.BoundedWhile.Store
 #check @NPComplete.BoundedWhile.emptyStore
 
 /--
+info: NPComplete.BoundedWhile.emptyStore_apply : ∀ (r : ℕ), NPComplete.BoundedWhile.emptyStore r = 0
+-/
+#guard_msgs in
+#check @NPComplete.BoundedWhile.emptyStore_apply
+
+/--
 info: NPComplete.BoundedWhile.eval_assign : ∀ (r : ℕ) (e : NPComplete.BoundedWhile.Expr) (σ : NPComplete.BoundedWhile.Store),
   (NPComplete.BoundedWhile.Program.assign r e).eval σ = NPComplete.BoundedWhile.writeReg σ r (e.eval σ)
 -/
@@ -1772,6 +1780,13 @@ info: @NPComplete.CookLevin.tapeSymbols : {Γ : Type u_1} → List Γ → List (
 #check @NPComplete.CookLevin.tapeSymbols
 
 /--
+info: @NPComplete.CookLevin.tapeSymbols_eq : ∀ {Γ : Type u_1} (l : List Γ),
+  NPComplete.CookLevin.tapeSymbols l = List.map some l
+-/
+#guard_msgs in
+#check @NPComplete.CookLevin.tapeSymbols_eq
+
+/--
 info: NPComplete.CookLevin.threeSAT_InP_implies_PeqNP : NPComplete.CookLevin.InP NPComplete.SAT.ValidThreeCNF.encode
     (NPComplete.SAT.ThreeSAT ∘ Subtype.val) →
   NPComplete.CookLevin.PeqNP
@@ -1953,6 +1968,12 @@ info: NPComplete.SAT.ThreeClause.literals : NPComplete.SAT.ThreeClause → List 
 -/
 #guard_msgs in
 #check @NPComplete.SAT.ThreeClause.literals
+
+/--
+info: NPComplete.SAT.ThreeClause.literals_eq : ∀ (c : NPComplete.SAT.ThreeClause), c.literals = [c.l1, c.l2, c.l3]
+-/
+#guard_msgs in
+#check @NPComplete.SAT.ThreeClause.literals_eq
 
 /--
 info: NPComplete.SAT.ThreeClause.Satisfied : NPComplete.SAT.Literal.Assignment → NPComplete.SAT.ThreeClause → Prop

@@ -567,6 +567,17 @@ constructor) are stable and fix its meaning. The unfolded form that `simp [f]` o
 expose is not part of the contract; state the dependence on the meaning through the equation
 lemmas.
 
+The definitions of stable structures, inductive types, predicates, and type aliases are part of
+their statements. For a nonrecursive stable definition returning data, its unfolding is part of
+the compatibility promise only if its body is pinned by a `#guard_msgs`-guarded `#print` in
+[`NPComplete/Test/StableApi.lean`](NPComplete/Test/StableApi.lean). This promises that the
+definition stays exposed to importers and that its published unfolding stays definitionally equal
+in the kernel. It does not promise source spelling, pretty-printed output, a particular
+reducibility setting, the success of a particular `rfl` or `simp` invocation, or the names or
+visibility of generated equations such as `f.eq_1`. For other nonrecursive data definitions, rely
+on their signatures and stable named lemmas (for example `emptyStore_apply` or
+`ThreeClause.literals_eq`), not on unfolding.
+
 **Module importers.** The library is written in the Lean module system. A file without a `module`
 header can import it and sees everything, as before. A module file can import it too, but what it
 sees depends on the kind of import. With a plain `import NPComplete`, the bodies of the mutually

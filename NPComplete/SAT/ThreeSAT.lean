@@ -80,6 +80,9 @@ namespace ThreeClause
 /-- Get all literals in a clause as a list. -/
 @[stable_api] def literals (c : ThreeClause) : List Literal := [c.l1, c.l2, c.l3]
 
+/-- The literals of a clause, in order. -/
+@[stable_api] lemma literals_eq (c : ThreeClause) : c.literals = [c.l1, c.l2, c.l3] := rfl
+
 /-- Get literal at position k (0, 1, or 2). -/
 def literal_at (c : ThreeClause) (k : Nat) : Option Literal :=
   match k with

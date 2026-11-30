@@ -23,6 +23,9 @@ namespace NPComplete.BoundedWhile
 /-- The all-zero initial store. -/
 @[stable_api] def emptyStore : Store := fun _ => 0
 
+/-- Every register of `emptyStore` reads `0`. -/
+@[stable_api] lemma emptyStore_apply (r : ℕ) : emptyStore r = 0 := rfl
+
 /-- Point-update: `writeReg σ r v` yields the store that maps `r` to `v` and every
     other register `r'` to `σ r'`. -/
 @[stable_api] def writeReg (σ : Store) (r v : ℕ) : Store :=
