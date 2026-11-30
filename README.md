@@ -9,14 +9,14 @@ and TM2.
 
 ### 1.1 Requirements and building
 
-The Lake package name is `np-complete` (version `0.5.0`). It is built with Lean `v4.35.0` and
+The Lake package name is `np-complete` (version `0.6.0`). It is built with Lean `v4.35.0` and
 depends only on Mathlib `v4.35.0` (`lakefile.toml`).
 
 Install [elan](https://github.com/leanprover/elan), Lean's toolchain manager; the `lean-toolchain`
 file selects the required Lean version. Then:
 
 ```sh
-git clone https://github.com/starpos/lean-np-complete.git
+git clone --branch v0.6.0 https://github.com/starpos/lean-np-complete.git
 cd lean-np-complete
 lake exe cache get
 lake build
@@ -35,20 +35,20 @@ checks.
 ### 1.2 Using the library from another package
 
 Add it to the `lakefile.toml` of your package. The Lake package name is `np-complete`. Pin `rev` to
-a release tag (here `v0.5.0`) for reproducible builds:
+a release tag (here `v0.6.0`) for reproducible builds:
 
 ```toml
 [[require]]
 name = "np-complete"
 git = "https://github.com/starpos/lean-np-complete.git"
-rev = "v0.5.0"
+rev = "v0.6.0"
 ```
 
 The equivalent `lakefile.lean` entry is:
 
 ```lean
 require «np-complete» from git
-  "https://github.com/starpos/lean-np-complete.git" @ "v0.5.0"
+  "https://github.com/starpos/lean-np-complete.git" @ "v0.6.0"
 ```
 
 Then run `lake update np-complete` and `import NPComplete` in your modules. Running `lake exe cache
@@ -232,8 +232,10 @@ compatibility guarantee.
   combinators, and the layout wrappers of the program constructors listed below) is construction
   API; see [Stage contracts and the stage discipline](#stage-contracts-and-the-stage-discipline)
   below.
-- **Internal**: emitters, the ABI (`WriteLog` `OutputSlice` `ReductionOutput`), `depairProg` and
-  its placement/layout constants, plus SAT-specific lemmas.
+- **Internal**: untagged implementation details, such as the producer ABI (`WriteLog`
+  `OutputSlice` `ReductionOutput`), `depairProg` and its placement constants, and untagged emitter
+  and SAT implementation lemmas. The layer is set by the attribute, not by the module: for example,
+  `RAMToTM.clearRangeProg` is construction API and `ValidThreeCNF.encode_injective` is stable.
 
 The classes are defined over TM0. TM2 decision (`PromisePolyDecidable`) is a compatibility
 interface that yields `InP` for any `enc` / `L` via `promisePolyDecidable_to_InP` (only when the
@@ -251,7 +253,7 @@ needed.
 | `PolyTimeReduction.of_forwardBitProducer` | TM0 `PolyTimeReduction` from a program that leaves the output bits in its final store |
 | `TM0ComputableInPolyTime.of_forwardBitProducer` | The same, as computability before forming a `PolyTimeReduction` |
 | `BoundedWhileDecider.ofBounds` | For producers: defines the decided predicate from the program's output and requires only cost and operand-bound proofs |
-| `NPHard.of_threeSAT` / `NPComplete.of_threeSAT` | `NPHard` / `NPComplete` from a reduction from 3SAT (and `InNP`) |
+| `NPHard.of_threeSAT` / `NPComplete.of_threeSAT` (stable) | `NPHard` / `NPComplete` from a reduction from 3SAT (and `InNP`) |
 | `RAMToTM.seqDecider` | A `BoundedWhileDecider` on the source promise, from a scan-free program that produces the canonical target input and a decider for the target promise |
 
 For constructing verifiers and reduction producers, these construction-layer tools help discharge
@@ -322,15 +324,27 @@ construction.  A *register layout* `RegLayout Role` embeds the roles into regist
 stage contract says what one program does to a store:
 
 - `StageSpec B P p W Q`: from a store satisfying `P`, `p` reaches `Q`, agrees with the start
-  outside the reserved footprint `W`, and stays within the resource bound `B`.  The footprint
-  bounds the changes between the initial and the final store, not the writes during the run, and
-  `B` is a `ProgramBoundedIn` bound, not a running-time bound;
+  outside the reserved footprint `W`, and stays within the resource bound `B` (see below for what
+  `W` and `B` guarantee);
 - `LayoutSpec R B P p W Q` expresses the footprint `W` in terms of the layout, while `P` and `Q`
   are still predicates on stores.  `LayoutStage R B p P Q W` packages it with the program and uses
   named facts for `P` and `Q` and the footprint as indices, so stages compose (`seq` `frame`
   `weaken` `forNConst` `forNReg`) by naming facts and footprints.  `LayoutStage.ofSpec` packages a
   proof of `LayoutSpec R B P.holds p W Q.holds` as a `LayoutStage`; under the stage checker, use it
   to publish a contract, not to compose stages at a boundary.
+
+What these contracts guarantee, and what they do not:
+
+- The footprint bounds the changes between the initial and the final store. A stage may write
+  outside it during the run and restore the value; use `WritesIn` to constrain the writes during
+  execution.
+- `ProgramBoundedIn B` bounds assignment targets and requires expressions to satisfy
+  `ExprBoundedIn B` in the relevant stores. For `ifNZ`, it checks both branches. It is not a bound
+  on running time or on all store values, and it imposes no conditions on `scanList` or `lookup`.
+- A layout footprint (`Foot`) consists of register roles and memory addresses at or above `R.top`.
+  A `LayoutFact` depends only on its own footprint, so `LayoutStage.frame` preserves it across a
+  stage when its footprint is separated (`Foot.Sep`) from the stage's: the roles are disjoint and
+  the memory addresses are disjoint.
 
 The program constructors that take register numbers (`RAMToTM.writeUnaryProgAt`
 `periodicCounterProg` `forwardCopyProg` `readUnaryProgAt` `SAT.decodeLiteralValueProgramAt`) have
@@ -371,16 +385,20 @@ source).  A checked declaration may not contain register numbers or concrete sto
 semantics (`writeReg`, evaluation unfolding lemmas, raw contract entries), call a raw constructor
 or one of its own contract lemmas even with role arguments (the checker treats every declaration
 whose statement shows a raw constructor's program as raw), or mention an
-implementation-classified declaration.  A layout accessor, a fact, a contract, a layout wrapper
-and the wrapper's restated contracts are boundaries of the check: they are classified once where
-they are defined and never opened elsewhere.
+implementation-classified declaration.  `all` checks eligible declarations in the current module;
+`ns` limits that selection to the given namespace prefixes.  For those declarations, the checker
+checks the statements and available bodies of boundaries, and the statements and data bodies of
+contracts, but not the proofs of contract lemmas.  It does not unfold referenced declarations (a
+layout accessor, a fact, a contract, a layout wrapper and the wrapper's restated contracts are
+checked where they are defined), but it can still reject references to imported declarations.
 
 **Hiding stage programs.**  A stage program can be defined without `@[expose]` (in a
 `public section`), so importers cannot unfold it; publish its contract, `ScanFree` and resource
 lemmas from the same module instead of equations that tie the program to its syntax.  This holds
-for module importers only — a non-module importer and `import all` see the body regardless.  The
-stage checker inspects the statement of a `stage_contract` lemma, not its proof; keep equations
-that expose the program's syntax on the implementation side (`stage_impl`).
+for ordinary imports from a module only: a non-module importer sees the body, and so does a module
+importer that uses `import all` on the defining module (not on a module that merely re-exports
+it, such as `NPComplete`).  Keep equations that expose the program's syntax on the implementation
+side (`stage_impl`).
 
 **One layout per producer.**  Give a whole producer one register layout rather than one layout per
 stage, so that distinct roles map to distinct registers below `top`: a collision fails the
@@ -533,15 +551,16 @@ declarations. You may import a leaf module directly, but you bear the risk that 
 
 | Layer | How changes are made |
 | --- | --- |
-| `@[stable_api]` | The statement is a compatibility promise. A change to it is a breaking change under the version policy below. |
-| `@[construction_api]` | You may use it, but it may change. A change raises the minor version. |
+| `@[stable_api]` | The statement is a compatibility promise, and so is the unfolding of the definitions covered under "Meaning of stable definitions" below. A change to either is a breaking change under the version policy below. |
+| `@[construction_api]` | You may use it, but it may change. A change, a removal, or a demotion to internal raises the minor version. |
 | Untagged (internal) | Changed without notice. You may use it, but you bear the risk that it changes silently. |
 
 **Versions.** While the major version is 0, a breaking change to a stable declaration raises the
 minor version; from 1.0 on, it raises the major version. Changes or additions to construction
-API declarations raise the minor version. A patch release leaves the toolchain and the statements
-of all tagged declarations unchanged and adds no tagged declarations; it may rewrite proofs,
-correct documentation, or change internal declarations.
+API declarations raise the minor version. A patch release leaves the toolchain unchanged, keeps the
+statements of all tagged declarations and the promised unfoldings, and does not add, remove, or
+demote tagged declarations; it may rewrite proofs, correct documentation, or change internal
+declarations.
 
 A change to the Lean version (including a patch version) or the Mathlib revision raises the minor
 version, both before and after 1.0. Such a release contains no other changes except those required
@@ -557,15 +576,30 @@ with `rev`.
 | --- | --- | --- |
 | `v0.4.0` | `v4.35.0` | `v4.35.0` |
 | `v0.5.0` | `v4.35.0` | `v4.35.0` |
+| `v0.6.0` | `v4.35.0` | `v4.35.0` |
 
 Version 0.4.0 adds construction entry points and moves some declarations to namespaces matching
 their subjects. Their former internal names remain as aliases, but internal names are outside the
 compatibility promise.
 
-**Meaning of stable definitions.** For a stable recursive definition (one that calls itself), the
-equation lemmas (one per constructor) are stable and fix its meaning. The unfolded form that `simp [f]` or similar tactics
-expose is not part of the contract; state the dependence on the meaning through the equation
-lemmas.
+Version 0.6.0 demotes five program constructors that take raw register numbers, together with
+their construction lemmas, to internal: `RAMToTM.readUnaryProgAt`, `RAMToTM.writeUnaryProgAt`,
+`RAMToTM.periodicCounterProg`, `RAMToTM.forwardCopyProg`, and
+`SAT.decodeLiteralValueProgramAt`. Use the layout wrappers with the suffix `L` instead (for example
+`RAMToTM.readUnaryProgAtL`); see
+[Stage contracts and the stage discipline](#stage-contracts-and-the-stage-discipline). Define a
+`RegLayout` for your register roles and pass those roles to the wrappers; addresses and offsets
+that are not register arguments remain numeric. Use the wrappers' contract lemmas rather than
+unfolding the wrappers. The two lemmas `forwardCopyProg_correct_bitInputStore` and
+`forwardCopyProg_programBoundedIn_bitInputStore`, specialized to `bitInputStore`, have no direct
+`L` counterparts: use `forwardCopyProgL_correct` and `forwardCopyProgL_programBoundedIn` with the
+facts about `bitInputStore` and the layout and bound hypotheses they require. No existing stable
+declaration was removed or changed; see "Meaning of stable definitions" below for which unfoldings
+the compatibility promise covers.
+
+**Meaning of stable definitions.** For stable recursive definitions, including mutually recursive
+ones, rely on the named `@[stable_api]` equation lemmas. Generated equations and the form exposed
+by `simp [f]` or similar tactics are not part of the compatibility promise.
 
 The definitions of stable structures, inductive types, predicates, and type aliases are part of
 their statements. For a nonrecursive stable definition returning data (including one defined by
