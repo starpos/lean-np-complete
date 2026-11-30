@@ -49,7 +49,7 @@ open Turing
 
 /-- `PromisePolyDecidable` depends only on `L`'s values on the promise domain `D`: predicates
     that agree there have the same promise-decidability status. -/
-lemma PromisePolyDecidable.congr {α : Type} {enc : α → Bits} {D L₁ L₂ : α → Prop}
+@[stable_api] lemma PromisePolyDecidable.congr {α : Type} {enc : α → Bits} {D L₁ L₂ : α → Prop}
     (h : ∀ x, D x → (L₁ x ↔ L₂ x)) :
     PromisePolyDecidable enc D L₁ ↔ PromisePolyDecidable enc D L₂ := by
   constructor

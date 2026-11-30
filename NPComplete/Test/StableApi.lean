@@ -1512,6 +1512,15 @@ fun {α} enc D L =>
 #print NPComplete.CookLevin.PromisePolyDecidable
 
 /--
+info: @NPComplete.CookLevin.PromisePolyDecidable.congr : ∀ {α : Type} {enc : α → NPComplete.BitEncoding.Bits}
+  {D L₁ L₂ : α → Prop},
+  (∀ (x : α), D x → (L₁ x ↔ L₂ x)) →
+    (NPComplete.CookLevin.PromisePolyDecidable enc D L₁ ↔ NPComplete.CookLevin.PromisePolyDecidable enc D L₂)
+-/
+#guard_msgs in
+#check @NPComplete.CookLevin.PromisePolyDecidable.congr
+
+/--
 info: NPComplete.CookLevin.SAT : NPComplete.CookLevin.CNF → Prop
 -/
 #guard_msgs in
