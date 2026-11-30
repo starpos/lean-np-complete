@@ -1851,6 +1851,16 @@ info: NPComplete.SAT.Literal.eval : NPComplete.SAT.Literal.Assignment → NPComp
 #check @NPComplete.SAT.Literal.eval
 
 /--
+info: @[expose] def NPComplete.SAT.Literal.eval : NPComplete.SAT.Literal.Assignment → NPComplete.SAT.Literal → Bool :=
+fun a x =>
+  match x with
+  | NPComplete.SAT.Literal.pos i => a i
+  | NPComplete.SAT.Literal.neg i => !a i
+-/
+#guard_msgs in
+#print NPComplete.SAT.Literal.eval
+
+/--
 info: NPComplete.SAT.Literal.is_pos : NPComplete.SAT.Literal → Bool
 -/
 #guard_msgs in
@@ -1893,6 +1903,16 @@ info: NPComplete.SAT.Literal.var : NPComplete.SAT.Literal → ℕ
 -/
 #guard_msgs in
 #check @NPComplete.SAT.Literal.var
+
+/--
+info: @[expose] def NPComplete.SAT.Literal.var : NPComplete.SAT.Literal → ℕ :=
+fun x =>
+  match x with
+  | NPComplete.SAT.Literal.pos i => i
+  | NPComplete.SAT.Literal.neg i => i
+-/
+#guard_msgs in
+#print NPComplete.SAT.Literal.var
 
 /--
 info: NPComplete.SAT.Literal.var_negate : ∀ (l : NPComplete.SAT.Literal), l.negate.var = l.var

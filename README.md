@@ -562,14 +562,15 @@ Version 0.4.0 adds construction entry points and moves some declarations to name
 their subjects. Their former internal names remain as aliases, but internal names are outside the
 compatibility promise.
 
-**Meaning of stable definitions.** For a stable recursive definition, the equation lemmas (one per
-constructor) are stable and fix its meaning. The unfolded form that `simp [f]` or similar tactics
+**Meaning of stable definitions.** For a stable recursive definition (one that calls itself), the
+equation lemmas (one per constructor) are stable and fix its meaning. The unfolded form that `simp [f]` or similar tactics
 expose is not part of the contract; state the dependence on the meaning through the equation
 lemmas.
 
 The definitions of stable structures, inductive types, predicates, and type aliases are part of
-their statements. For a nonrecursive stable definition returning data, its unfolding is part of
-the compatibility promise only if its body is pinned by a `#guard_msgs`-guarded `#print` in
+their statements. For a nonrecursive stable definition returning data (including one defined by
+pattern matching on constructors without recursive calls, such as `Literal.var`), its unfolding is
+part of the compatibility promise only if its body is pinned by a `#guard_msgs`-guarded `#print` in
 [`NPComplete/Test/StableApi.lean`](NPComplete/Test/StableApi.lean). This promises that the
 definition stays exposed to importers and that its published unfolding stays definitionally equal
 in the kernel. It does not promise source spelling, pretty-printed output, a particular
