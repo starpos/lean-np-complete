@@ -3,6 +3,7 @@ module
 public import NPComplete.RAMToTM.Generic.Emit.CanonicalStoreFinalize
 public import NPComplete.RAMToTM.Generic.Emit.ControlCell
 public import NPComplete.RAMToTM.Generic.Emit.WriteFootprint
+meta import NPComplete.Meta.ApiLayer
 
 /-!
 # The finalize phase's cleanup half, assembled
@@ -138,7 +139,7 @@ def finalizePivotProg (curJ topJ baseJ lenJ k : ℕ) : Program :=
     `finalizeCleanupProg`'s control cells in the process), then run `finalizeCleanupProg` itself.
     `zeroCurJ` is `finalizeCleanupProg`'s own cursor and may reuse `curJ` (the emit cursor's
     value is dead after the pivot) or be a fresh cell — both are sound. -/
-def finalizeProg (curJ topJ baseJ lenJ zeroCurJ k : ℕ) : Program :=
+@[construction_api] def finalizeProg (curJ topJ baseJ lenJ zeroCurJ k : ℕ) : Program :=
   .seq (finalizePivotProg curJ topJ baseJ lenJ k) (finalizeCleanupProg baseJ lenJ zeroCurJ k)
 
 /-! ## `ScanFree` facts for every program built in this file and in `CanonicalStoreFinalize.lean`

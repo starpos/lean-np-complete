@@ -226,6 +226,9 @@ compatibility guarantee.
   length cell, its bit cells and its zero tail.
   `ctlAddr`, `ctlCell`, and `ctlAssign` provide dynamically based control-cell addressing,
   with evaluation, scan-freedom, and boundedness lemmas.
+  Emitter stage contracts use `StageSpec` to compose natural-number and list output programs.
+  The finalize contract produces `bitInputStore` for the output bits, providing the input-store
+  equality needed by `seqDecider`.
   The pair-prelude contract (`pairPreludeProg`, `pairPreludeBound`, `PairPreludeSpec`,
   `ScanFree_pairPreludeProg`, `pairPreludeProg_runs`) for splitting BoundedWhile verifier inputs is
   also construction API; Section 4.1 describes what it guarantees. Declarations whose types mention

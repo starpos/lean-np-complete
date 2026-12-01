@@ -2,6 +2,7 @@ module
 
 public import NPComplete.RAMToTM.Generic.Api.BoundedWhileDecider
 public import NPComplete.RAMToTM.Generic.Emit.ControlCell
+meta import NPComplete.Meta.ApiLayer
 
 /-!
 # Canonical-store finalize toolkit
@@ -440,7 +441,7 @@ emits the terminating `1` bit. -/
 /-- Emit `encodeNat n` (`n` zero bits then a one) at the output cursor, where `n`
     is staged into control cell `tmpJ` first so the loop bound does not depend on
     cells the loop writes. -/
-def emitNatProg (curJ tmpJ : ℕ) (e : Expr) : Program :=
+@[construction_api] def emitNatProg (curJ tmpJ : ℕ) (e : Expr) : Program :=
   .seq (ctlAssign tmpJ e)
     (.seq (.forN (ctlCell tmpJ) (emitBitProg curJ (.const 0)))
       (emitBitProg curJ (.const 1)))
@@ -630,7 +631,7 @@ to `loopEval body (n.eval σ) σ`), `body` is free to disturb `cntJ` without aff
 iterations run, exactly as `zeroRangeProg`'s module comment notes for its own length cell. -/
 
 /-- Emit `encodeList`-shaped output: the element count in unary, then the elements. -/
-def emitListProg (curJ tmpJ cntJ : ℕ) (body : Program) : Program :=
+@[construction_api] def emitListProg (curJ tmpJ cntJ : ℕ) (body : Program) : Program :=
   .seq (emitNatProg curJ tmpJ (ctlCell cntJ)) (.forN (ctlCell cntJ) body)
 
 open NPComplete.BitEncoding (encodeNat_length)
