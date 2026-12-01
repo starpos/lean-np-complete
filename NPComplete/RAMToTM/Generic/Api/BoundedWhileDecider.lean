@@ -71,6 +71,29 @@ export NPComplete.BoundedWhile (loopEval_one loopEval_add)
     rw [List.getD_eq_getElem?_getD, List.getElem?_eq_none (by omega)]
     simp
 
+/-! ## Recognizing the canonical store
+
+`Program.eval` returns a total `Store`, so showing that a program leaves exactly
+`bitInputStore bits` is a `funext` obligation over every address. A producer naturally
+establishes the length cell, the in-range bits and the zero tail separately; this lemma
+packages those three facts into that single equality. -/
+
+@[construction_api] lemma store_eq_bitInputStore (σ : Store) (bits : Bits)
+    (h0 : σ 0 = bits.length)
+    (hbit : ∀ i, i < bits.length → σ (i + 1) = if bits.getD i false then 1 else 0)
+    (hzero : ∀ r, bits.length < r → σ r = 0) :
+    σ = bitInputStore bits := by
+  funext r
+  match r with
+  | 0 => simpa [bitInputStore] using h0
+  | r' + 1 =>
+    simp only [bitInputStore]
+    rcases Nat.lt_or_ge r' bits.length with hlt | hge
+    · exact hbit r' hlt
+    · rw [hzero (r' + 1) (by omega), List.getD_eq_getElem?_getD,
+        List.getElem?_eq_none (by omega)]
+      simp
+
 /-- The RAM state right after loading `p` (compiled with no register frame, `sb := 0`, at
     absolute `pc := 0`) against `bits` via the canonical `bitInputStore` loader. -/
 @[construction_api] def compiledInputRAM (p : Program) (bits : Bits) : RAM :=

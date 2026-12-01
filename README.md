@@ -196,7 +196,8 @@ compatibility guarantee.
   `PolyTimeReduction` `PeqNP` `PneNP`), hardness transfer (`NPHard.of_reduction`
   `NPHard.of_threeSAT` `NPComplete.of_threeSAT` `InP.of_reduction`), the TM2 decision entry
   (`PromisePolyDecidable` `promisePolyDecidable_to_InP`), encodings (`Bits` `encodeNat`
-  `encodeList` `encodeBool`), the SAT/3SAT types, and the semantics of the BoundedWhile language
+  `encodeList` `encodeBool`, with their prefix-splitting lemmas `*_append_inj`), the SAT/3SAT
+  types, and the semantics of the BoundedWhile language
   (`Store` `Expr` `Program` `eval` `cost` `writeReg` with their equations and frame lemmas).
   Among the frame lemmas, the `Program.Avoids` / `AvoidsAbove` / `WritesAvoid` family is stable;
   the semantic `WritesIn` family, which handles store-dependent write targets, is construction
@@ -219,6 +220,10 @@ compatibility guarantee.
   `WritesIn.forN_of_inv` `WritesIn.forN_of_indexed` `WritesIn.scanList_of_inv`
   `Program.AvoidsAbove.writesIn` `loopEval_eq_of_writesIn` `scanListEval_eq_of_writesIn`).
   `ProgramBoundedIn` imposes no constraint on `scanList` or `lookup`; `ScanFree` excludes them.
+  For a scan-free program, `writesIn_of_programBoundedIn` turns `ProgramBoundedIn B` into
+  `WritesIn (· ≤ B)`, and `eval_eq_of_gt_of_programBoundedIn` states that cells above `B` keep
+  their values. `store_eq_bitInputStore` proves that a store equals `bitInputStore bits` from its
+  length cell, its bit cells and its zero tail.
   The pair-prelude contract (`pairPreludeProg`, `pairPreludeBound`, `PairPreludeSpec`,
   `ScanFree_pairPreludeProg`, `pairPreludeProg_runs`) for splitting BoundedWhile verifier inputs is
   also construction API; Section 4.1 describes what it guarantees. Declarations whose types mention
@@ -227,7 +232,9 @@ compatibility guarantee.
   compiled operand bounds are also construction API. Ordinary users do not need to handle
   `RAM` `Instruction` `Bank` `run` directly.
   `bitLen` appears only when writing an upper bound for an operand bound (for example, through
-  `bitLen_le_succ` in the external usage example below).
+  `bitLen_le_succ` in the external usage example below). Its value is fixed by
+  `lt_two_pow_bitLen`, `bitLen_le_of_lt_two_pow` and `bitLen_pos`, not by its definition;
+  `bitLen_add_le`, `bitLen_mul_le` and `bitLen_pow_le` bound it for compound values.
   The stage-contract layer (`RegLayout`, `StageSpec`, `LayoutSpec`, `LayoutStage` and their
   combinators, and the layout wrappers of the program constructors listed below) is construction
   API; see [Stage contracts and the stage discipline](#stage-contracts-and-the-stage-discipline)

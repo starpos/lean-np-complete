@@ -1,5 +1,6 @@
 module
 
+meta import NPComplete.Meta.ApiLayer
 public import NPComplete.RAMToTM.Generic.Api.BoundedWhileDecider
 public import NPComplete.RAMToTM.Generic.Api.CompileExecBounded
 public import NPComplete.BoundedWhile.WritesIn
@@ -32,7 +33,7 @@ open NPComplete.BitEncoding (Bits)
 /-- `ScanFree` and `ProgramBoundedIn B` together say every address written is `≤ B`.
     `ifNZ` contributes only the branch taken; `forN` reuses the visited-store obligations
     `ProgramBoundedIn` already records. `scanList`/`lookup` are excluded by `ScanFree`. -/
-lemma writesIn_of_programBoundedIn (B : ℕ) :
+@[construction_api] lemma writesIn_of_programBoundedIn (B : ℕ) :
     ∀ (p : Program) (σ : Store), ScanFree p → ProgramBoundedIn B σ p →
       WritesIn (fun a => a ≤ B) p σ := by
   intro p
@@ -58,7 +59,7 @@ lemma writesIn_of_programBoundedIn (B : ℕ) :
     such a cell reads the same value before and after running the program. `scanList`/`lookup`
     are excluded by `ScanFree` since `ProgramBoundedIn` leaves their write targets unconstrained
     (`True`), which would make the claim false for them. -/
-lemma eval_eq_of_gt_of_programBoundedIn (B : ℕ) :
+@[construction_api] lemma eval_eq_of_gt_of_programBoundedIn (B : ℕ) :
     ∀ (p : Program) (σ : Store), ScanFree p → ProgramBoundedIn B σ p →
       ∀ r, B < r → (p.eval σ) r = σ r := by
   intro p σ hsf hp r hr

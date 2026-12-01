@@ -52,7 +52,7 @@ namespace NPComplete.BitCostRAM
 
 @[simp] lemma bitLen_one : bitLen 1 = 1 := rfl
 
-lemma bitLen_pos (n : ℕ) : 0 < bitLen n := by
+@[construction_api] lemma bitLen_pos (n : ℕ) : 0 < bitLen n := by
   unfold bitLen; omega
 
 /-- Bit-length is monotone: larger values need at least as many bits. -/
@@ -64,14 +64,14 @@ lemma bitLen_le_of_le {n m : ℕ} (h : n ≤ m) : bitLen n ≤ bitLen m := by
   omega
 
 /-- Every `n` sits below `2 ^ bitLen n`. -/
-lemma lt_two_pow_bitLen (n : ℕ) : n < 2 ^ bitLen n := by
+@[construction_api] lemma lt_two_pow_bitLen (n : ℕ) : n < 2 ^ bitLen n := by
   unfold bitLen
   rcases Nat.eq_zero_or_pos n with h | h
   · subst h; simp
   · exact (Nat.log2_lt (Nat.pos_iff_ne_zero.mp h)).mp (Nat.lt_succ_self _)
 
 /-- Conversely, `bitLen n ≤ b` follows from `n < 2 ^ b` for positive `b`. -/
-lemma bitLen_le_of_lt_two_pow {n b : ℕ} (hb : 1 ≤ b) (h : n < 2 ^ b) :
+@[construction_api] lemma bitLen_le_of_lt_two_pow {n b : ℕ} (hb : 1 ≤ b) (h : n < 2 ^ b) :
     bitLen n ≤ b := by
   unfold bitLen
   rcases Nat.eq_zero_or_pos n with h0 | h0
@@ -87,7 +87,7 @@ lemma bitLen_le_of_lt_two_pow {n b : ℕ} (hb : 1 ≤ b) (h : n < 2 ^ b) :
     _ ≤ 2 ^ (n + 1) := Nat.pow_le_pow_right (by omega) (by omega)
 
 /-- Bit-length is subadditive. -/
-lemma bitLen_add_le (a b : ℕ) : bitLen (a + b) ≤ bitLen a + bitLen b := by
+@[construction_api] lemma bitLen_add_le (a b : ℕ) : bitLen (a + b) ≤ bitLen a + bitLen b := by
   have ha := lt_two_pow_bitLen a
   have hb := lt_two_pow_bitLen b
   have hA := bitLen_pos a
@@ -104,7 +104,7 @@ lemma bitLen_add_le (a b : ℕ) : bitLen (a + b) ≤ bitLen a + bitLen b := by
   omega
 
 /-- Bit-length is submultiplicative. -/
-lemma bitLen_mul_le (a b : ℕ) : bitLen (a * b) ≤ bitLen a + bitLen b := by
+@[construction_api] lemma bitLen_mul_le (a b : ℕ) : bitLen (a * b) ≤ bitLen a + bitLen b := by
   have ha := lt_two_pow_bitLen a
   have hb := lt_two_pow_bitLen b
   have hA := bitLen_pos a
@@ -120,7 +120,7 @@ lemma bitLen_mul_le (a b : ℕ) : bitLen (a * b) ≤ bitLen a + bitLen b := by
   omega
 
 /-- Bit-length of a power grows linearly in the exponent. -/
-lemma bitLen_pow_le (x k : ℕ) : bitLen (x ^ k) ≤ k * bitLen x + 1 := by
+@[construction_api] lemma bitLen_pow_le (x k : ℕ) : bitLen (x ^ k) ≤ k * bitLen x + 1 := by
   induction k with
   | zero => simp
   | succ k ih =>

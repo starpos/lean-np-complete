@@ -95,6 +95,13 @@ fun b => [b]
 #print NPComplete.BitEncoding.encodeBool
 
 /--
+info: @NPComplete.BitEncoding.encodeBool_append_inj : ∀ {a b : Bool} {xs ys : NPComplete.BitEncoding.Bits},
+  NPComplete.BitEncoding.encodeBool a ++ xs = NPComplete.BitEncoding.encodeBool b ++ ys → a = b ∧ xs = ys
+-/
+#guard_msgs in
+#check @NPComplete.BitEncoding.encodeBool_append_inj
+
+/--
 info: NPComplete.BitEncoding.encodeBool_injective : Function.Injective NPComplete.BitEncoding.encodeBool
 -/
 #guard_msgs in
@@ -116,6 +123,16 @@ fun {α} enc l => NPComplete.BitEncoding.encodeNat l.length ++ (List.map enc l).
 #print NPComplete.BitEncoding.encodeList
 
 /--
+info: @NPComplete.BitEncoding.encodeList_append_inj : ∀ {α : Type u_1} {enc : α → NPComplete.BitEncoding.Bits},
+  (∀ {x y : α} {p q : NPComplete.BitEncoding.Bits}, enc x ++ p = enc y ++ q → x = y ∧ p = q) →
+    ∀ {l1 l2 : List α} {xs ys : NPComplete.BitEncoding.Bits},
+      NPComplete.BitEncoding.encodeList enc l1 ++ xs = NPComplete.BitEncoding.encodeList enc l2 ++ ys →
+        l1 = l2 ∧ xs = ys
+-/
+#guard_msgs in
+#check @NPComplete.BitEncoding.encodeList_append_inj
+
+/--
 info: @NPComplete.BitEncoding.encodeList_injective : ∀ {α : Type u_1} {enc : α → NPComplete.BitEncoding.Bits},
   (∀ {x y : α} {p q : NPComplete.BitEncoding.Bits}, enc x ++ p = enc y ++ q → x = y ∧ p = q) →
     Function.Injective (NPComplete.BitEncoding.encodeList enc)
@@ -128,6 +145,13 @@ info: NPComplete.BitEncoding.encodeNat : ℕ → NPComplete.BitEncoding.Bits
 -/
 #guard_msgs in
 #check @NPComplete.BitEncoding.encodeNat
+
+/--
+info: @NPComplete.BitEncoding.encodeNat_append_inj : ∀ {m n : ℕ} {xs ys : NPComplete.BitEncoding.Bits},
+  NPComplete.BitEncoding.encodeNat m ++ xs = NPComplete.BitEncoding.encodeNat n ++ ys → m = n ∧ xs = ys
+-/
+#guard_msgs in
+#check @NPComplete.BitEncoding.encodeNat_append_inj
 
 /--
 info: NPComplete.BitEncoding.encodeNat_injective : Function.Injective NPComplete.BitEncoding.encodeNat

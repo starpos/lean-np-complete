@@ -32,10 +32,10 @@ every other cell.
   at addresses above the control cells and must be zeroed by this same finalize
   phase before the program halts.
 
-This module provides address-independent pieces needed for that finalization: a
-cell-by-cell criterion for recognizing `bitInputStore bits` (`store_eq_bitInputStore`),
-dynamic control-cell primitives (`ctlAddr`, `ctlCell`, `ctlAssign`), and a generic
-range-zeroing loop (`zeroRangeProg`). It also defines output emitters for bits, natural
+This module provides address-independent pieces needed for that finalization:
+dynamic control-cell primitives (`ctlAddr`, `ctlCell`, `ctlAssign`) and a generic
+range-zeroing loop (`zeroRangeProg`). The finalization concludes with the cell-by-cell criterion
+`store_eq_bitInputStore` from `Api.BoundedWhileDecider`. It also defines output emitters for bits, natural
 numbers, lists, natural-number and tuple tables, tagged-entry lists, and row tables, with
 lemmas describing their effects on the store.
 -/
@@ -46,31 +46,6 @@ namespace NPComplete.RAMToTM
 open NPComplete.BoundedWhile (Program Store Expr writeReg eval_seq eval_assign
   eval_assignInd eval_forN loopEval loopEval_succ loopEval_zero writeReg_same writeReg_diff)
 open NPComplete.BitEncoding (Bits)
-
-/-! ## Canonical store recognition
-
-`Program.eval` returns a total `Store`, so showing a finalize phase produces
-`bitInputStore outputBits` is a `funext` obligation over every address, not just
-the output region. `store_eq_bitInputStore` packages the three facts a finalize
-phase naturally establishes cell-by-cell (length cell, in-range bits, zero tail)
-into that single equality; the tail case reuses the `List.getD` argument from
-`bitInputStore_eq_zero_of_ge_inputEnd`. -/
-
-lemma store_eq_bitInputStore (σ : Store) (bits : Bits)
-    (h0 : σ 0 = bits.length)
-    (hbit : ∀ i, i < bits.length → σ (i + 1) = if bits.getD i false then 1 else 0)
-    (hzero : ∀ r, bits.length < r → σ r = 0) :
-    σ = bitInputStore bits := by
-  funext r
-  match r with
-  | 0 => simpa [bitInputStore] using h0
-  | r' + 1 =>
-    simp only [bitInputStore]
-    rcases Nat.lt_or_ge r' bits.length with hlt | hge
-    · exact hbit r' hlt
-    · rw [hzero (r' + 1) (by omega), List.getD_eq_getElem?_getD,
-        List.getElem?_eq_none (by omega)]
-      simp
 
 /-! ## Control cells as dynamic registers
 

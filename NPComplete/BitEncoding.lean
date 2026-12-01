@@ -55,7 +55,7 @@ namespace NPComplete.BitEncoding
 /-- **Prefix-free splitting.** If two prefix-free `Nat` encodings each followed by a
     tail agree as concatenated lists, the `Nat` parts agree and the tails agree. The
     workhorse behind every downstream injectivity proof. -/
-lemma encodeNat_append_inj {m n : ℕ} {xs ys : Bits}
+@[stable_api] lemma encodeNat_append_inj {m n : ℕ} {xs ys : Bits}
     (h : encodeNat m ++ xs = encodeNat n ++ ys) : m = n ∧ xs = ys := by
   induction m generalizing n xs ys with
   | zero =>
@@ -116,7 +116,7 @@ lemma encodeList_flatten_append_inj
 
 /-- **Prefix-free splitting for `encodeList`.** If two length-prefixed encoded lists
     each followed by a tail agree, the lists agree and the tails agree. -/
-lemma encodeList_append_inj
+@[stable_api] lemma encodeList_append_inj
     {enc : α → Bits}
     (henc : ∀ {x y : α} {p q : Bits}, enc x ++ p = enc y ++ q → x = y ∧ p = q)
     {l1 l2 : List α} {xs ys : Bits}
@@ -163,7 +163,7 @@ lemma encodeList_append_inj
 
 lemma encodeBool_length (b : Bool) : (encodeBool b).length = 1 := by cases b <;> rfl
 
-lemma encodeBool_append_inj {a b : Bool} {xs ys : Bits}
+@[stable_api] lemma encodeBool_append_inj {a b : Bool} {xs ys : Bits}
     (h : encodeBool a ++ xs = encodeBool b ++ ys) : a = b ∧ xs = ys := by
   cases a <;> cases b <;> simp [encodeBool] at h ⊢ <;> exact h
 
