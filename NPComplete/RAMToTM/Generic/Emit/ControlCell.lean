@@ -2,6 +2,7 @@ module
 
 meta import NPComplete.Meta.ApiLayer
 public import NPComplete.RAMToTM.Generic.Api.CompileExecBounded
+public import NPComplete.RAMToTM.Generic.Api.StageSpec
 
 /-!
 # Dynamic control cells
@@ -72,5 +73,18 @@ open NPComplete.BoundedWhile (Program Store Expr eval_assignInd writeReg_same wr
   simpa only [ctlAssign, programBoundedIn_assignInd_iff, ctlAddr_eval] using
     (show ExprBoundedIn B σ (ctlAddr j) ∧ ExprBoundedIn B σ e ∧ σ 0 + j ≤ B from
       ⟨exprBoundedIn_ctlAddr B j σ hj hsum, he, hsum⟩)
+
+@[construction_api] lemma ctlAssign_stage (B M j v : ℕ) (e : Expr)
+    (hj : 1 ≤ j) (hjB : j ≤ B) (hB : M + j ≤ B) :
+    StageSpec B (fun σ => σ 0 = M ∧ e.eval σ = v ∧ ExprBoundedIn B σ e)
+      (ctlAssign j e) {M + j} (fun τ => τ 0 = M ∧ τ (M + j) = v) := by
+  intro σ ⟨hroot, he, heb⟩
+  refine ⟨⟨?_, ?_⟩, ?_, ?_⟩
+  · simpa [hroot] using ctlAssign_zero j e σ hj
+  · simpa [hroot, he] using ctlAssign_eval_same j e σ
+  · intro r hr
+    apply ctlAssign_eval_diff
+    simpa [hroot] using hr
+  · exact programBoundedIn_ctlAssign B j σ e heb hjB (by simpa [hroot] using hB)
 
 end NPComplete.RAMToTM

@@ -85,7 +85,7 @@ lemma emitter_append_step (B M c p curJ : ℕ) (body : Program) (old new : Bits)
   1 ≤ curJ → 1 ≤ tmpJ → curJ ≠ tmpJ → cntJ ≠ curJ → cntJ ≠ tmpJ →
   1 ≤ c → pos n ≤ M → M + max (max curJ tmpJ) cntJ ≤ B →
   ReadsOnly (fun r => r ∉ headW) (Inv 0) →
-  (∀ m < n, StageSpec B
+  (∀ m < n, pos m + (f m).length ≤ M → StageSpec B
     (fun σ => σ 0 = M ∧ σ (M + curJ) = pos m ∧ Inv m σ)
     body (Set.Ico (pos m) (pos m + (f m).length) ∪ ctl)
     (fun τ => τ 0 = M ∧ τ (M + curJ) = pos m + (f m).length ∧
@@ -143,7 +143,7 @@ lemma emitter_append_step (B M c p curJ : ℕ) (body : Program) (old new : Bits)
       rintro r ⟨j, _, rfl⟩
       exact Nat.le_add_right M j
     have h := emitter_append_step B M c (pos m) curJ body (pref m) (f m) ctl
-      (Inv m) (Inv (m + 1)) (hpref m) hroom' (hbody m hm) hctl
+      (Inv m) (Inv (m + 1)) (hpref m) hroom' (hbody m hm ((hbound m hm).trans hroom)) hctl
     simpa [I, Wj, pref, hnext, hcurEq, List.append_assoc] using h
   have hsub (m : ℕ) (hm : m < n) : Wj m ⊆ W := by
     intro r hr
