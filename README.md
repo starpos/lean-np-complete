@@ -9,14 +9,14 @@ and TM2.
 
 ### 1.1 Requirements and building
 
-The Lake package name is `np-complete` (version `0.6.0`). It is built with Lean `v4.35.0` and
-depends only on Mathlib `v4.35.0` (`lakefile.toml`).
+The Lake package name is `np-complete` (version `0.7.0`). It is built with Lean `v4.36.0` and
+depends only on Mathlib `v4.36.0` (`lakefile.toml`).
 
 Install [elan](https://github.com/leanprover/elan), Lean's toolchain manager; the `lean-toolchain`
 file selects the required Lean version. Then:
 
 ```sh
-git clone --branch v0.6.0 https://github.com/starpos/lean-np-complete.git
+git clone --branch v0.7.0 https://github.com/starpos/lean-np-complete.git
 cd lean-np-complete
 lake exe cache get
 lake build
@@ -35,26 +35,26 @@ checks.
 ### 1.2 Using the library from another package
 
 Add it to the `lakefile.toml` of your package. The Lake package name is `np-complete`. Pin `rev` to
-a release tag (here `v0.6.0`) for reproducible builds:
+a release tag (here `v0.7.0`) for reproducible builds:
 
 ```toml
 [[require]]
 name = "np-complete"
 git = "https://github.com/starpos/lean-np-complete.git"
-rev = "v0.6.0"
+rev = "v0.7.0"
 ```
 
 The equivalent `lakefile.lean` entry is:
 
 ```lean
 require «np-complete» from git
-  "https://github.com/starpos/lean-np-complete.git" @ "v0.6.0"
+  "https://github.com/starpos/lean-np-complete.git" @ "v0.7.0"
 ```
 
 Then run `lake update np-complete` and `import NPComplete` in your modules. Running `lake exe cache
 get` in your package afterwards fetches the prebuilt Mathlib files. Your package should use the same
-Lean toolchain as this library (`lean-toolchain`, currently `v4.35.0`) and, if it also requires
-Mathlib directly, the same Mathlib revision (currently `v4.35.0`), because a Lake workspace uses one
+Lean toolchain as this library (`lean-toolchain`, currently `v4.36.0`) and, if it also requires
+Mathlib directly, the same Mathlib revision (currently `v4.36.0`), because a Lake workspace uses one
 revision of each package.
 
 ### 1.3 Relationship to CSLib
@@ -154,11 +154,13 @@ length.
 register 3, and the paired-input length in register 0. It makes each bit readable from the
 corresponding base; the witness region is specified with `getD` through `max x.length w.length`,
 so a shorter `w` is zero-filled. The contract guarantees `100 ≤ τ 5 < τ 1`: the witness base
-(`τ 5`) is at least 100 and below the instance base (`τ 1`), leaving registers 0 through 99 free for
-callers' own control band without colliding with either published region. These are workspace and
-ordering guarantees, not a placement formula. The frame preserves each cell `r` with `5 < r ≤ input
-length` and each cell above `pairPreludeBound`. The prelude uses registers 1–5, and cells above the
-input length but at or below `pairPreludeBound` are not generally preserved. The SAT and 3SAT
+(`τ 5`) is at least 100 and below the instance base (`τ 1`). These are workspace and ordering
+guarantees, not exact locations. After the prelude, reusing registers 0–99 cannot overwrite either
+published bit region, but save any lengths or bases you still need before overwriting registers 0,
+1, 3, or 5. The frame guarantees that cells `r` with `5 < r ≤` the paired-input length, and cells
+above `pairPreludeBound` evaluated at that length, have the same values before and after the
+prelude. The prelude uses registers 1–5, and cells above the input length but at or below
+`pairPreludeBound` are not generally preserved. The SAT and 3SAT
 verifier wirings are examples of this composition.
 
 ### 4.2 `NPHard`
@@ -219,9 +221,7 @@ compatibility guarantee.
   `ProgramBoundedIn` imposes no constraint on `scanList` or `lookup`; `ScanFree` excludes them.
   The pair-prelude contract (`pairPreludeProg`, `pairPreludeBound`, `PairPreludeSpec`,
   `ScanFree_pairPreludeProg`, `pairPreludeProg_runs`) for splitting BoundedWhile verifier inputs is
-  also construction API. It guarantees `100 ≤ τ 5 < τ 1`: the witness base is at least 100 and
-  below the instance base, leaving registers 0 through 99 free for caller control. This is a
-  workspace and ordering guarantee, not a placement formula. Declarations whose types mention
+  also construction API; Section 4.1 describes what it guarantees. Declarations whose types mention
   RAM-layer predicates, along with the `WritesIn` family, are not stable.
   The `BitCostRAM` types (`RAM` `Instruction` `Bank`) and operations (`bitLen` `run`) used in
   compiled operand bounds are also construction API. Ordinary users do not need to handle
@@ -249,12 +249,12 @@ needed.
 | Entry point | Conclusion |
 | --- | --- |
 | `InP.of_boundedWhileDecider` | `InP ea L` from `BoundedWhileDecider ea (fun _ => True) L` |
-| `InNP.of_bounded_while_verifier` | `InNP enc L` from a certificate length bound and a `BoundedWhileDecider` on `pairBits (enc x) w` |
+| `InNP.of_bounded_while_verifier` | `InNP enc L` from a polynomial certificate-length bound `p`, a `BoundedWhileDecider` for `R x w` on all pairs encoded by `pairBits (enc x) w`, and `hspec` proving `L x ↔ ∃ w, w.length ≤ p.eval (enc x).length ∧ R x w` for every `x` |
 | `PolyTimeReduction.of_forwardBitProducer` | TM0 `PolyTimeReduction` from a program that leaves the output bits in its final store |
 | `TM0ComputableInPolyTime.of_forwardBitProducer` | The same, as computability before forming a `PolyTimeReduction` |
 | `BoundedWhileDecider.ofBounds` | For producers: defines the decided predicate from the program's output and requires only cost and operand-bound proofs |
 | `NPHard.of_threeSAT` / `NPComplete.of_threeSAT` (stable) | `NPHard` / `NPComplete` from a reduction from 3SAT (and `InNP`) |
-| `RAMToTM.seqDecider` | A `BoundedWhileDecider` on the source promise, from a scan-free program that produces the canonical target input and a decider for the target promise |
+| `RAMToTM.seqDecider` | A `BoundedWhileDecider` for the source promise, given a scan-free producer and a target-promise decider. On source-promise inputs, the producer must leave exactly the canonical target store; `f x` must satisfy the target promise, and `f` must preserve and reflect language membership. The producer needs a positive `ProgramBoundedIn` bound at least as large as the source encoding length, with polynomial bit width, plus polynomial bounds on producer cost and target encoding length |
 
 For constructing verifiers and reduction producers, these construction-layer tools help discharge
 resource and store obligations:
@@ -273,7 +273,7 @@ resource and store obligations:
   correctness proofs.
 - `RAMToTM.readUnaryProgAtL` reads unary data with initialized counters, and
   `SAT.decodeLiteralValueProgramAtL` reads an encoded literal's value; both take the registers as
-  roles of a `RegLayout`. `decodeUnaryProgAt` is the lower-level reader.
+  roles of a `RegLayout`. `RAMToTM.decodeUnaryProgAt` remains a lower-level construction API.
 - `RAMToTM.writeUnaryProgAtL` writes a unary encoding at a cursor, with correctness, frame and
   resource bounds stated over the roles of a `RegLayout`.
 - `RAMToTM.periodicCounterProgL` advances a counter and a bounded phase, with correctness, frame
@@ -317,6 +317,13 @@ A reduction producer assigns jobs to registers and memory cells.  In the naive s
 number appears in the program bodies, in the stage contracts and in the frame proofs, so one
 number change breaks everything at once.  The stage-contract layer keeps every number in one
 place, and a stage's neighbours work from its contract without opening its program.
+
+Stage contracts are optional; the external usage example below uses the high-level entry points
+without them. To compose reusable stages, define a `RegLayout`, give each `LayoutStage` a `Foot`
+and `LayoutFact` pre- and postconditions, then use `LayoutStage.seq` to compose stages and
+`LayoutStage.frame` to carry a fact whose footprint is disjoint from the stage's.
+[`NPComplete/Test/StageBundleExample.lean`](NPComplete/Test/StageBundleExample.lean) is a small
+complete construction that passes the stage checker described below.
 
 **Vocabulary.**  A *role type* is an inductive type listing the jobs registers do in the
 construction.  A *register layout* `RegLayout Role` embeds the roles into registers below `top`, so
@@ -563,8 +570,9 @@ demote tagged declarations; it may rewrite proofs, correct documentation, or cha
 declarations.
 
 A change to the Lean version (including a patch version) or the Mathlib revision raises the minor
-version, both before and after 1.0. Such a release contains no other changes except those required
-by the Mathlib update; API changes or additions are released separately without a toolchain change.
+version, both before and after 1.0. A toolchain release may include documentation updates and
+changes required by the Lean or Mathlib update. Unrelated API changes and additions are released
+separately, without a toolchain change.
 This matters because a Lake workspace uses only one revision of each package, so a toolchain update
 can break downstream builds.
 
@@ -577,6 +585,7 @@ with `rev`.
 | `v0.4.0` | `v4.35.0` | `v4.35.0` |
 | `v0.5.0` | `v4.35.0` | `v4.35.0` |
 | `v0.6.0` | `v4.35.0` | `v4.35.0` |
+| `v0.7.0` | `v4.36.0` | `v4.36.0` |
 
 Version 0.4.0 adds construction entry points and moves some declarations to namespaces matching
 their subjects. Their former internal names remain as aliases, but internal names are outside the
@@ -596,6 +605,13 @@ unfolding the wrappers. The two lemmas `forwardCopyProg_correct_bitInputStore` a
 facts about `bitInputStore` and the layout and bound hypotheses they require. No existing stable
 declaration was removed or changed; see "Meaning of stable definitions" below for which unfoldings
 the compatibility promise covers.
+
+Version 0.7.0 updates Lean and Mathlib to `v4.36.0` and makes the source changes required by that
+update; it also updates this README.
+Mathlib now defines `Set` as a structure, so a predicate is no longer accepted where a `Set` is
+expected: write `{r | p r}` instead of `fun r => p r`, for example for the footprint of a
+`StageSpec`. The construction lemma `StageSpec.decodeUnaryAt` now writes its footprint this way.
+No stable declaration changed.
 
 **Meaning of stable definitions.** For stable recursive definitions, including mutually recursive
 ones, rely on the named `@[stable_api]` equation lemmas. Generated equations and the form exposed
@@ -649,7 +665,10 @@ modules and witnesses not reachable from `NPComplete`. Build both targets for fu
 `NPComplete.Extra` also checks the API layers (`NPComplete/Test/`). It pins the types of stable
 declarations with `#guard_msgs` (`StableApi.lean`) and checks that the statements of tagged
 declarations do not refer to internal declarations (`ApiLayers.lean`; `ApiLayersNegative.lean`
-confirms that the check detects violations). A change to the type of a stable declaration
+confirms that the check detects violations). Among library declarations, stable statements may
+refer only to stable declarations, and construction statements may refer to stable or
+construction declarations. This check is separate from the opt-in `#check_stage_discipline`
+command. A change to the type of a stable declaration
 therefore breaks the build.
 
 `scripts/check_importer_tests.sh` checks that `import NPComplete` behaves as described in Section 6
