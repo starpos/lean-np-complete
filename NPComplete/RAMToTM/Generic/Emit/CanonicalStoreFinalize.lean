@@ -37,7 +37,7 @@ This module provides address-independent pieces needed for that finalization:
 dynamic control-cell primitives (`ctlAddr`, `ctlCell`, `ctlAssign`) and a generic
 range-zeroing loop (`zeroRangeProg`). The finalization concludes with the cell-by-cell criterion
 `store_eq_bitInputStore` from `Api.BoundedWhileDecider`. It also defines output emitters for bits, natural
-numbers, lists, natural-number and tuple tables, tagged-entry lists, and row tables, with
+numbers, lists, tagged-entry lists, and row tables, with
 lemmas describing their effects on the store.
 -/
 
@@ -795,90 +795,6 @@ lemma zeroCtlCellsProg_ctl (k : ℕ) (σ : Store) (M : ℕ) (h0 : σ 0 = M) :
     (zeroCtlCellsProg k).eval σ 0 = M :=
   (zeroCtlCellsProg_invariant M k σ h0).1
 
-/-! ## Emitting a contiguous table of naturals in `encodeList` shape
-
-Each scalar table is stored as a contiguous run of `Nat` ids, one cell per entry, at a run-time
-base address held in control cell `tblJ`. `emitNatTableBody` reads the entry the run-time index
-(`idxJ`) currently points to and emits it in unary, then advances the index;
-`emitNatTableProg` resets the index to `0` and wraps the body in `emitListProg`, matching the
-canonical "count, then elements" shape. -/
-
-/-- One iteration: emit the table entry at `tbl + idx` in unary, then advance the index. -/
-def emitNatTableBody (curJ tmpJ tblJ idxJ : ℕ) : Program :=
-  .seq (emitNatProg curJ tmpJ (.regInd (.add (ctlCell tblJ) (ctlCell idxJ))))
-    (ctlAssign idxJ (.add (ctlCell idxJ) (.const 1)))
-
-/-- Emit a contiguous table of naturals in `encodeList` shape: the entry count in unary,
-    then each entry in unary. -/
-def emitNatTableProg (curJ tmpJ cntJ tblJ idxJ : ℕ) : Program :=
-  .seq (ctlAssign idxJ (.const 0))
-    (emitListProg curJ tmpJ cntJ (emitNatTableBody curJ tmpJ tblJ idxJ))
-
-/-- Bundled correctness of one `emitNatTableBody` iteration: reading the table entry at
-    `tbl + idx` (held via control cells `tblJ`/`idxJ`), emitting it in unary at the output
-    cursor, then advancing `idxJ` to `idx + 1`. `hsepIdx`/`hsepTbl` keep the emitted window
-    away from the two control cells the *next* iteration still needs to read correctly
-    (`tmpJ`'s staging cell needs no such bound: nothing outside this one iteration ever reads
-    it again). -/
-lemma emitNatTableBody_eval_state (curJ tmpJ tblJ idxJ M cur tbl idx v : ℕ) (σ : Store)
-    (hc1 : 1 ≤ curJ) (hc2 : 1 ≤ tmpJ)
-    (hct : curJ ≠ tmpJ) (hcb : curJ ≠ tblJ) (hci : curJ ≠ idxJ)
-    (htb : tmpJ ≠ tblJ) (hti : tmpJ ≠ idxJ) (hbi : tblJ ≠ idxJ)
-    (hM : σ 0 = M) (hcur : σ (M + curJ) = cur) (hcur1 : 1 ≤ cur)
-    (htblCell : σ (M + tblJ) = tbl) (hidxCell : σ (M + idxJ) = idx)
-    (hentry : σ (tbl + idx) = v)
-    (hsep : cur + v < M + curJ)
-    (hsepIdx : cur + v + 1 ≤ M + idxJ) (hsepTbl : cur + v + 1 ≤ M + tblJ) :
-    BitsAt ((emitNatTableBody curJ tmpJ tblJ idxJ).eval σ) cur (encodeNat v) ∧
-    ((emitNatTableBody curJ tmpJ tblJ idxJ).eval σ) (M + curJ) = cur + v + 1 ∧
-    ((emitNatTableBody curJ tmpJ tblJ idxJ).eval σ) 0 = M ∧
-    ((emitNatTableBody curJ tmpJ tblJ idxJ).eval σ) (M + idxJ) = idx + 1 ∧
-    ((emitNatTableBody curJ tmpJ tblJ idxJ).eval σ) (M + tblJ) = tbl ∧
-    (∀ r, r ≠ M + curJ → r ≠ M + tmpJ → r ≠ M + idxJ →
-      (r < cur ∨ cur + v + 1 ≤ r) →
-      ((emitNatTableBody curJ tmpJ tblJ idxJ).eval σ) r = σ r) := by
-  have heval : (Expr.regInd (Expr.add (ctlCell tblJ) (ctlCell idxJ))).eval σ = v := by
-    have h1 : (Expr.regInd (Expr.add (ctlCell tblJ) (ctlCell idxJ))).eval σ
-        = σ (σ (σ 0 + tblJ) + σ (σ 0 + idxJ)) := by
-      simp [Expr.eval, ctlCell_eval]
-    rw [h1, hM, htblCell, hidxCell]
-    exact hentry
-  have hsep' : cur + (Expr.regInd (Expr.add (ctlCell tblJ) (ctlCell idxJ))).eval σ < M + curJ := by
-    rw [heval]; exact hsep
-  obtain ⟨hbits, hcursor, hframe, hctl⟩ := emitNatProg_eval_state curJ tmpJ M cur
-    (Expr.regInd (Expr.add (ctlCell tblJ) (ctlCell idxJ))) σ hc1 hc2 hct hM hcur hcur1 hsep'
-  rw [heval] at hbits hcursor hframe
-  set σ1 := (emitNatProg curJ tmpJ (Expr.regInd (Expr.add (ctlCell tblJ) (ctlCell idxJ)))).eval σ
-    with hσ1def
-  have hσ1idx : σ1 (M + idxJ) = idx := by
-    rw [hframe (M + idxJ) (by omega) (by omega) (Or.inr hsepIdx), hidxCell]
-  have hσ1tbl : σ1 (M + tblJ) = tbl := by
-    rw [hframe (M + tblJ) (by omega) (by omega) (Or.inr hsepTbl), htblCell]
-  have haddr : (ctlAddr idxJ).eval σ1 = M + idxJ := by rw [ctlAddr_eval, hctl]
-  have hAeval : (ctlAssign idxJ (Expr.add (ctlCell idxJ) (Expr.const 1))).eval σ1 =
-      writeReg σ1 (M + idxJ) (idx + 1) := by
-    unfold ctlAssign
-    rw [eval_assignInd, haddr]
-    have hval : (Expr.add (ctlCell idxJ) (Expr.const 1)).eval σ1 = idx + 1 := by
-      simp [Expr.eval, ctlCell_eval, hctl, hσ1idx]
-    rw [hval]
-  have hntop : (emitNatTableBody curJ tmpJ tblJ idxJ).eval σ = writeReg σ1 (M + idxJ) (idx + 1) := by
-    unfold emitNatTableBody
-    rw [eval_seq, ← hσ1def, hAeval]
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩
-  · rw [hntop]
-    apply bitsAt_of_frame σ1 _ cur (encodeNat v) hbits
-    intro r hr1 hr2
-    rw [encodeNat_length] at hr2
-    exact writeReg_diff σ1 (M + idxJ) (idx + 1) r (by omega)
-  · rw [hntop, writeReg_diff σ1 (M + idxJ) (idx + 1) (M + curJ) (by omega), hcursor]
-  · rw [hntop, writeReg_diff σ1 (M + idxJ) (idx + 1) 0 (by omega), hctl]
-  · rw [hntop, writeReg_same]
-  · rw [hntop, writeReg_diff σ1 (M + idxJ) (idx + 1) (M + tblJ) (by omega), hσ1tbl]
-  · intro r hr1 hr2 hr3 hrange
-    rw [hntop, writeReg_diff σ1 (M + idxJ) (idx + 1) r (by omega)]
-    exact hframe r hr1 hr2 hrange
-
 /-- Splitting `List.range n`'s `flatMap` length at a cut point `m ≤ n`: the prefix `[0, m)` and
     the suffix `[m, n)` account for the whole length between them. Lets a per-iteration cursor
     bound (`cur + (prefix so far).length`) be compared against a *global* length bound (`cur +
@@ -895,655 +811,13 @@ lemma flatMap_range_length_split (f : ℕ → Bits) (n m : ℕ) (hm : m ≤ n) :
     rwa [heq] at h
   rw [← happ, List.flatMap_append, List.length_append]
 
-/-! ## `emitNatTableProg`'s per-iteration loop invariant
-
-`emitNatTableProg`'s per-element loop (`emitListProg`'s `forN`, run over `emitNatTableBody`)
-needs an invariant threaded through `emit_loop_flatMap`/`emitListProg_eval_state`'s generic `Inv`
-parameter. `EmitNatTableInv m τ` pins the cursor cell to its *exact* value (`cur0` plus the
-length of everything emitted for entries `< m`) rather than merely bounding it, so every
-separation fact a per-iteration step needs can be read off a single global length bound
-(`hsepFull` and friends, via `flatMap_range_length_split`) instead of re-derived by induction. -/
-
-/-- Invariant for `emitNatTableProg`'s element loop after `m` entries have been emitted from a
-    loop that started at cursor `cur0`: the index and base-address control cells still hold `m`
-    and `tbl`, the table's own data is untouched, and the cursor sits exactly `m` entries past
-    `cur0`. -/
-def EmitNatTableInv (curJ tblJ idxJ M cur0 tbl n : ℕ) (g : ℕ → ℕ) (m : ℕ) (τ : Store) : Prop :=
-  τ (M + idxJ) = m ∧ τ (M + tblJ) = tbl ∧
-  (∀ q, q < n → τ (tbl + q) = g q) ∧
-  τ (M + curJ) = cur0 + ((List.range m).flatMap (fun k => encodeNat (g k))).length
-
-/-- The per-iteration correctness `emitListProg_eval_state`/`emit_loop_flatMap` need from
-    `emitNatTableBody`, under `EmitNatTableInv`. The four separation bounds (`hsepFull` through
-    `hsepTblAll`) all compare `cur0 + (the whole table's encoded length)` against a control-cell
-    wall, per the module's convention that scratch storage (here, the table region
-    `[tbl, tbl + n)`) sits above every control cell the finalize phase uses; `hloCur`/`hloTmp`/
-    `hloIdx` place the table strictly beyond those same three control cells (never written by
-    this body, but read again by later iterations, so they must survive every entry's emission —
-    together with `hsepIdxAll` this already forces the table region itself past the write
-    window, so no separate "table data" bound is needed). -/
-lemma emitNatTableProg_hbody (curJ tmpJ tblJ idxJ M cur0 tbl n : ℕ) (g : ℕ → ℕ)
-    (hc1 : 1 ≤ curJ) (hc2 : 1 ≤ tmpJ)
-    (hct : curJ ≠ tmpJ) (hcb : curJ ≠ tblJ) (hci : curJ ≠ idxJ)
-    (htb : tmpJ ≠ tblJ) (hti : tmpJ ≠ idxJ) (hbi : tblJ ≠ idxJ)
-    (hcur01 : 1 ≤ cur0)
-    (hsepFull : cur0 + ((List.range n).flatMap (fun k => encodeNat (g k))).length ≤ M + curJ)
-    (hsepTmpAll : cur0 + ((List.range n).flatMap (fun k => encodeNat (g k))).length ≤ M + tmpJ)
-    (hsepIdxAll : cur0 + ((List.range n).flatMap (fun k => encodeNat (g k))).length ≤ M + idxJ)
-    (hsepTblAll : cur0 + ((List.range n).flatMap (fun k => encodeNat (g k))).length ≤ M + tblJ)
-    (hloCur : M + curJ < tbl) (hloTmp : M + tmpJ < tbl) (hloIdx : M + idxJ < tbl) :
-    ∀ m, m < n → ∀ (τ : Store) (cur' : ℕ),
-      EmitNatTableInv curJ tblJ idxJ M cur0 tbl n g m τ → τ 0 = M → τ (M + curJ) = cur' →
-      BitsAt ((emitNatTableBody curJ tmpJ tblJ idxJ).eval τ) cur' (encodeNat (g m)) ∧
-      ((emitNatTableBody curJ tmpJ tblJ idxJ).eval τ) (M + curJ) = cur' + (encodeNat (g m)).length ∧
-      ((emitNatTableBody curJ tmpJ tblJ idxJ).eval τ) 0 = M ∧
-      (∀ r, r < cur' → r ≠ M + curJ →
-        (emitNatTableBody curJ tmpJ tblJ idxJ).eval τ r = τ r) ∧
-      EmitNatTableInv curJ tblJ idxJ M cur0 tbl n g (m + 1)
-        ((emitNatTableBody curJ tmpJ tblJ idxJ).eval τ) := by
-  intro m hmn τ cur' hInv hM hcur'
-  obtain ⟨hidxCell, htblCell, htable, hcurpin⟩ := hInv
-  have hkey : cur' + (encodeNat (g m)).length
-      ≤ cur0 + ((List.range n).flatMap (fun k => encodeNat (g k))).length := by
-    have hsplit := flatMap_range_length_split (fun k => encodeNat (g k)) n m (le_of_lt hmn)
-    have hnm : n - m = (n - m - 1) + 1 := by omega
-    have hrsplit : List.range' m (n - m) = m :: List.range' (m + 1) (n - m - 1) := by
-      conv_lhs => rw [hnm]
-      rw [List.range'_succ]
-    have hlen_remaining : ((List.range' m (n - m)).flatMap (fun k => encodeNat (g k))).length
-        = (encodeNat (g m)).length
-          + ((List.range' (m + 1) (n - m - 1)).flatMap (fun k => encodeNat (g k))).length := by
-      rw [hrsplit, List.flatMap_cons, List.length_append]
-    omega
-  rw [encodeNat_length] at hkey
-  have hstep : ((List.range m).flatMap (fun k => encodeNat (g k))).length + (encodeNat (g m)).length
-      = ((List.range (m + 1)).flatMap (fun k => encodeNat (g k))).length := by
-    have hsplit2 := flatMap_range_length_split (fun k => encodeNat (g k)) (m + 1) m (by omega)
-    have h1 : (m + 1) - m = 1 := by omega
-    rw [h1, List.range'_one] at hsplit2
-    simpa using hsplit2
-  have hsep_v : cur' + g m < M + curJ := by omega
-  have hsepTmp_v : cur' + g m + 1 ≤ M + tmpJ := by omega
-  have hsepIdx_v : cur' + g m + 1 ≤ M + idxJ := by omega
-  have hsepTbl_v : cur' + g m + 1 ≤ M + tblJ := by omega
-  have hsepData_v : cur' + g m + 1 ≤ tbl := by omega
-  have hcur'1 : 1 ≤ cur' := by omega
-  obtain ⟨hbits, hcursor, hctl0, hidxNew, htblNew, hframe⟩ :=
-    emitNatTableBody_eval_state curJ tmpJ tblJ idxJ M cur' tbl m (g m) τ
-      hc1 hc2 hct hcb hci htb hti hbi hM hcur' hcur'1 htblCell hidxCell (htable m hmn)
-      hsep_v hsepIdx_v hsepTbl_v
-  refine ⟨hbits, ?_, hctl0, ?_⟩
-  · rw [encodeNat_length]; omega
-  · refine ⟨fun r hr1 hr2 => ?_, ⟨hidxNew, htblNew, ?_, ?_⟩⟩
-    · exact hframe r hr2 (by omega) (by omega) (Or.inl hr1)
-    · intro q hq
-      have hne1 : tbl + q ≠ M + curJ := by omega
-      have hne2 : tbl + q ≠ M + tmpJ := by omega
-      have hne3 : tbl + q ≠ M + idxJ := by omega
-      have hrange : cur' + g m + 1 ≤ tbl + q := by omega
-      exact (hframe (tbl + q) hne1 hne2 hne3 (Or.inr hrange)).trans (htable q hq)
-    · have hln := encodeNat_length (g m)
-      omega
-
-/-- Bundled correctness of `emitNatTableProg`: the store after running it holds `encodeNat n ++
-    (List.range n).flatMap (fun k => encodeNat (g k))` at the entry cursor (the same shape
-    `emitListProg_eval_state` gives for a generic table), the cursor has advanced past the whole
-    emission, and cell `0` still holds `M`. Proved by chaining the `idxJ := 0` reset with
-    `emitListProg_eval_state`, instantiated at `emitNatTableProg_hbody` for the per-iteration
-    obligation. -/
-lemma emitNatTableProg_eval_state (curJ tmpJ cntJ tblJ idxJ M cur tbl n : ℕ) (g : ℕ → ℕ)
-    (σ : Store)
-    (hc1 : 1 ≤ curJ) (hc2 : 1 ≤ tmpJ) (hc4 : 1 ≤ idxJ)
-    (hct : curJ ≠ tmpJ) (hcc : cntJ ≠ curJ) (hcnt2 : cntJ ≠ tmpJ)
-    (hcb : curJ ≠ tblJ) (hci : curJ ≠ idxJ)
-    (htb : tmpJ ≠ tblJ) (hti : tmpJ ≠ idxJ) (hbi : tblJ ≠ idxJ) (hcnti : cntJ ≠ idxJ)
-    (hM : σ 0 = M) (hcur : σ (M + curJ) = cur) (hcur1 : 1 ≤ cur)
-    (hcnt : σ (M + cntJ) = n) (htbl : σ (M + tblJ) = tbl)
-    (htable : ∀ q, q < n → σ (tbl + q) = g q)
-    (hsepCnt : cur + n + 1 ≤ M + cntJ)
-    (hsepFull : cur + n + 1 + ((List.range n).flatMap (fun k => encodeNat (g k))).length
-      ≤ M + curJ)
-    (hsepTmpAll : cur + n + 1 + ((List.range n).flatMap (fun k => encodeNat (g k))).length
-      ≤ M + tmpJ)
-    (hsepIdxAll : cur + n + 1 + ((List.range n).flatMap (fun k => encodeNat (g k))).length
-      ≤ M + idxJ)
-    (hsepTblAll : cur + n + 1 + ((List.range n).flatMap (fun k => encodeNat (g k))).length
-      ≤ M + tblJ)
-    (hloCur : M + curJ < tbl) (hloTmp : M + tmpJ < tbl) (hloIdx : M + idxJ < tbl) :
-    BitsAt ((emitNatTableProg curJ tmpJ cntJ tblJ idxJ).eval σ) cur
-      (encodeNat n ++ (List.range n).flatMap (fun k => encodeNat (g k))) ∧
-    ((emitNatTableProg curJ tmpJ cntJ tblJ idxJ).eval σ) (M + curJ)
-      = cur + n + 1 + ((List.range n).flatMap (fun k => encodeNat (g k))).length ∧
-    ((emitNatTableProg curJ tmpJ cntJ tblJ idxJ).eval σ) 0 = M := by
-  have hσ'0 : (ctlAssign idxJ (Expr.const 0)).eval σ 0 = M := by
-    rw [ctlAssign_zero idxJ (Expr.const 0) σ hc4, hM]
-  have hσ'cur : (ctlAssign idxJ (Expr.const 0)).eval σ (M + curJ) = cur := by
-    rw [ctlAssign_eval_diff idxJ (Expr.const 0) σ (M + curJ) (by omega), hcur]
-  have hσ'cnt : (ctlAssign idxJ (Expr.const 0)).eval σ (M + cntJ) = n := by
-    rw [ctlAssign_eval_diff idxJ (Expr.const 0) σ (M + cntJ) (by omega), hcnt]
-  have hσ'tbl : (ctlAssign idxJ (Expr.const 0)).eval σ (M + tblJ) = tbl := by
-    rw [ctlAssign_eval_diff idxJ (Expr.const 0) σ (M + tblJ) (by omega), htbl]
-  have hσ'idx : (ctlAssign idxJ (Expr.const 0)).eval σ (M + idxJ) = 0 := by
-    have h := ctlAssign_eval_same idxJ (Expr.const 0) σ
-    rw [hM] at h
-    simpa [Expr.eval] using h
-  have hσ'table : ∀ q, q < n → (ctlAssign idxJ (Expr.const 0)).eval σ (tbl + q) = g q := by
-    intro q hq
-    rw [ctlAssign_eval_diff idxJ (Expr.const 0) σ (tbl + q) (by omega), htable q hq]
-  set σ' := (ctlAssign idxJ (Expr.const 0)).eval σ with hσ'def
-  have hcntEval : (ctlCell cntJ).eval σ' = n := by rw [ctlCell_eval, hσ'0, hσ'cnt]
-  have hsep'' : cur + (ctlCell cntJ).eval σ' < M + curJ := by rw [hcntEval]; omega
-  obtain ⟨hbits1, hcursor1, hframe1, hctl1⟩ :=
-    emitNatProg_eval_state curJ tmpJ M cur (ctlCell cntJ) σ' hc1 hc2 hct hσ'0 hσ'cur hcur1 hsep''
-  rw [hcntEval] at hbits1 hcursor1 hframe1
-  set σ1 := (emitNatProg curJ tmpJ (ctlCell cntJ)).eval σ' with hσ1def
-  have hσ1idx : σ1 (M + idxJ) = 0 := by
-    rw [hframe1 (M + idxJ) (by omega) (by omega) (Or.inr (by omega)), hσ'idx]
-  have hσ1tbl : σ1 (M + tblJ) = tbl := by
-    rw [hframe1 (M + tblJ) (by omega) (by omega) (Or.inr (by omega)), hσ'tbl]
-  have hσ1table : ∀ q, q < n → σ1 (tbl + q) = g q := by
-    intro q hq
-    have hne1 : tbl + q ≠ M + curJ := by omega
-    have hne2 : tbl + q ≠ M + tmpJ := by omega
-    have hrange : cur + n + 1 ≤ tbl + q := by omega
-    rw [hframe1 (tbl + q) hne1 hne2 (Or.inr hrange), hσ'table q hq]
-  have hInv0 : EmitNatTableInv curJ tblJ idxJ M (cur + n + 1) tbl n g 0 σ1 :=
-    ⟨hσ1idx, hσ1tbl, hσ1table, by rw [hcursor1]; simp⟩
-  have hbody := emitNatTableProg_hbody curJ tmpJ tblJ idxJ M (cur + n + 1) tbl n g
-    hc1 hc2 hct hcb hci htb hti hbi (by omega) hsepFull hsepTmpAll hsepIdxAll hsepTblAll
-    hloCur hloTmp hloIdx
-  obtain ⟨hbitsFinal, hcursorFinal, hctlFinal, _⟩ :=
-    emitListProg_eval_state curJ tmpJ cntJ M cur n (emitNatTableBody curJ tmpJ tblJ idxJ)
-      (fun m => encodeNat (g m)) (EmitNatTableInv curJ tblJ idxJ M (cur + n + 1) tbl n g) σ'
-      hc1 hc2 hct hcc hcnt2 hσ'0 hσ'cur hcur1 hσ'cnt hsepCnt hsepFull hbody hInv0
-  have htop : (emitNatTableProg curJ tmpJ cntJ tblJ idxJ).eval σ
-      = (emitListProg curJ tmpJ cntJ (emitNatTableBody curJ tmpJ tblJ idxJ)).eval σ' := by
-    unfold emitNatTableProg
-    rw [eval_seq, ← hσ'def]
-  exact ⟨htop ▸ hbitsFinal, htop ▸ hcursorFinal, htop ▸ hctlFinal⟩
-
-/-! ## Emitting a contiguous table of fixed-width `Nat` tuples
-
-The fixed-width table stores each record as `w = 3` consecutive `Nat`s at
-`tbl + w * idx, …, tbl + w * idx + (w - 1)`, because each record has exactly three fields. This
-is different from the one-`Nat`-per-entry shape `emitNatTableProg` handles.
-`emitNatTupleFieldsFrom` emits fields
-`0, …, k - 1` of one entry by structural recursion on `k`, appending the newest field at the
-*end* of the already-built program (mirroring `List.range_succ`'s right-append shape) so the
-emission order matches the declarative `(List.range w).flatMap` shape field-by-field;
-`emitNatTupleFields` instantiates it at `k := w`.
-`emitNatTupleBody`/`emitNatTupleTableProg` then wrap it exactly as `emitNatTableBody`/
-`emitNatTableProg` wrap `emitNatProg`, advancing the index once per entry. -/
-
-/-- Emit fields `0, …, k - 1` of the width-`w` entry at `tbl + w * idx` (in that order), where
-    `tbl`/`idx`/`w` are all read from control cells (`w` compile-time, `tbl`/`idx` run-time). The
-    recursion is on `k` alone — `w` stays fixed across the whole call chain — so the `k`-th
-    unfolding appends the field-`k` emitter after everything the `k`-fold recursion already
-    built. -/
-def emitNatTupleFieldsFrom (curJ tmpJ tblJ idxJ w : ℕ) : ℕ → Program
-  | 0 => .skip
-  | k + 1 =>
-    .seq (emitNatTupleFieldsFrom curJ tmpJ tblJ idxJ w k)
-      (emitNatProg curJ tmpJ
-        (.regInd (.add (.add (ctlCell tblJ) (.mul (.const w) (ctlCell idxJ))) (.const k))))
-
-/-- Emit all `w` fields of one entry, in order `0, …, w - 1`. -/
-def emitNatTupleFields (curJ tmpJ tblJ idxJ w : ℕ) : Program :=
-  emitNatTupleFieldsFrom curJ tmpJ tblJ idxJ w w
-
-/-- One iteration: emit every field of the table entry at `tbl + w * idx` in unary, then advance
-    the index. -/
-def emitNatTupleBody (curJ tmpJ tblJ idxJ w : ℕ) : Program :=
-  .seq (emitNatTupleFields curJ tmpJ tblJ idxJ w)
-    (ctlAssign idxJ (.add (ctlCell idxJ) (.const 1)))
-
-/-- Emit a contiguous table of width-`w` `Nat` tuples in `encodeList` shape: the entry count in
-    unary, then each entry's `w` fields in unary. -/
-def emitNatTupleTableProg (curJ tmpJ cntJ tblJ idxJ w : ℕ) : Program :=
-  .seq (ctlAssign idxJ (.const 0))
-    (emitListProg curJ tmpJ cntJ (emitNatTupleBody curJ tmpJ tblJ idxJ w))
-
-lemma emitNatTupleFieldsFrom_zero (curJ tmpJ tblJ idxJ w : ℕ) :
-    emitNatTupleFieldsFrom curJ tmpJ tblJ idxJ w 0 = Program.skip := rfl
-
-lemma emitNatTupleFieldsFrom_succ (curJ tmpJ tblJ idxJ w k : ℕ) :
-    emitNatTupleFieldsFrom curJ tmpJ tblJ idxJ w (k + 1) =
-      .seq (emitNatTupleFieldsFrom curJ tmpJ tblJ idxJ w k)
-        (emitNatProg curJ tmpJ
-          (.regInd (.add (.add (ctlCell tblJ) (.mul (.const w) (ctlCell idxJ))) (.const k)))) :=
-  rfl
-
-/-- One step of `emitNatTupleFieldsFrom_eval_state`'s induction: given the bundled correctness of
-    the first `k` fields (`hbitsK` through `hframeK`) and the `(k + 1)`-level table and separation
-    hypotheses, derive the bundled correctness at `k + 1` by running the field-`k` emitter
-    (`emitNatProg`) on the `k`-field store. `hloCur`/`hloTmp` place the field-`k` address
-    `tbl + w * q + k` past every control cell this step reads or writes, so no separate `idxJ`-side
-    table bound is needed. -/
-lemma emitNatTupleFieldsFrom_step (curJ tmpJ tblJ idxJ M tbl w q : ℕ) (g : ℕ → ℕ → ℕ)
-    (hc1 : 1 ≤ curJ) (hc2 : 1 ≤ tmpJ) (hct : curJ ≠ tmpJ)
-    (hcb : curJ ≠ tblJ) (hci : curJ ≠ idxJ) (htb : tmpJ ≠ tblJ) (hti : tmpJ ≠ idxJ)
-    (hloCur : M + curJ < tbl) (hloTmp : M + tmpJ < tbl)
-    (k cur : ℕ) (σ : Store) (hcur1 : 1 ≤ cur)
-    (htable : ∀ t, t < k + 1 → σ (tbl + w * q + t) = g q t)
-    (hsep : cur + ((List.range (k + 1)).flatMap (fun t => encodeNat (g q t))).length < M + curJ)
-    (hsepTmp : cur + ((List.range (k + 1)).flatMap (fun t => encodeNat (g q t))).length
-      ≤ M + tmpJ)
-    (hsepIdx : cur + ((List.range (k + 1)).flatMap (fun t => encodeNat (g q t))).length
-      ≤ M + idxJ)
-    (hsepTbl : cur + ((List.range (k + 1)).flatMap (fun t => encodeNat (g q t))).length
-      ≤ M + tblJ)
-    (hbitsK : BitsAt ((emitNatTupleFieldsFrom curJ tmpJ tblJ idxJ w k).eval σ) cur
-      ((List.range k).flatMap (fun t => encodeNat (g q t))))
-    (hcursorK : ((emitNatTupleFieldsFrom curJ tmpJ tblJ idxJ w k).eval σ) (M + curJ)
-      = cur + ((List.range k).flatMap (fun t => encodeNat (g q t))).length)
-    (h0K : ((emitNatTupleFieldsFrom curJ tmpJ tblJ idxJ w k).eval σ) 0 = M)
-    (hidxK : ((emitNatTupleFieldsFrom curJ tmpJ tblJ idxJ w k).eval σ) (M + idxJ) = q)
-    (htblK : ((emitNatTupleFieldsFrom curJ tmpJ tblJ idxJ w k).eval σ) (M + tblJ) = tbl)
-    (hframeK : ∀ r, r ≠ M + curJ → r ≠ M + tmpJ →
-      (r < cur ∨ cur + ((List.range k).flatMap (fun t => encodeNat (g q t))).length ≤ r) →
-      ((emitNatTupleFieldsFrom curJ tmpJ tblJ idxJ w k).eval σ) r = σ r) :
-    BitsAt ((emitNatTupleFieldsFrom curJ tmpJ tblJ idxJ w (k + 1)).eval σ) cur
-      ((List.range (k + 1)).flatMap (fun t => encodeNat (g q t))) ∧
-    ((emitNatTupleFieldsFrom curJ tmpJ tblJ idxJ w (k + 1)).eval σ) (M + curJ)
-      = cur + ((List.range (k + 1)).flatMap (fun t => encodeNat (g q t))).length ∧
-    ((emitNatTupleFieldsFrom curJ tmpJ tblJ idxJ w (k + 1)).eval σ) 0 = M ∧
-    ((emitNatTupleFieldsFrom curJ tmpJ tblJ idxJ w (k + 1)).eval σ) (M + idxJ) = q ∧
-    ((emitNatTupleFieldsFrom curJ tmpJ tblJ idxJ w (k + 1)).eval σ) (M + tblJ) = tbl ∧
-    (∀ r, r ≠ M + curJ → r ≠ M + tmpJ →
-      (r < cur ∨ cur + ((List.range (k + 1)).flatMap (fun t => encodeNat (g q t))).length ≤ r) →
-      ((emitNatTupleFieldsFrom curJ tmpJ tblJ idxJ w (k + 1)).eval σ) r = σ r) := by
-  have hstepList : (List.range (k + 1)).flatMap (fun t => encodeNat (g q t))
-      = (List.range k).flatMap (fun t => encodeNat (g q t)) ++ encodeNat (g q k) := by
-    rw [List.range_succ, List.flatMap_append]
-    simp
-  have hlenStep : ((List.range (k + 1)).flatMap (fun t => encodeNat (g q t))).length
-      = ((List.range k).flatMap (fun t => encodeNat (g q t))).length + g q k + 1 := by
-    rw [hstepList, List.length_append, encodeNat_length]
-    omega
-  set σK := (emitNatTupleFieldsFrom curJ tmpJ tblJ idxJ w k).eval σ with hσKdef
-  have hsep_v : cur + ((List.range k).flatMap (fun t => encodeNat (g q t))).length
-      + g q k < M + curJ := by omega
-  have hsepTmp_v : cur + ((List.range k).flatMap (fun t => encodeNat (g q t))).length
-      + g q k + 1 ≤ M + tmpJ := by omega
-  have hsepIdx_v : cur + ((List.range k).flatMap (fun t => encodeNat (g q t))).length
-      + g q k + 1 ≤ M + idxJ := by omega
-  have hsepTbl_v : cur + ((List.range k).flatMap (fun t => encodeNat (g q t))).length
-      + g q k + 1 ≤ M + tblJ := by omega
-  have hkAddr_ge : cur + ((List.range k).flatMap (fun t => encodeNat (g q t))).length
-      ≤ tbl + w * q + k := by omega
-  have hfieldCurNe : tbl + w * q + k ≠ M + curJ := by omega
-  have hfieldTmpNe : tbl + w * q + k ≠ M + tmpJ := by omega
-  have hfieldVal : σK (tbl + w * q + k) = g q k := by
-    rw [hframeK (tbl + w * q + k) hfieldCurNe hfieldTmpNe (Or.inr hkAddr_ge)]
-    exact htable k (by omega)
-  have haddrEval : (Expr.regInd (Expr.add (Expr.add (ctlCell tblJ)
-      (Expr.mul (Expr.const w) (ctlCell idxJ))) (Expr.const k))).eval σK = g q k := by
-    have h1 : (Expr.regInd (Expr.add (Expr.add (ctlCell tblJ)
-        (Expr.mul (Expr.const w) (ctlCell idxJ))) (Expr.const k))).eval σK
-        = σK (σK (σK 0 + tblJ) + w * σK (σK 0 + idxJ) + k) := by
-      simp [Expr.eval, ctlCell_eval]
-    rw [h1, h0K, htblK, hidxK]
-    exact hfieldVal
-  have hcurK1 : 1 ≤ cur + ((List.range k).flatMap (fun t => encodeNat (g q t))).length := by
-    omega
-  have hsepV : cur + ((List.range k).flatMap (fun t => encodeNat (g q t))).length +
-      (Expr.regInd (Expr.add (Expr.add (ctlCell tblJ)
-        (Expr.mul (Expr.const w) (ctlCell idxJ))) (Expr.const k))).eval σK < M + curJ := by
-    rw [haddrEval]; exact hsep_v
-  obtain ⟨hbitsField, hcursorField, hframeField, hctlField⟩ :=
-    emitNatProg_eval_state curJ tmpJ M
-      (cur + ((List.range k).flatMap (fun t => encodeNat (g q t))).length)
-      (Expr.regInd (Expr.add (Expr.add (ctlCell tblJ)
-        (Expr.mul (Expr.const w) (ctlCell idxJ))) (Expr.const k))) σK
-      hc1 hc2 hct h0K hcursorK hcurK1 hsepV
-  rw [haddrEval] at hbitsField hcursorField hframeField
-  have htop : (emitNatTupleFieldsFrom curJ tmpJ tblJ idxJ w (k + 1)).eval σ
-      = (emitNatProg curJ tmpJ (Expr.regInd (Expr.add (Expr.add (ctlCell tblJ)
-          (Expr.mul (Expr.const w) (ctlCell idxJ))) (Expr.const k)))).eval σK := by
-    rw [emitNatTupleFieldsFrom_succ, eval_seq, ← hσKdef]
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩
-  · rw [htop, hstepList, bitsAt_append]
-    refine ⟨?_, hbitsField⟩
-    apply bitsAt_of_frame σK _ cur ((List.range k).flatMap (fun t => encodeNat (g q t))) hbitsK
-    intro r hr1 hr2
-    exact hframeField r (by omega) (by omega) (Or.inl hr2)
-  · rw [htop, hcursorField, hlenStep]; omega
-  · rw [htop]; exact hctlField
-  · rw [htop, hframeField (M + idxJ) (by omega) (by omega) (Or.inr hsepIdx_v), hidxK]
-  · rw [htop, hframeField (M + tblJ) (by omega) (by omega) (Or.inr hsepTbl_v), htblK]
-  · intro r hrC hrT hrange
-    rw [htop]
-    rcases hrange with hlt | hge
-    · have hlt' : r < cur + ((List.range k).flatMap (fun t => encodeNat (g q t))).length := by
-        omega
-      rw [hframeField r hrC hrT (Or.inl hlt')]
-      exact hframeK r hrC hrT (Or.inl hlt)
-    · have hge' : cur + ((List.range k).flatMap (fun t => encodeNat (g q t))).length
-          + g q k + 1 ≤ r := by omega
-      rw [hframeField r hrC hrT (Or.inr hge')]
-      have hgeK : cur + ((List.range k).flatMap (fun t => encodeNat (g q t))).length ≤ r := by
-        omega
-      exact hframeK r hrC hrT (Or.inr hgeK)
-
-/-- Bundled correctness of `emitNatTupleFieldsFrom` for its first `k` fields (entry `q`, table
-    base `tbl`, field width `w`): the four separation bounds (`hsep` through `hsepTbl`, all
-    against the cumulative length of the `k` fields already spoken for) keep the write region
-    away from the cursor register and both control cells this recursion only *reads*
-    (`idxJ`/`tblJ`); `hloCur`/`hloTmp` additionally place the table region above those same
-    control cells, so a not-yet-emitted field's stored value survives every earlier field's
-    emission (`hfieldVal` in the proof, via `emitNatTupleFieldsFrom_step`). The third such bound
-    (on `idxJ`) is accepted only for symmetry with the callers of this lemma (`hloCur`/`hloTmp`
-    alone already suffice, per `emitNatTupleFieldsFrom_step`'s docstring). Proved by induction on
-    `k`, peeling the newest field off the *end* — the same direction `emitNatTupleFieldsFrom`
-    itself recurses in. -/
-lemma emitNatTupleFieldsFrom_eval_state (curJ tmpJ tblJ idxJ M tbl w q : ℕ) (g : ℕ → ℕ → ℕ)
-    (hc1 : 1 ≤ curJ) (hc2 : 1 ≤ tmpJ) (hct : curJ ≠ tmpJ)
-    (hcb : curJ ≠ tblJ) (hci : curJ ≠ idxJ) (htb : tmpJ ≠ tblJ) (hti : tmpJ ≠ idxJ)
-    (hloCur : M + curJ < tbl) (hloTmp : M + tmpJ < tbl) :
-    ∀ k cur (σ : Store), σ 0 = M → σ (M + curJ) = cur → 1 ≤ cur →
-      σ (M + tblJ) = tbl → σ (M + idxJ) = q →
-      (∀ t, t < k → σ (tbl + w * q + t) = g q t) →
-      cur + ((List.range k).flatMap (fun t => encodeNat (g q t))).length < M + curJ →
-      cur + ((List.range k).flatMap (fun t => encodeNat (g q t))).length ≤ M + tmpJ →
-      cur + ((List.range k).flatMap (fun t => encodeNat (g q t))).length ≤ M + idxJ →
-      cur + ((List.range k).flatMap (fun t => encodeNat (g q t))).length ≤ M + tblJ →
-      BitsAt ((emitNatTupleFieldsFrom curJ tmpJ tblJ idxJ w k).eval σ) cur
-        ((List.range k).flatMap (fun t => encodeNat (g q t))) ∧
-      ((emitNatTupleFieldsFrom curJ tmpJ tblJ idxJ w k).eval σ) (M + curJ)
-        = cur + ((List.range k).flatMap (fun t => encodeNat (g q t))).length ∧
-      ((emitNatTupleFieldsFrom curJ tmpJ tblJ idxJ w k).eval σ) 0 = M ∧
-      ((emitNatTupleFieldsFrom curJ tmpJ tblJ idxJ w k).eval σ) (M + idxJ) = q ∧
-      ((emitNatTupleFieldsFrom curJ tmpJ tblJ idxJ w k).eval σ) (M + tblJ) = tbl ∧
-      (∀ r, r ≠ M + curJ → r ≠ M + tmpJ →
-        (r < cur ∨ cur + ((List.range k).flatMap (fun t => encodeNat (g q t))).length ≤ r) →
-        ((emitNatTupleFieldsFrom curJ tmpJ tblJ idxJ w k).eval σ) r = σ r) := by
-  intro k
-  induction k with
-  | zero =>
-    intro cur σ h0 hcur hcur1 htblCell hidxCell _htable _hsep _hsepTmp _hsepIdx _hsepTbl
-    rw [emitNatTupleFieldsFrom_zero, NPComplete.BoundedWhile.eval_skip]
-    refine ⟨?_, by simpa using hcur, h0, hidxCell, htblCell, fun r _ _ _ => rfl⟩
-    simpa using bitsAt_nil σ cur
-  | succ k ih =>
-    intro cur σ h0 hcur hcur1 htblCell hidxCell htable hsep hsepTmp hsepIdx hsepTbl
-    have hlenStep : ((List.range (k + 1)).flatMap (fun t => encodeNat (g q t))).length
-        = ((List.range k).flatMap (fun t => encodeNat (g q t))).length + g q k + 1 := by
-      have hstepList : (List.range (k + 1)).flatMap (fun t => encodeNat (g q t))
-          = (List.range k).flatMap (fun t => encodeNat (g q t)) ++ encodeNat (g q k) := by
-        rw [List.range_succ, List.flatMap_append]
-        simp
-      rw [hstepList, List.length_append, encodeNat_length]
-      omega
-    have htableK : ∀ t, t < k → σ (tbl + w * q + t) = g q t := fun t ht => htable t (by omega)
-    have hsepK : cur + ((List.range k).flatMap (fun t => encodeNat (g q t))).length
-        < M + curJ := by omega
-    have hsepTmpK : cur + ((List.range k).flatMap (fun t => encodeNat (g q t))).length
-        ≤ M + tmpJ := by omega
-    have hsepIdxK : cur + ((List.range k).flatMap (fun t => encodeNat (g q t))).length
-        ≤ M + idxJ := by omega
-    have hsepTblK : cur + ((List.range k).flatMap (fun t => encodeNat (g q t))).length
-        ≤ M + tblJ := by omega
-    obtain ⟨hbitsK, hcursorK, h0K, hidxK, htblK, hframeK⟩ :=
-      ih cur σ h0 hcur hcur1 htblCell hidxCell htableK hsepK hsepTmpK hsepIdxK hsepTblK
-    exact emitNatTupleFieldsFrom_step curJ tmpJ tblJ idxJ M tbl w q g
-      hc1 hc2 hct hcb hci htb hti hloCur hloTmp k cur σ hcur1
-      htable hsep hsepTmp hsepIdx hsepTbl hbitsK hcursorK h0K hidxK htblK hframeK
-
-/-- Bundled correctness of one `emitNatTupleBody` iteration: reading every field of the
-    width-`w` table entry at `tbl + w * idx` (held via control cells `tblJ`/`idxJ`), emitting
-    them in unary at the output cursor, then advancing `idxJ` to `idx + 1`. Mirrors
-    `emitNatTableBody_eval_state`'s shape exactly, with the single value `v` replaced by the
-    `w`-field length `(List.range w).flatMap (fun t => encodeNat (g idx t))` — the field
-    emission itself is handed off to `emitNatTupleFieldsFrom_eval_state` at `k := w`, and only
-    the trailing index increment is proved directly here. -/
-lemma emitNatTupleBody_eval_state (curJ tmpJ tblJ idxJ M cur tbl w idx : ℕ) (g : ℕ → ℕ → ℕ)
-    (σ : Store)
-    (hc1 : 1 ≤ curJ) (hc2 : 1 ≤ tmpJ)
-    (hct : curJ ≠ tmpJ) (hcb : curJ ≠ tblJ) (hci : curJ ≠ idxJ)
-    (htb : tmpJ ≠ tblJ) (hti : tmpJ ≠ idxJ) (hbi : tblJ ≠ idxJ)
-    (hM : σ 0 = M) (hcur : σ (M + curJ) = cur) (hcur1 : 1 ≤ cur)
-    (htblCell : σ (M + tblJ) = tbl) (hidxCell : σ (M + idxJ) = idx)
-    (hentry : ∀ t, t < w → σ (tbl + w * idx + t) = g idx t)
-    (hsep : cur + ((List.range w).flatMap (fun t => encodeNat (g idx t))).length < M + curJ)
-    (hsepTmp : cur + ((List.range w).flatMap (fun t => encodeNat (g idx t))).length ≤ M + tmpJ)
-    (hsepIdx : cur + ((List.range w).flatMap (fun t => encodeNat (g idx t))).length ≤ M + idxJ)
-    (hsepTbl : cur + ((List.range w).flatMap (fun t => encodeNat (g idx t))).length ≤ M + tblJ)
-    (hloCur : M + curJ < tbl) (hloTmp : M + tmpJ < tbl) :
-    BitsAt ((emitNatTupleBody curJ tmpJ tblJ idxJ w).eval σ) cur
-      ((List.range w).flatMap (fun t => encodeNat (g idx t))) ∧
-    ((emitNatTupleBody curJ tmpJ tblJ idxJ w).eval σ) (M + curJ)
-      = cur + ((List.range w).flatMap (fun t => encodeNat (g idx t))).length ∧
-    ((emitNatTupleBody curJ tmpJ tblJ idxJ w).eval σ) 0 = M ∧
-    ((emitNatTupleBody curJ tmpJ tblJ idxJ w).eval σ) (M + idxJ) = idx + 1 ∧
-    ((emitNatTupleBody curJ tmpJ tblJ idxJ w).eval σ) (M + tblJ) = tbl ∧
-    (∀ r, r ≠ M + curJ → r ≠ M + tmpJ → r ≠ M + idxJ →
-      (r < cur ∨ cur + ((List.range w).flatMap (fun t => encodeNat (g idx t))).length ≤ r) →
-      ((emitNatTupleBody curJ tmpJ tblJ idxJ w).eval σ) r = σ r) := by
-  have hfields : emitNatTupleFields curJ tmpJ tblJ idxJ w
-      = emitNatTupleFieldsFrom curJ tmpJ tblJ idxJ w w := rfl
-  obtain ⟨hbits, hcursor, hctl, hσ1idx, hσ1tbl, hframe⟩ :=
-    emitNatTupleFieldsFrom_eval_state curJ tmpJ tblJ idxJ M tbl w idx g
-      hc1 hc2 hct hcb hci htb hti hloCur hloTmp w cur σ
-      hM hcur hcur1 htblCell hidxCell hentry hsep hsepTmp hsepIdx hsepTbl
-  set σ1 := (emitNatTupleFieldsFrom curJ tmpJ tblJ idxJ w w).eval σ with hσ1def
-  have haddr : (ctlAddr idxJ).eval σ1 = M + idxJ := by rw [ctlAddr_eval, hctl]
-  have hAeval : (ctlAssign idxJ (Expr.add (ctlCell idxJ) (Expr.const 1))).eval σ1 =
-      writeReg σ1 (M + idxJ) (idx + 1) := by
-    unfold ctlAssign
-    rw [eval_assignInd, haddr]
-    have hval : (Expr.add (ctlCell idxJ) (Expr.const 1)).eval σ1 = idx + 1 := by
-      simp [Expr.eval, ctlCell_eval, hctl, hσ1idx]
-    rw [hval]
-  have hntop : (emitNatTupleBody curJ tmpJ tblJ idxJ w).eval σ = writeReg σ1 (M + idxJ) (idx + 1) := by
-    unfold emitNatTupleBody
-    rw [eval_seq, hfields, ← hσ1def, hAeval]
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩
-  · rw [hntop]
-    apply bitsAt_of_frame σ1 _ cur ((List.range w).flatMap (fun t => encodeNat (g idx t))) hbits
-    intro r hr1 hr2
-    exact writeReg_diff σ1 (M + idxJ) (idx + 1) r (by omega)
-  · rw [hntop, writeReg_diff σ1 (M + idxJ) (idx + 1) (M + curJ) (by omega), hcursor]
-  · rw [hntop, writeReg_diff σ1 (M + idxJ) (idx + 1) 0 (by omega), hctl]
-  · rw [hntop, writeReg_same]
-  · rw [hntop, writeReg_diff σ1 (M + idxJ) (idx + 1) (M + tblJ) (by omega), hσ1tbl]
-  · intro r hr1 hr2 hr3 hrange
-    rw [hntop, writeReg_diff σ1 (M + idxJ) (idx + 1) r (by omega)]
-    exact hframe r hr1 hr2 hrange
-
-/-! ## `emitNatTupleTableProg`'s per-iteration loop invariant
-
-Generalizes `EmitNatTableInv`/`emitNatTableProg_hbody` from a one-`Nat`-per-entry table to a
-width-`w` tuple-per-entry table: the per-entry emitted chunk `f m := (List.range w).flatMap
-(fun t => encodeNat (g m t))` replaces the single `encodeNat (g m)`, and the table-data
-component of the invariant reads two indices (`q` the entry, `t` the field) instead of one. -/
-
-/-- Invariant for `emitNatTupleTableProg`'s element loop after `m` entries have been emitted
-    from a loop that started at cursor `cur0`: the index and base-address control cells still
-    hold `m` and `tbl`, every entry's `w` fields are untouched, and the cursor sits exactly the
-    combined length of the first `m` entries' emissions past `cur0`. -/
-def EmitNatTupleTableInv (curJ tblJ idxJ M cur0 tbl n w : ℕ) (g : ℕ → ℕ → ℕ) (m : ℕ)
-    (τ : Store) : Prop :=
-  τ (M + idxJ) = m ∧ τ (M + tblJ) = tbl ∧
-  (∀ q t, q < n → t < w → τ (tbl + w * q + t) = g q t) ∧
-  τ (M + curJ) = cur0
-    + ((List.range m).flatMap (fun i => (List.range w).flatMap (fun t => encodeNat (g i t)))).length
-
-/-- The per-iteration correctness `emitListProg_eval_state`/`emit_loop_flatMap` need from
-    `emitNatTupleBody`, under `EmitNatTupleTableInv`. Mirrors `emitNatTableProg_hbody`'s four
-    separation bounds, with `hsepFull` strengthened to a *strict* inequality: unlike a single
-    `encodeNat` value (whose length is always `value + 1`, so subtracting the trailing `1` bit
-    manufactures strictness from a non-strict global bound), a width-`w` chunk's length has no
-    such uniform "+1" to peel off, so strictness has to be assumed directly. -/
-lemma emitNatTupleTableProg_hbody (curJ tmpJ tblJ idxJ M cur0 tbl n w : ℕ) (g : ℕ → ℕ → ℕ)
-    (hc1 : 1 ≤ curJ) (hc2 : 1 ≤ tmpJ)
-    (hct : curJ ≠ tmpJ) (hcb : curJ ≠ tblJ) (hci : curJ ≠ idxJ)
-    (htb : tmpJ ≠ tblJ) (hti : tmpJ ≠ idxJ) (hbi : tblJ ≠ idxJ)
-    (hcur01 : 1 ≤ cur0)
-    (hsepFull : cur0 + ((List.range n).flatMap
-      (fun i => (List.range w).flatMap (fun t => encodeNat (g i t)))).length < M + curJ)
-    (hsepTmpAll : cur0 + ((List.range n).flatMap
-      (fun i => (List.range w).flatMap (fun t => encodeNat (g i t)))).length ≤ M + tmpJ)
-    (hsepIdxAll : cur0 + ((List.range n).flatMap
-      (fun i => (List.range w).flatMap (fun t => encodeNat (g i t)))).length ≤ M + idxJ)
-    (hsepTblAll : cur0 + ((List.range n).flatMap
-      (fun i => (List.range w).flatMap (fun t => encodeNat (g i t)))).length ≤ M + tblJ)
-    (hloCur : M + curJ < tbl) (hloTmp : M + tmpJ < tbl) (hloIdx : M + idxJ < tbl) :
-    ∀ m, m < n → ∀ (τ : Store) (cur' : ℕ),
-      EmitNatTupleTableInv curJ tblJ idxJ M cur0 tbl n w g m τ → τ 0 = M → τ (M + curJ) = cur' →
-      BitsAt ((emitNatTupleBody curJ tmpJ tblJ idxJ w).eval τ) cur'
-        ((List.range w).flatMap (fun t => encodeNat (g m t))) ∧
-      ((emitNatTupleBody curJ tmpJ tblJ idxJ w).eval τ) (M + curJ)
-        = cur' + ((List.range w).flatMap (fun t => encodeNat (g m t))).length ∧
-      ((emitNatTupleBody curJ tmpJ tblJ idxJ w).eval τ) 0 = M ∧
-      (∀ r, r < cur' → r ≠ M + curJ →
-        (emitNatTupleBody curJ tmpJ tblJ idxJ w).eval τ r = τ r) ∧
-      EmitNatTupleTableInv curJ tblJ idxJ M cur0 tbl n w g (m + 1)
-        ((emitNatTupleBody curJ tmpJ tblJ idxJ w).eval τ) := by
-  intro m hmn τ cur' hInv hM hcur'
-  obtain ⟨hidxCell, htblCell, htable, hcurpin⟩ := hInv
-  have hkey : cur' + ((List.range w).flatMap (fun t => encodeNat (g m t))).length
-      ≤ cur0 + ((List.range n).flatMap
-        (fun i => (List.range w).flatMap (fun t => encodeNat (g i t)))).length := by
-    have hsplit := flatMap_range_length_split
-      (fun i => (List.range w).flatMap (fun t => encodeNat (g i t))) n m (le_of_lt hmn)
-    have hnm : n - m = (n - m - 1) + 1 := by omega
-    have hrsplit : List.range' m (n - m) = m :: List.range' (m + 1) (n - m - 1) := by
-      conv_lhs => rw [hnm]
-      rw [List.range'_succ]
-    have hlen_remaining :
-        ((List.range' m (n - m)).flatMap
-          (fun i => (List.range w).flatMap (fun t => encodeNat (g i t)))).length
-        = ((List.range w).flatMap (fun t => encodeNat (g m t))).length
-          + ((List.range' (m + 1) (n - m - 1)).flatMap
-            (fun i => (List.range w).flatMap (fun t => encodeNat (g i t)))).length := by
-      rw [hrsplit, List.flatMap_cons, List.length_append]
-    omega
-  have hstep : ((List.range m).flatMap
-        (fun i => (List.range w).flatMap (fun t => encodeNat (g i t)))).length
-      + ((List.range w).flatMap (fun t => encodeNat (g m t))).length
-      = ((List.range (m + 1)).flatMap
-        (fun i => (List.range w).flatMap (fun t => encodeNat (g i t)))).length := by
-    have hsplit2 := flatMap_range_length_split
-      (fun i => (List.range w).flatMap (fun t => encodeNat (g i t))) (m + 1) m (by omega)
-    have h1 : (m + 1) - m = 1 := by omega
-    rw [h1, List.range'_one] at hsplit2
-    simpa using hsplit2
-  have hsep_v : cur' + ((List.range w).flatMap (fun t => encodeNat (g m t))).length
-      < M + curJ := by omega
-  have hsepTmp_v : cur' + ((List.range w).flatMap (fun t => encodeNat (g m t))).length
-      ≤ M + tmpJ := by omega
-  have hsepIdx_v : cur' + ((List.range w).flatMap (fun t => encodeNat (g m t))).length
-      ≤ M + idxJ := by omega
-  have hsepTbl_v : cur' + ((List.range w).flatMap (fun t => encodeNat (g m t))).length
-      ≤ M + tblJ := by omega
-  have hcur'1 : 1 ≤ cur' := by omega
-  have hentry : ∀ t, t < w → τ (tbl + w * m + t) = g m t := fun t ht => htable m t hmn ht
-  obtain ⟨hbits, hcursor, hctl0, hidxNew, htblNew, hframe⟩ :=
-    emitNatTupleBody_eval_state curJ tmpJ tblJ idxJ M cur' tbl w m g τ
-      hc1 hc2 hct hcb hci htb hti hbi hM hcur' hcur'1 htblCell hidxCell hentry
-      hsep_v hsepTmp_v hsepIdx_v hsepTbl_v hloCur hloTmp
-  refine ⟨hbits, hcursor, hctl0, ?_, ?_⟩
-  · intro r hr1 hr2
-    exact hframe r hr2 (by omega) (by omega) (Or.inl hr1)
-  · refine ⟨hidxNew, htblNew, ?_, ?_⟩
-    · intro q t hq ht
-      have hne1 : tbl + w * q + t ≠ M + curJ := by omega
-      have hne2 : tbl + w * q + t ≠ M + tmpJ := by omega
-      have hne3 : tbl + w * q + t ≠ M + idxJ := by omega
-      have hrange : cur' + ((List.range w).flatMap (fun t => encodeNat (g m t))).length
-          ≤ tbl + w * q + t := by omega
-      exact (hframe (tbl + w * q + t) hne1 hne2 hne3 (Or.inr hrange)).trans (htable q t hq ht)
-    · omega
-
-/-- Bundled correctness of `emitNatTupleTableProg`: the store after running it holds `encodeNat
-    n ++ (List.range n).flatMap (fun m => (List.range w).flatMap (fun t => encodeNat (g m t)))`
-    at the entry cursor, the cursor has advanced past the whole emission, and cell `0` still
-    holds `M`. Proved exactly as `emitNatTableProg_eval_state`, chaining the `idxJ := 0` reset
-    with `emitListProg_eval_state` instantiated at `emitNatTupleTableProg_hbody`. -/
-lemma emitNatTupleTableProg_eval_state (curJ tmpJ cntJ tblJ idxJ M cur tbl n w : ℕ)
-    (g : ℕ → ℕ → ℕ) (σ : Store)
-    (hc1 : 1 ≤ curJ) (hc2 : 1 ≤ tmpJ) (hc4 : 1 ≤ idxJ)
-    (hct : curJ ≠ tmpJ) (hcc : cntJ ≠ curJ) (hcnt2 : cntJ ≠ tmpJ)
-    (hcb : curJ ≠ tblJ) (hci : curJ ≠ idxJ)
-    (htb : tmpJ ≠ tblJ) (hti : tmpJ ≠ idxJ) (hbi : tblJ ≠ idxJ) (hcnti : cntJ ≠ idxJ)
-    (hM : σ 0 = M) (hcur : σ (M + curJ) = cur) (hcur1 : 1 ≤ cur)
-    (hcnt : σ (M + cntJ) = n) (htbl : σ (M + tblJ) = tbl)
-    (htable : ∀ q t, q < n → t < w → σ (tbl + w * q + t) = g q t)
-    (hsepCnt : cur + n + 1 ≤ M + cntJ)
-    (hsepFull : cur + n + 1 + ((List.range n).flatMap
-      (fun i => (List.range w).flatMap (fun t => encodeNat (g i t)))).length < M + curJ)
-    (hsepTmpAll : cur + n + 1 + ((List.range n).flatMap
-      (fun i => (List.range w).flatMap (fun t => encodeNat (g i t)))).length ≤ M + tmpJ)
-    (hsepIdxAll : cur + n + 1 + ((List.range n).flatMap
-      (fun i => (List.range w).flatMap (fun t => encodeNat (g i t)))).length ≤ M + idxJ)
-    (hsepTblAll : cur + n + 1 + ((List.range n).flatMap
-      (fun i => (List.range w).flatMap (fun t => encodeNat (g i t)))).length ≤ M + tblJ)
-    (hloCur : M + curJ < tbl) (hloTmp : M + tmpJ < tbl) (hloIdx : M + idxJ < tbl) :
-    BitsAt ((emitNatTupleTableProg curJ tmpJ cntJ tblJ idxJ w).eval σ) cur
-      (encodeNat n ++ (List.range n).flatMap
-        (fun i => (List.range w).flatMap (fun t => encodeNat (g i t)))) ∧
-    ((emitNatTupleTableProg curJ tmpJ cntJ tblJ idxJ w).eval σ) (M + curJ)
-      = cur + n + 1 + ((List.range n).flatMap
-        (fun i => (List.range w).flatMap (fun t => encodeNat (g i t)))).length ∧
-    ((emitNatTupleTableProg curJ tmpJ cntJ tblJ idxJ w).eval σ) 0 = M := by
-  have hσ'0 : (ctlAssign idxJ (Expr.const 0)).eval σ 0 = M := by
-    rw [ctlAssign_zero idxJ (Expr.const 0) σ hc4, hM]
-  have hσ'cur : (ctlAssign idxJ (Expr.const 0)).eval σ (M + curJ) = cur := by
-    rw [ctlAssign_eval_diff idxJ (Expr.const 0) σ (M + curJ) (by omega), hcur]
-  have hσ'cnt : (ctlAssign idxJ (Expr.const 0)).eval σ (M + cntJ) = n := by
-    rw [ctlAssign_eval_diff idxJ (Expr.const 0) σ (M + cntJ) (by omega), hcnt]
-  have hσ'tbl : (ctlAssign idxJ (Expr.const 0)).eval σ (M + tblJ) = tbl := by
-    rw [ctlAssign_eval_diff idxJ (Expr.const 0) σ (M + tblJ) (by omega), htbl]
-  have hσ'idx : (ctlAssign idxJ (Expr.const 0)).eval σ (M + idxJ) = 0 := by
-    have h := ctlAssign_eval_same idxJ (Expr.const 0) σ
-    rw [hM] at h
-    simpa [Expr.eval] using h
-  have hσ'table : ∀ q t, q < n → t < w →
-      (ctlAssign idxJ (Expr.const 0)).eval σ (tbl + w * q + t) = g q t := by
-    intro q t hq ht
-    rw [ctlAssign_eval_diff idxJ (Expr.const 0) σ (tbl + w * q + t) (by omega), htable q t hq ht]
-  set σ' := (ctlAssign idxJ (Expr.const 0)).eval σ with hσ'def
-  have hcntEval : (ctlCell cntJ).eval σ' = n := by rw [ctlCell_eval, hσ'0, hσ'cnt]
-  have hsep'' : cur + (ctlCell cntJ).eval σ' < M + curJ := by rw [hcntEval]; omega
-  obtain ⟨hbits1, hcursor1, hframe1, hctl1⟩ :=
-    emitNatProg_eval_state curJ tmpJ M cur (ctlCell cntJ) σ' hc1 hc2 hct hσ'0 hσ'cur hcur1 hsep''
-  rw [hcntEval] at hbits1 hcursor1 hframe1
-  set σ1 := (emitNatProg curJ tmpJ (ctlCell cntJ)).eval σ' with hσ1def
-  have hσ1idx : σ1 (M + idxJ) = 0 := by
-    rw [hframe1 (M + idxJ) (by omega) (by omega) (Or.inr (by omega)), hσ'idx]
-  have hσ1tbl : σ1 (M + tblJ) = tbl := by
-    rw [hframe1 (M + tblJ) (by omega) (by omega) (Or.inr (by omega)), hσ'tbl]
-  have hσ1table : ∀ q t, q < n → t < w → σ1 (tbl + w * q + t) = g q t := by
-    intro q t hq ht
-    have hne1 : tbl + w * q + t ≠ M + curJ := by omega
-    have hne2 : tbl + w * q + t ≠ M + tmpJ := by omega
-    have hrange : cur + n + 1 ≤ tbl + w * q + t := by omega
-    rw [hframe1 (tbl + w * q + t) hne1 hne2 (Or.inr hrange), hσ'table q t hq ht]
-  have hInv0 : EmitNatTupleTableInv curJ tblJ idxJ M (cur + n + 1) tbl n w g 0 σ1 :=
-    ⟨hσ1idx, hσ1tbl, hσ1table, by rw [hcursor1]; simp⟩
-  have hbody := emitNatTupleTableProg_hbody curJ tmpJ tblJ idxJ M (cur + n + 1) tbl n w g
-    hc1 hc2 hct hcb hci htb hti hbi (by omega) hsepFull hsepTmpAll hsepIdxAll hsepTblAll
-    hloCur hloTmp hloIdx
-  obtain ⟨hbitsFinal, hcursorFinal, hctlFinal, _⟩ :=
-    emitListProg_eval_state curJ tmpJ cntJ M cur n (emitNatTupleBody curJ tmpJ tblJ idxJ w)
-      (fun m => (List.range w).flatMap (fun t => encodeNat (g m t)))
-      (EmitNatTupleTableInv curJ tblJ idxJ M (cur + n + 1) tbl n w g) σ'
-      hc1 hc2 hct hcc hcnt2 hσ'0 hσ'cur hcur1 hσ'cnt hsepCnt hsepFull.le hbody hInv0
-  have htop : (emitNatTupleTableProg curJ tmpJ cntJ tblJ idxJ w).eval σ
-      = (emitListProg curJ tmpJ cntJ (emitNatTupleBody curJ tmpJ tblJ idxJ w)).eval σ' := by
-    unfold emitNatTupleTableProg
-    rw [eval_seq, ← hσ'def]
-  exact ⟨htop ▸ hbitsFinal, htop ▸ hcursorFinal, htop ▸ hctlFinal⟩
-
 /-! ## Emitting a variable-length row
 
-A row consists of a unary key and a length-prefixed list of two-cell tagged entries. The fixed-width
-table emitters `emitNatTableProg` and `emitNatTupleTableProg` assume fixed entry widths.
+A row consists of a unary key and a length-prefixed list of two-cell tagged entries.
 `emitRawOpBody` emits one tagged entry: a tag bit followed by a unary value, then advances a
 run-time pointer by two cells. `emitOpsListProg` uses `emitListProg` for the complete entry list. It
 reads its initial pointer position from a caller-staged control cell at `row + 2`, beyond the key
-and count cells, instead of resetting it internally. The pointer's starting position is
-data-dependent, unlike fixed-table index cells. -/
+and count cells, because the pointer's starting position is data-dependent. -/
 
 /-- Emit one tagged entry: a tag bit, then a value in unary; the pointer control cell
     `ptrJ` (holding the entry's own address) advances by two cells. -/
@@ -1556,8 +830,8 @@ def emitRawOpBody (curJ tmpJ ptrJ : ℕ) : Program :=
     `ptrJ` currently points to (`tag`/`d`), emitting `[tag] ++ encodeNat d` at the output cursor,
     then advancing the pointer to `ptr + 2`. This format stays generic so the table toolkit is
     independent of any concrete encoding function. `hloCur`/`hloTmp` place the tagged entry's
-    address `ptr` past the two control cells this body reads or writes, as in
-    `emitNatTupleFieldsFrom_step`, so the stored tag and value survive every write. -/
+    address `ptr` past the two control cells this body reads or writes, so the stored tag and
+    value survive every write. -/
 lemma emitRawOpBody_eval_state (curJ tmpJ ptrJ M cur ptr : ℕ) (tag : Bool) (d : ℕ) (σ : Store)
     (hc1 : 1 ≤ curJ) (hc2 : 1 ≤ tmpJ)
     (hct : curJ ≠ tmpJ) (hcp : curJ ≠ ptrJ) (htp : tmpJ ≠ ptrJ)
@@ -1760,8 +1034,8 @@ lemma emitOpsListProg_hbody_two_sided (curJ tmpJ ptrJ M cur0 rowBase cnt : ℕ)
       omega
 
 /-- The per-iteration correctness `emitListProg_eval_state`/`emit_loop_flatMap` need from
-    `emitRawOpBody`, under `EmitOpsListInv`. It mirrors `emitNatTupleTableProg_hbody`: the
-    separation bounds (`hsepFull` through `hsepPtrAll`) are strict on the whole remaining entry
+    `emitRawOpBody`, under `EmitOpsListInv`. The separation bounds (`hsepFull` through
+    `hsepPtrAll`) are strict on the whole remaining entry
     list, not just the current entry. Unlike a lone `encodeNat`, a run of `[tag] ++ encodeNat d`
     chunks has no uniform spare bit for turning a non-strict global bound into the strict
     per-entry bound required by `emitRawOpBody_eval_state`. -/
@@ -2317,8 +1591,7 @@ Row `q` of a variable-length row table occupies `2 + 2 * cntG q` physical RAM ce
 payload count, then two cells per payload entry), so row `m`'s physical address is
 `tbl + (prefix sum of row widths below m)`, not a closed-form multiple of `m`. Modeling that prefix
 sum as the *length* of a `flatMap` of `List.replicate` chunks lets the already-proved
-`flatMap_range_length_split` supply the successor step for free, exactly as it does for
-`emitNatTableProg`'s and `emitOpsListProg`'s own address bookkeeping. `rowTableBitsLen` does the
+`flatMap_range_length_split` supply the successor step for free. `rowTableBitsLen` does the
 same for the cumulative *encoded output length* (needed for the cursor), over the actual
 variable-row chunks rather than filler bits. -/
 
@@ -2376,16 +1649,13 @@ lemma rowTableBitsLen_succ (rowKeyG cntG : ℕ → ℕ) (tagG : ℕ → ℕ → 
 `emit_loop_flatMap`'s exposed frame only protects cells *below* the entry cursor, which suffices to
 chain emitters in sequence but not to show a table emitter's *own scratch/source data* (read, never
 written, at addresses past every control cell) survives the emission of entries other than the one
-currently being read. `emitNatTableProg_hbody` sidesteps this by never going through
-`emitListProg_eval_state`'s bundled wrapper, instead inlining `emit_loop_flatMap` directly so its own
-per-iteration body's two-sided frame (`emitNatTableBody_eval_state`'s) is available at every step.
-`emitOpsListProg_eval_state`, however, already *is* bundled the same way but only ever exposed the
-one-sided half; `emit_loop_flatMap_frame_two_sided` reruns the same induction with a two-sided
-per-iteration hypothesis to recover the missing half generically, and
+currently being read. `emitOpsListProg_eval_state` only exposes the one-sided half;
+`emit_loop_flatMap_frame_two_sided` reruns the induction with a two-sided per-iteration hypothesis
+to recover the missing half generically, and
 `emitOpsListProg_hbody_two_sided`/`emitOpsListProg_frame_two_sided` instantiate it for
-`emitRawOpBody` (whose own frame, like `emitNatTableBody`'s, is already two-sided). A row table's
-per-row emitter (`emitRowBody`) needs exactly this two-sided fact one level up, to show *other
-rows'* raw data survives emitting the current row. -/
+`emitRawOpBody`, whose frame is already two-sided. A row table's per-row emitter (`emitRowBody`)
+needs this two-sided fact one level up, to show *other rows'* raw data survives emitting the
+current row. -/
 
 lemma emit_loop_flatMap_frame_two_sided (curJ M : ℕ) (body : Program) (f : ℕ → Bits)
     (Inv : ℕ → Store → Prop) (Ctl : ℕ → Prop) (n : ℕ)
@@ -2598,9 +1868,8 @@ lemma emitRowBody_frame_two_sided (curJ tmpJ cntJ ptrJ rowJ M cur row rowKey cnt
 `emitListProg`, exactly as `emitOpsListProg` loops `emitRawOpBody` once per entry. The row
 loop's per-iteration separation bound needs a global bound (`cur0` plus the whole table's encoded
 length, against each control cell) peeled down to the current row's own bound, using the same
-"split off one entry from a `flatMap`-of-`range`" argument as `emitOpsListProg_hbody` and
-`emitNatTableProg_hbody`. `rowTableBitsLen_row_le` packages this fact for
-`emitRowTableProg_hbody`. -/
+"split off one entry from a `flatMap`-of-`range`" argument as `emitOpsListProg_hbody`.
+`rowTableBitsLen_row_le` packages this fact for `emitRowTableProg_hbody`. -/
 
 /-- The `m`-th row's own encoded length fits between `rowTableBitsLen`'s value at `m` and at any
     later `rowCnt`, mirroring `flatMap_range_length_split` at the level of `rowTableBitsLen`. -/
@@ -2639,8 +1908,7 @@ lemma rowTableBitsLen_row_le (rowKeyG cntG : ℕ → ℕ) (tagG : ℕ → ℕ �
     earlier rows' variable widths), the cursor sits exactly the combined encoded length of the
     first `m` rows past `cur0`, and every row's raw data (row key, payload count, and every
     payload entry's tag/data cells) is untouched — for *every* row, not just the ones not yet
-    emitted, since `emitRowBody` never writes into the table region at all (mirroring
-    `EmitNatTableInv`'s unconditional table-content clause). -/
+    emitted, since `emitRowBody` never writes into the table region at all. -/
 def EmitRowTableInv (curJ rowJ M cur0 tbl rowCnt : ℕ) (rowKeyG cntG : ℕ → ℕ)
     (tagG : ℕ → ℕ → Bool) (dG : ℕ → ℕ → ℕ) (m : ℕ) (τ : Store) : Prop :=
   τ (M + rowJ) = tbl + rowTableWidth cntG m ∧
@@ -2655,12 +1923,9 @@ def EmitRowTableInv (curJ rowJ M cur0 tbl rowCnt : ℕ) (rowKeyG cntG : ℕ → 
 /-- The per-iteration correctness `emitListProg_eval_state`/`emit_loop_flatMap` need from
     `emitRowBody`, under `EmitRowTableInv`. The five separation bounds (`hsepFull` through
     `hsepRowAll`) all compare `cur0 + (the whole table's encoded length)` against a control-cell
-    wall, per `emitOpsListProg_hbody`'s and `emitNatTableProg_hbody`'s own convention;
-    `rowTableBitsLen_row_le` peels the current row's own bound off that global one, and
-    `emitRowBody_frame_two_sided`'s two-sided frame (rather than a one-sided frame) is what lets
-    every row's raw data — not just the current one — survive each iteration, exactly as
-    `emitNatTableProg_hbody` needs `emitNatTableBody_eval_state`'s own two-sided frame for its
-    table region. -/
+    wall; `rowTableBitsLen_row_le` peels the current row's own bound off that global one, and
+    `emitRowBody_frame_two_sided`'s two-sided frame ensures that every row's raw data — not just
+    the current one — survives each iteration. -/
 lemma emitRowTableProg_hbody (curJ tmpJ cntJ ptrJ rowJ M cur0 tbl rowCnt : ℕ)
     (rowKeyG cntG : ℕ → ℕ) (tagG : ℕ → ℕ → Bool) (dG : ℕ → ℕ → ℕ)
     (hc1 : 1 ≤ curJ) (hc2 : 1 ≤ tmpJ)
@@ -2861,8 +2126,7 @@ lemma emitRowTableProg_eval_state_hbody_len (curJ tmpJ cntJ ptrJ rowJ M cur0 tbl
     the length-prefixed concatenation of the first `rowCnt` variable-length row encodings at the
     entry cursor, the cursor has advanced past the whole table, and cell `0` still holds `M`.
     Chains staging `rowJ := tbl` with `emitListProg_eval_state`, instantiated at
-    `emitRowTableProg_hbody` for the per-row obligation — mirroring
-    `emitNatTableProg_eval_state`'s and `emitOpsListProg_eval_state`'s own top-level chaining. -/
+    `emitRowTableProg_hbody` for the per-row obligation. -/
 lemma emitRowTableProg_eval_state (curJ tmpJ cntJ ptrJ rowJ rowCntJ tblJ M cur tbl rowCnt : ℕ)
     (rowKeyG cntG : ℕ → ℕ) (tagG : ℕ → ℕ → Bool) (dG : ℕ → ℕ → ℕ) (σ : Store)
     (hc1 : 1 ≤ curJ) (hc2 : 1 ≤ tmpJ)
