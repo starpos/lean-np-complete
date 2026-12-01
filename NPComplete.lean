@@ -30,6 +30,7 @@ public import NPComplete.RAMToTM.Generic.Api.CompileExecTwoRun
 public import NPComplete.RAMToTM.Generic.Api.CompiledOperandBoundTransfer
 public import NPComplete.RAMToTM.Generic.Api.SeqDecider
 public import NPComplete.RAMToTM.Generic.Emit.ClearRangeProg
+public import NPComplete.RAMToTM.Generic.Emit.ControlCell
 public import NPComplete.RAMToTM.Generic.ForwardCopy
 public import NPComplete.RAMToTM.Generic.UnaryWriter
 public import NPComplete.RAMToTM.Generic.PeriodicCounter

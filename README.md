@@ -224,6 +224,8 @@ compatibility guarantee.
   `WritesIn (· ≤ B)`, and `eval_eq_of_gt_of_programBoundedIn` states that cells above `B` keep
   their values. `store_eq_bitInputStore` proves that a store equals `bitInputStore bits` from its
   length cell, its bit cells and its zero tail.
+  `ctlAddr`, `ctlCell`, and `ctlAssign` provide dynamically based control-cell addressing,
+  with evaluation, scan-freedom, and boundedness lemmas.
   The pair-prelude contract (`pairPreludeProg`, `pairPreludeBound`, `PairPreludeSpec`,
   `ScanFree_pairPreludeProg`, `pairPreludeProg_runs`) for splitting BoundedWhile verifier inputs is
   also construction API; Section 4.1 describes what it guarantees. Declarations whose types mention

@@ -1,6 +1,7 @@
 module
 
 public import NPComplete.RAMToTM.Generic.Emit.CanonicalStoreFinalize
+public import NPComplete.RAMToTM.Generic.Emit.ControlCell
 public import NPComplete.RAMToTM.Generic.Emit.WriteFootprint
 
 /-!
@@ -149,9 +150,6 @@ from `seq`/`assign`/`assignInd`/`forN`/`ifNZ` alone — so `ScanFree` holds thro
 collects that fact bottom-up, one constructor at a time, so later callers never have to unfold a
 whole program's definition to get it. -/
 
-lemma scanFree_ctlAssign (j : ℕ) (e : Expr) : ScanFree (ctlAssign j e) := by
-  unfold ctlAssign ScanFree; trivial
-
 lemma scanFree_zeroRangeBody (baseJ curJ : ℕ) : ScanFree (zeroRangeBody baseJ curJ) := by
   unfold zeroRangeBody ScanFree
   exact ⟨trivial, scanFree_ctlAssign curJ _⟩
@@ -262,21 +260,6 @@ register holds `B + 1` (one past the scratch region), which exceeds `B` itself, 
 actually covers the compiled RAM's cells; the lemmas below are stated generically in terms of
 `Bp` and whatever raw values (`Btop`, etc.) the relevant control cells hold, without assuming a
 fixed relationship to any particular `B`. -/
-
-/-- `ExprBoundedIn` for `ctlAddr j`: the register index `0` and `j` both stay `≤ Bp`, and the
-    combined value `σ 0 + j` (the address `ctlCell j` will read from) stays `≤ Bp`. -/
-lemma exprBoundedIn_ctlAddr (Bp j : ℕ) (σ : Store) (hj : j ≤ Bp) (hsum : σ 0 + j ≤ Bp) :
-    ExprBoundedIn Bp σ (ctlAddr j) := by
-  simp only [ctlAddr, ExprBoundedIn, Expr.eval]
-  omega
-
-/-- `ExprBoundedIn` for `ctlCell j`: `ctlAddr j`'s own bound, plus its value `σ 0 + j` (the
-    address `.regInd` dereferences) staying `≤ Bp`. -/
-lemma exprBoundedIn_ctlCell (Bp j : ℕ) (σ : Store) (hj : j ≤ Bp) (hsum : σ 0 + j ≤ Bp) :
-    ExprBoundedIn Bp σ (ctlCell j) := by
-  simp only [ctlCell, ExprBoundedIn]
-  refine ⟨exprBoundedIn_ctlAddr Bp j σ hj hsum, ?_⟩
-  rw [ctlAddr_eval]; exact hsum
 
 /-- `ProgramBoundedIn` for one `zeroRangeBody` step at cursor value `c`: both instructions'
     addresses/values (`base + c` for the write, `c + 1` for the cursor advance) stay `≤ Bp`,

@@ -1,6 +1,7 @@
 module
 
 public import NPComplete.RAMToTM.Generic.Api.BoundedWhileDecider
+public import NPComplete.RAMToTM.Generic.Emit.ControlCell
 
 /-!
 # Canonical-store finalize toolkit
@@ -46,45 +47,6 @@ namespace NPComplete.RAMToTM
 open NPComplete.BoundedWhile (Program Store Expr writeReg eval_seq eval_assign
   eval_assignInd eval_forN loopEval loopEval_succ loopEval_zero writeReg_same writeReg_diff)
 open NPComplete.BitEncoding (Bits)
-
-/-! ## Control cells as dynamic registers
-
-Finalize control state (cursors, bases, lengths for a zeroing pass) must not
-collide with the output bit region `[1, M]`, whose extent `M` is known only at
-run time (it is the value already sitting in cell `0` when the phase starts).
-Addressing every control cell as `cell 0 + j` for a compile-time offset `j`
-keeps `j` static while letting the *address* float with `M`, so one finalize
-program works uniformly across formula sizes instead of hand-picking disjoint
-literal addresses per instance. -/
-
-/-- Address expression of control cell `j`: `j` past whatever cell `0` currently
-    holds. -/
-def ctlAddr (j : ℕ) : Expr := .add (.reg 0) (.const j)
-
-/-- Value held in control cell `j`. -/
-def ctlCell (j : ℕ) : Expr := .regInd (ctlAddr j)
-
-/-- Write `e` into control cell `j`. -/
-def ctlAssign (j : ℕ) (e : Expr) : Program := .assignInd (ctlAddr j) e
-
-lemma ctlAddr_eval (j : ℕ) (σ : Store) : (ctlAddr j).eval σ = σ 0 + j := by
-  simp [ctlAddr, Expr.eval]
-
-lemma ctlCell_eval (j : ℕ) (σ : Store) : (ctlCell j).eval σ = σ (σ 0 + j) := by
-  simp [ctlCell, Expr.eval, ctlAddr_eval]
-
-lemma ctlAssign_eval_same (j : ℕ) (e : Expr) (σ : Store) :
-    ((ctlAssign j e).eval σ) (σ 0 + j) = e.eval σ := by
-  simp [ctlAssign, eval_assignInd, ctlAddr_eval, writeReg_same]
-
-lemma ctlAssign_eval_diff (j : ℕ) (e : Expr) (σ : Store) (r : ℕ) (h : r ≠ σ 0 + j) :
-    ((ctlAssign j e).eval σ) r = σ r := by
-  simp only [ctlAssign, eval_assignInd, ctlAddr_eval]
-  exact writeReg_diff σ (σ 0 + j) (e.eval σ) r h
-
-lemma ctlAssign_zero (j : ℕ) (e : Expr) (σ : Store) (hj : 1 ≤ j) :
-    ((ctlAssign j e).eval σ) 0 = σ 0 :=
-  ctlAssign_eval_diff j e σ 0 (by omega)
 
 /-! ## Zeroing a dynamic range
 
