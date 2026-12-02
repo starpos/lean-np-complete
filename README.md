@@ -227,6 +227,8 @@ compatibility guarantee.
   `ctlAddr`, `ctlCell`, and `ctlAssign` provide dynamically based control-cell addressing,
   with evaluation, scan-freedom, and boundedness lemmas.
   Emitter stage contracts use `StageSpec` to compose natural-number and list output programs.
+  General list-emitter contracts also provide evaluation, two-sided frame, and boundedness results
+  from an invariant established after the header is emitted.
   The finalize contract produces `bitInputStore` for the output bits, providing the input-store
   equality needed by `seqDecider`.
   The pair-prelude contract (`pairPreludeProg`, `pairPreludeBound`, `PairPreludeSpec`,

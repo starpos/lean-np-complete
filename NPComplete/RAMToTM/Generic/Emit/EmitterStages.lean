@@ -2,6 +2,7 @@ module
 
 public import NPComplete.RAMToTM.Generic.Emit.CanonicalStoreFinalizeBody
 public import NPComplete.RAMToTM.Generic.Api.StageSpec
+public import NPComplete.RAMToTM.Generic.Api.CountedLoop
 public import NPComplete.RAMToTM.Generic.BitDecode
 meta import NPComplete.Meta.ApiLayer
 
@@ -89,6 +90,151 @@ lemma bitsFrom_keep_before (c p q z : ℕ) (ctl : Set ℕ) (old : Bits) (σ τ :
   · exact (Nat.not_le_of_lt (by omega)) hw.1
   · exact (Set.disjoint_left.mp hd) ⟨hlo, by omega⟩ hw
 
+lemma emitList_header_state (curJ tmpJ cntJ M c n : ℕ) (σ : Store)
+    (hc1 : 1 ≤ curJ) (hc2 : 1 ≤ tmpJ) (hct : curJ ≠ tmpJ)
+    (hcc : cntJ ≠ curJ) (hcnt2 : cntJ ≠ tmpJ)
+    (hM : σ 0 = M) (hcur : σ (M + curJ) = c) (hc : 1 ≤ c)
+    (hcnt : σ (M + cntJ) = n) (hsepCnt : c + n + 1 ≤ M + cntJ)
+    (hsepCur : c + n + 1 ≤ M + curJ) :
+    let τ := (emitNatProg curJ tmpJ (ctlCell cntJ)).eval σ
+    τ 0 = M ∧ τ (M + curJ) = c + n + 1 ∧ (ctlCell cntJ).eval τ = n ∧
+      BitsFrom τ c (encodeNat n) ∧
+      (∀ r, r ≠ M + curJ → r ≠ M + tmpJ → (r < c ∨ c + n + 1 ≤ r) → τ r = σ r) := by
+  have heval : (ctlCell cntJ).eval σ = n := by rw [ctlCell_eval, hM, hcnt]
+  obtain ⟨hbits, hcursor, hframe, h0⟩ := emitNatProg_eval_state curJ tmpJ M c (ctlCell cntJ)
+    σ hc1 hc2 hct hM hcur hc (by omega)
+  rw [heval] at hbits hcursor hframe
+  dsimp only
+  refine ⟨h0, hcursor, ?_, ?_, hframe⟩
+  · rw [ctlCell_eval, h0, hframe _ (by omega) (by omega) (Or.inr hsepCnt), hcnt]
+  · intro i hi
+    simpa only [List.getD_eq_getElem _ false hi] using hbits i hi
+
+lemma emitList_eval_eq (curJ tmpJ cntJ n : ℕ) (body : Program) (σ : Store)
+    (hcount : (ctlCell cntJ).eval ((emitNatProg curJ tmpJ (ctlCell cntJ)).eval σ) = n) :
+    (emitListProg curJ tmpJ cntJ body).eval σ =
+      loopEval body n ((emitNatProg curJ tmpJ (ctlCell cntJ)).eval σ) := by
+  rw [emitListProg, eval_seq, eval_forN, hcount]
+
+lemma emitList_pos_succ (c n m : ℕ) (f : ℕ → Bits) :
+    c + n + 1 + ((List.range (m + 1)).flatMap f).length =
+      c + n + 1 + ((List.range m).flatMap f).length + (f m).length := by
+  simp [List.range_succ, List.flatMap_append, Nat.add_assoc]
+
+lemma emitList_pos_le (c n m : ℕ) (f : ℕ → Bits) (hm : m ≤ n) :
+    c + n + 1 + ((List.range m).flatMap f).length ≤
+      c + n + 1 + ((List.range n).flatMap f).length := by
+  have hsplit := flatMap_range_length_split f n m hm
+  omega
+
+@[construction_api] lemma emitListProg_eval_state_from_header (curJ tmpJ cntJ M c n : ℕ) (body : Program)
+    (f : ℕ → Bits) (Inv : ℕ → Store → Prop) (σ : Store) :
+    let pos := fun m => c + n + 1 + ((List.range m).flatMap f).length
+    1 ≤ curJ → 1 ≤ tmpJ → curJ ≠ tmpJ → cntJ ≠ curJ → cntJ ≠ tmpJ →
+    σ 0 = M → σ (M + curJ) = c → 1 ≤ c → σ (M + cntJ) = n →
+    c + n + 1 ≤ M + cntJ → pos n ≤ M + curJ →
+    (∀ m < n, ∀ τ, Inv m τ → τ 0 = M → τ (M + curJ) = pos m →
+      BitsFrom (body.eval τ) (pos m) (f m) ∧
+      (body.eval τ) (M + curJ) = pos (m + 1) ∧ (body.eval τ) 0 = M ∧
+      (∀ r, c ≤ r → r < pos m → (body.eval τ) r = τ r) ∧ Inv (m + 1) (body.eval τ)) →
+    Inv 0 ((emitNatProg curJ tmpJ (ctlCell cntJ)).eval σ) →
+    BitsFrom ((emitListProg curJ tmpJ cntJ body).eval σ) c
+      (encodeNat n ++ (List.range n).flatMap f) ∧
+    ((emitListProg curJ tmpJ cntJ body).eval σ) (M + curJ) = pos n ∧
+    ((emitListProg curJ tmpJ cntJ body).eval σ) 0 = M ∧
+    Inv n ((emitListProg curJ tmpJ cntJ body).eval σ) := by
+  intro pos hc1 hc2 hct hcc hcnt2 hM hcur hc hcnt hsepCnt hsep hbody hInv0
+  let pref := fun m => encodeNat n ++ (List.range m).flatMap f
+  let I := fun m τ => BitsFrom τ c (pref m) ∧ τ (M + curJ) = pos m ∧ τ 0 = M ∧ Inv m τ
+  have hstart : c + n + 1 ≤ pos n := by dsimp [pos]; omega
+  obtain ⟨h0, hcursor, hn, hb, _⟩ := emitList_header_state curJ tmpJ cntJ M c n σ
+    hc1 hc2 hct hcc hcnt2 hM hcur hc hcnt hsepCnt (hstart.trans hsep)
+  have hinit : I 0 ((emitNatProg curJ tmpJ (ctlCell cntJ)).eval σ) :=
+    ⟨by simpa [pref] using hb, by simpa [pos] using hcursor, h0, hInv0⟩
+  have hpref (m : ℕ) : c + (pref m).length = pos m := by
+    simp [pref, pos, encodeNat_length, Nat.add_assoc]
+  have hstep (m : ℕ) (hm : m < n) (τ : Store) (hi : I m τ) : I (m + 1) (body.eval τ) := by
+    obtain ⟨hbits, hcur, h0, hInv⟩ := hi
+    obtain ⟨hnew, hcur', h0', hf, hInv'⟩ := hbody m hm τ hInv h0 hcur
+    have hkeep : BitsFrom (body.eval τ) c (pref m) :=
+      bitsFrom_of_eq_on (fun i hi => hf (c + i) (by omega) (by have := hpref m; omega)) hbits
+    have happ := hkeep.append ((hpref m).symm ▸ hnew)
+    exact ⟨by simpa [pref, List.range_succ, List.flatMap_append, List.append_assoc] using happ,
+      hcur', h0', hInv'⟩
+  rw [emitList_eval_eq _ _ _ _ _ _ hn]
+  exact loopEval_indexed body n I _ hinit hstep n le_rfl
+
+@[construction_api] lemma emitListProg_frame_two_sided_from_header (curJ tmpJ cntJ M c n : ℕ) (body : Program)
+    (width : ℕ → ℕ) (Inv : ℕ → Store → Prop) (Ctl : ℕ → Prop) (σ : Store) :
+    let pos := fun m => c + n + 1 + ((List.range m).map width).sum
+    1 ≤ curJ → 1 ≤ tmpJ → curJ ≠ tmpJ → cntJ ≠ curJ → cntJ ≠ tmpJ →
+    σ 0 = M → σ (M + curJ) = c → 1 ≤ c → σ (M + cntJ) = n →
+    c + n + 1 ≤ M + cntJ → c + n + 1 ≤ M + curJ →
+    Ctl (M + curJ) → Ctl (M + tmpJ) →
+    (∀ m < n, ∀ τ, Inv m τ → τ 0 = M → τ (M + curJ) = pos m →
+      (body.eval τ) (M + curJ) = pos (m + 1) ∧ (body.eval τ) 0 = M ∧
+      (∀ r, ¬ Ctl r → (r < pos m ∨ pos (m + 1) ≤ r) → (body.eval τ) r = τ r) ∧
+      Inv (m + 1) (body.eval τ)) →
+    Inv 0 ((emitNatProg curJ tmpJ (ctlCell cntJ)).eval σ) →
+    ∀ r, ¬ Ctl r → (r < c ∨ pos n ≤ r) → ((emitListProg curJ tmpJ cntJ body).eval σ) r = σ r := by
+  intro pos hc1 hc2 hct hcc hcnt2 hM hcur hc hcnt hsepCnt hsep hCtlCur hCtlTmp hbody hInv0
+  let I := fun m τ => τ (M + curJ) = pos m ∧ τ 0 = M ∧ Inv m τ ∧
+    ∀ r, ¬ Ctl r → (r < c ∨ pos n ≤ r) → τ r = σ r
+  obtain ⟨h0, hcursor, hn, _, hframe⟩ := emitList_header_state curJ tmpJ cntJ M c n σ
+    hc1 hc2 hct hcc hcnt2 hM hcur hc hcnt hsepCnt hsep
+  have hstart (m : ℕ) : c + n + 1 ≤ pos m := by dsimp [pos]; omega
+  have hmono : Monotone pos := by
+    apply monotone_nat_of_le_succ
+    intro m
+    simp [pos, List.range_succ]
+  have hle (m : ℕ) (hm : m ≤ n) : pos m ≤ pos n := hmono hm
+  have hinit : I 0 ((emitNatProg curJ tmpJ (ctlCell cntJ)).eval σ) := by
+    refine ⟨by simpa [pos] using hcursor, h0, hInv0, ?_⟩
+    intro r hr hr'
+    exact hframe r (fun he => hr (he ▸ hCtlCur)) (fun he => hr (he ▸ hCtlTmp))
+      (hr'.imp id ((hstart n).trans ·))
+  have hstep (m : ℕ) (hm : m < n) (τ : Store) (hi : I m τ) : I (m + 1) (body.eval τ) := by
+    obtain ⟨hcur, h0, hInv, hkeep⟩ := hi
+    obtain ⟨hcur', h0', hf, hInv'⟩ := hbody m hm τ hInv h0 hcur
+    refine ⟨hcur', h0', hInv', ?_⟩
+    intro r hr hr'
+    have hwindow : r < pos m ∨ pos (m + 1) ≤ r :=
+      hr'.imp (fun h => by have := hstart m; omega) ((hle (m + 1) hm).trans ·)
+    exact (hf r hr hwindow).trans (hkeep r hr hr')
+  rw [emitList_eval_eq _ _ _ _ _ _ hn]
+  exact (loopEval_indexed body n I _ hinit hstep n le_rfl).2.2.2
+
+@[construction_api] lemma programBoundedIn_emitListProg_from_header (B curJ tmpJ cntJ M c n : ℕ) (body : Program)
+    (Inv : ℕ → Store → Prop) (σ : Store)
+    (hc1 : 1 ≤ curJ) (hc2 : 1 ≤ tmpJ) (hct : curJ ≠ tmpJ)
+    (hcc : cntJ ≠ curJ) (hcnt2 : cntJ ≠ tmpJ)
+    (hM : σ 0 = M) (hcur : σ (M + curJ) = c) (hc : 1 ≤ c) (hcnt : σ (M + cntJ) = n)
+    (hsepCnt : c + n + 1 ≤ M + cntJ) (hsepCur : c + n + 1 ≤ M + curJ)
+    (hB : M + max (max curJ tmpJ) cntJ ≤ B)
+    (hbody : ∀ m, m < n → ∀ τ, Inv m τ → τ 0 = M →
+      Inv (m + 1) (body.eval τ) ∧ (body.eval τ) 0 = M ∧ ProgramBoundedIn B τ body)
+    (hInv0 : Inv 0 ((emitNatProg curJ tmpJ (ctlCell cntJ)).eval σ)) :
+    ProgramBoundedIn B σ (emitListProg curJ tmpJ cntJ body) := by
+  obtain ⟨h0, _, hn, _, _⟩ := emitList_header_state curJ tmpJ cntJ M c n σ
+    hc1 hc2 hct hcc hcnt2 hM hcur hc hcnt hsepCnt hsepCur
+  have hcountBound (τ : Store) (hτ : τ 0 = M) : ExprBoundedIn B τ (ctlCell cntJ) :=
+    exprBoundedIn_ctlCell B cntJ τ (by omega) (by omega)
+  have hhead := emitNatProg_stage B M c n curJ tmpJ (ctlCell cntJ) hc1 hc2 hct hc
+    (by omega) (by omega)
+  have hheadBound := (hhead σ ⟨hM, hcur, by rw [ctlCell_eval, hM, hcnt], hcountBound σ hM⟩).2.2
+  rw [emitListProg, programBoundedIn_seq_iff]
+  refine ⟨hheadBound, ?_⟩
+  rw [programBoundedIn_forN_iff]
+  refine ⟨hcountBound _ h0, ?_⟩
+  rw [hn]
+  exact programBoundedIn_loopEval_of_indexed_inv M body Inv B n hbody n 0 (by omega) _ hInv0 h0
+
+lemma list_flatMap_length (f : ℕ → Bits) (xs : List ℕ) :
+    (xs.flatMap f).length = (xs.map fun i => (f i).length).sum := by
+  induction xs with
+  | nil => rfl
+  | cons i xs ih => simp [ih]
+
 @[construction_api] lemma emitListProg_stage (B M c n curJ tmpJ cntJ : ℕ)
     (body : Program) (f : ℕ → Bits) (Inv : ℕ → Store → Prop) (C : Finset ℕ) :
   let xs := fun m => (List.range m).flatMap f
@@ -110,77 +256,66 @@ lemma bitsFrom_keep_before (c p q z : ℕ) (ctl : Set ℕ) (old : Bits) (σ τ :
     (Set.Ico c (pos n) ∪ ({M + curJ, M + tmpJ} ∪ ctl))
     (fun τ => τ 0 = M ∧ τ (M + curJ) = pos n ∧
       BitsFrom τ c (encodeNat n ++ xs n) ∧ Inv n τ) := by
-  intro xs pos ctl headW hcur htmp hct hcc hcnt hc hcntRoom hroom hdisj hB hInv hbody
-  let pref := fun m => encodeNat n ++ xs m
-  let I := fun m τ => τ 0 = M ∧ τ (M + curJ) = pos m ∧ BitsFrom τ c (pref m) ∧ Inv m τ
-  let Wj := fun m => Set.Ico (pos m) (pos m + (f m).length) ∪ ctl
-  let W := Set.Ico c (pos n) ∪ ctl
-  have hnext (m : ℕ) : xs (m + 1) = xs m ++ f m := by
-    simp [xs, List.range_succ, List.flatMap_append]
-  have hpref (m : ℕ) : pos m = c + (pref m).length := by
-    simp [pref, pos, encodeNat_length, Nat.add_assoc]
-  have hpos0 : pos 0 = c + n + 1 := by simp [pos, xs]
-  have hstart : c + n + 1 ≤ pos n := by
-    change c + n + 1 ≤ c + n + 1 + (xs n).length
-    omega
-  have hcurB : M + max curJ tmpJ ≤ B := by omega
-  have hcntB : M + cntJ ≤ B := by omega
-  have heval (σ : Store) (h0 : σ 0 = M) (hcntσ : σ (M + cntJ) = n) :
-      (ctlCell cntJ).eval σ = n := by rw [ctlCell_eval, h0, hcntσ]
-  have heb (σ : Store) (h0 : σ 0 = M) : ExprBoundedIn B σ (ctlCell cntJ) :=
-    exprBoundedIn_ctlCell B cntJ σ (by omega) (by rwa [h0])
-  have hcntW : M + cntJ ∉ headW := by
-    simp [headW, Set.mem_Ico, hcc, hcnt]
-    omega
-  have hhead := emitNatProg_stage B M c n curJ tmpJ (ctlCell cntJ) hcur htmp hct hc
-    (by omega) hcurB
-  have hhead' : StageSpec B
-      (fun σ => σ 0 = M ∧ σ (M + curJ) = c ∧ σ (M + cntJ) = n ∧ Inv 0 σ)
-      (emitNatProg curJ tmpJ (ctlCell cntJ)) headW
-      (fun τ => I 0 τ ∧ τ (M + cntJ) = n) := by
-    intro σ ⟨h0, hcursor, hcntσ, hi⟩
-    obtain ⟨⟨h0', hcursor', hbits⟩, hf, hb⟩ :=
-      hhead σ ⟨h0, hcursor, heval σ h0 hcntσ, heb σ h0⟩
-    refine ⟨⟨⟨h0', hpos0 ▸ hcursor', ?_, hInv σ _ hf hi⟩, (hf _ hcntW).trans hcntσ⟩, hf, hb⟩
-    simpa [pref, xs] using hbits
-  have hcurEq (m : ℕ) : pos (m + 1) = pos m + (f m).length := by
-    simp [pos, hnext, Nat.add_assoc]
-  have hbound (m : ℕ) (hm : m < n) : pos m + (f m).length ≤ pos n := by
-    rw [← hcurEq]
-    have hsplit := flatMap_range_length_split f n (m + 1) (by omega)
-    change (xs (m + 1)).length + _ = (xs n).length at hsplit
-    dsimp [pos]
-    omega
-  have hstep (m : ℕ) (hm : m < n) : StageSpec B (I m) body (Wj m) (I (m + 1)) := by
-    intro σ ⟨h0, hcursor, hbits, hi⟩
-    obtain ⟨⟨h0', hcursor', hbits', hi'⟩, hf, hb⟩ :=
-      hbody m hm (hbound m hm) σ ⟨h0, hcursor, hi⟩
-    have hkeep := bitsFrom_keep_before c (pos m) (pos n) _ ctl (pref m) σ _ (hpref m)
-      (by have := hbound m hm; omega) hdisj hbits hf
-    refine ⟨⟨h0', ?_, ?_, hi'⟩, hf, hb⟩
-    · simpa [hcurEq] using hcursor'
-    · simpa [pref, hnext, List.append_assoc] using hkeep.append ((hpref m) ▸ hbits')
-  have hsub (m : ℕ) (hm : m < n) : Wj m ⊆ W := by
-    intro r hr
-    rcases hr with hr | hr
-    · left
-      have hlo := hr.1
-      have hhi := hr.2
-      have hpm := hpref m
-      have hbm := hbound m hm
-      exact ⟨by omega, by omega⟩
-    · exact Or.inr hr
-  have hloop := StageSpec.forN (B := B) (n := ctlCell cntJ)
-    (P := fun τ => I 0 τ ∧ τ (M + cntJ) = n) (W := W)
-    (fun σ h => heval σ h.1.1 h.2) (fun σ h => heb σ h.1.1) (fun _ h => h.1) hstep hsub
-  unfold emitListProg
-  refine (hhead'.seq hloop).weaken (fun _ h => h) ?_ (fun _ h => h)
-  intro r hr
-  rcases hr with (hr | hr) | (hr | hr)
-  · exact Or.inl ⟨hr.1, by have := hr.2; omega⟩
-  · exact Or.inr (Or.inl hr)
-  · exact Or.inl hr
-  · exact Or.inr (Or.inr hr)
+  intro xs pos ctl headW hc1 hc2 hct hcc hcnt2 hc hsepCnt hsep hd hB hreads hbody σ
+    ⟨hM, hcur, hcnt, hInv⟩
+  let Inv' := fun m τ => τ (M + curJ) = pos m ∧ Inv m τ
+  let Ctl := fun r => (r = M + curJ ∨ r = M + tmpJ) ∨ r ∈ ctl
+  have hstart : c + n + 1 ≤ pos n := by dsimp [pos]; omega
+  have hhead := emitNatProg_stage B M c n curJ tmpJ (ctlCell cntJ) hc1 hc2 hct hc
+    (by omega) (by omega)
+  obtain ⟨⟨_, hcursor, _⟩, hheadframe, _⟩ := hhead σ
+    ⟨hM, hcur, by rw [ctlCell_eval, hM, hcnt], exprBoundedIn_ctlCell _ _ _ (by omega) (by omega)⟩
+  have hInv0 : Inv 0 ((emitNatProg curJ tmpJ (ctlCell cntJ)).eval σ) :=
+    hreads σ _ hheadframe hInv
+  have hInv0' : Inv' 0 ((emitNatProg curJ tmpJ (ctlCell cntJ)).eval σ) :=
+    ⟨by simpa [pos, xs] using hcursor, hInv0⟩
+  have hs (m : ℕ) : pos (m + 1) = pos m + (f m).length := emitList_pos_succ c n m f
+  have hle (m : ℕ) (hm : m ≤ n) : pos m ≤ pos n := emitList_pos_le c n m f hm
+  have hstep (m : ℕ) (hm : m < n) (τ : Store) (h0 : τ 0 = M)
+      (hi : Inv' m τ) :
+      Inv' (m + 1) (body.eval τ) ∧ (body.eval τ) 0 = M ∧ BitsFrom (body.eval τ) (pos m) (f m) ∧
+        SameOff (· ∈ Set.Ico (pos m) (pos (m + 1)) ∪ ctl) τ (body.eval τ) ∧
+        ProgramBoundedIn B τ body := by
+    have hb : pos m + (f m).length ≤ pos n := by rw [← hs]; exact hle (m + 1) hm
+    obtain ⟨⟨h0', hcur', hbits, hi'⟩, hf, hB'⟩ := hbody m hm hb τ ⟨h0, hi.1, hi.2⟩
+    rw [← hs] at hf hcur'
+    exact ⟨⟨hcur', hi'⟩, h0', hbits, hf, hB'⟩
+  have evalSpecs := emitListProg_eval_state_from_header curJ tmpJ cntJ M c n body f Inv σ
+    hc1 hc2 hct hcc hcnt2 hM hcur hc hcnt hsepCnt hsep ?_ hInv0
+  · obtain ⟨hbits, hcur', h0', hi'⟩ := evalSpecs
+    refine ⟨⟨h0', hcur', hbits, hi'⟩, ?_, ?_⟩
+    · have hf := emitListProg_frame_two_sided_from_header curJ tmpJ cntJ M c n body
+        (fun i => (f i).length) Inv Ctl σ hc1 hc2 hct hcc hcnt2 hM hcur hc hcnt hsepCnt
+        (hstart.trans hsep) (Or.inl (Or.inl rfl)) (Or.inl (Or.inr rfl))
+      simp only [← list_flatMap_length] at hf
+      have frame := hf (fun m hm τ hmInv h0 hc' => ?_) hInv0
+      · intro r hr
+        have hCtlNot : ¬ Ctl r := by
+          intro hC
+          exact hr (Or.inr (by simpa [Ctl] using hC))
+        have hw : r < c ∨ pos n ≤ r := by
+          by_contra! h
+          exact hr (Or.inl ⟨h.1, h.2⟩)
+        exact frame r hCtlNot hw
+      · obtain ⟨⟨hCur', hInv'⟩, h0', _, hframe, _⟩ := hstep m hm τ h0 ⟨hc', hmInv⟩
+        refine ⟨hCur', h0', ?_, hInv'⟩
+        intro r hr hw
+        change r < pos m ∨ pos (m + 1) ≤ r at hw
+        apply hframe r
+        rintro (⟨hlo, hhi⟩ | hctl)
+        · omega
+        · exact hr (Or.inr hctl)
+    · exact programBoundedIn_emitListProg_from_header B curJ tmpJ cntJ M c n body Inv' σ
+        hc1 hc2 hct hcc hcnt2 hM hcur hc hcnt hsepCnt (hstart.trans hsep) hB
+        (fun m hm τ hi h0 => let h := hstep m hm τ h0 hi; ⟨h.1, h.2.1, h.2.2.2.2⟩) hInv0'
+  · intro m hm τ hi h0 hc'
+    obtain ⟨⟨hCur', hInv'⟩, h0', hbits, hframe, _⟩ := hstep m hm τ h0 ⟨hc', hi⟩
+    refine ⟨hbits, hCur', h0', ?_, hInv'⟩
+    intro r hcR hlt
+    apply hframe r
+    rintro (hw | hctl)
+    · exact (Nat.not_le_of_lt hlt) hw.1
+    · exact Set.disjoint_left.mp hd ⟨hcR, lt_of_lt_of_le hlt (hle m hm.le)⟩ hctl
 
 @[construction_api] lemma scanFree_emitListProg (curJ tmpJ cntJ : ℕ) (body : Program)
     (hbody : ScanFree body) : ScanFree (emitListProg curJ tmpJ cntJ body) :=
