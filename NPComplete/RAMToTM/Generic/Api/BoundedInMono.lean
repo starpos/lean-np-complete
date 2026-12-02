@@ -48,6 +48,43 @@ open NPComplete.BoundedWhile
       simp only [ExprBoundedIn] at h ⊢
       exact ⟨ih₁ hB h.1, ih₂ hB h.2⟩
 
+@[construction_api] lemma exists_exprBoundedIn (σ : Store) (e : Expr) :
+    ∃ B, ExprBoundedIn B σ e := by
+  induction e with
+  | const n => exact ⟨n, le_rfl⟩
+  | reg r => exact ⟨r, le_rfl⟩
+  | regInd e ih =>
+    obtain ⟨b, hb⟩ := ih
+    exact ⟨max b (e.eval σ), exprBoundedIn_mono e (le_max_left ..) hb, le_max_right ..⟩
+  | add a b iha ihb =>
+    obtain ⟨x, hx⟩ := iha
+    obtain ⟨y, hy⟩ := ihb
+    refine ⟨max (max x y) (a.eval σ + b.eval σ), ?_, ?_, by omega⟩
+    · exact exprBoundedIn_mono a (by omega) hx
+    · exact exprBoundedIn_mono b (by omega) hy
+  | sub a b iha ihb =>
+    obtain ⟨x, hx⟩ := iha
+    obtain ⟨y, hy⟩ := ihb
+    refine ⟨max (max x y) (a.eval σ), ?_, ?_, by omega⟩
+    · exact exprBoundedIn_mono a (by omega) hx
+    · exact exprBoundedIn_mono b (by omega) hy
+  | mul a b iha ihb =>
+    obtain ⟨x, hx⟩ := iha
+    obtain ⟨y, hy⟩ := ihb
+    refine ⟨max (max x y) (a.eval σ * b.eval σ), ?_, ?_, by omega⟩
+    · exact exprBoundedIn_mono a (by omega) hx
+    · exact exprBoundedIn_mono b (by omega) hy
+  | lt a b iha ihb =>
+    obtain ⟨x, hx⟩ := iha
+    obtain ⟨y, hy⟩ := ihb
+    exact ⟨max x y, exprBoundedIn_mono a (le_max_left ..) hx,
+      exprBoundedIn_mono b (le_max_right ..) hy⟩
+  | eq a b iha ihb =>
+    obtain ⟨x, hx⟩ := iha
+    obtain ⟨y, hy⟩ := ihb
+    exact ⟨max x y, exprBoundedIn_mono a (le_max_left ..) hx,
+      exprBoundedIn_mono b (le_max_right ..) hy⟩
+
 @[construction_api] lemma programBoundedIn_mono : ∀ (p : Program) {B B' : ℕ} {σ : Store}, B ≤ B' →
     ProgramBoundedIn B σ p → ProgramBoundedIn B' σ p := by
   intro p
