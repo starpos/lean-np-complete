@@ -348,6 +348,35 @@ lemma finalizePivotProg_eval_eq (M L T curJ topJ baseJ lenJ k : ℕ) (σ : Store
     h2root, h2cur, Nat.add_sub_cancel]
   rfl
 
+@[construction_api] lemma programBoundedIn_finalizeProg_from_header
+    (B M L T curJ topJ baseJ lenJ zeroCurJ k : ℕ) (σ : Store)
+    (hLM : L + max baseJ lenJ ≤ M) (hLT : L + k + 1 ≤ T) (hTB : T ≤ B)
+    (hMB : M + max curJ topJ ≤ B)
+    (hc : 1 ≤ curJ) (ht : 1 ≤ topJ)
+    (hb : 1 ≤ baseJ) (hbk : baseJ ≤ k) (hl : 1 ≤ lenJ) (hlk : lenJ ≤ k)
+    (hz : 1 ≤ zeroCurJ) (hzk : zeroCurJ ≤ k)
+    (hbl : baseJ ≠ lenJ) (hbz : baseJ ≠ zeroCurJ) (hlz : lenJ ≠ zeroCurJ)
+    (h0 : σ 0 = M) (hcur : σ (M + curJ) = L + 1) (htop : σ (M + topJ) = T) :
+    ProgramBoundedIn B σ (finalizeProg curJ topJ baseJ lenJ zeroCurJ k) := by
+  let s := (finalizePivotProg curJ topJ baseJ lenJ k).eval σ
+  let len := T - (L + k + 1)
+  have hp : s = writeReg (writeReg (writeReg σ (L + baseJ) (L + k + 1))
+      (L + lenJ) len) 0 L :=
+    finalizePivotProg_eval_eq M L T curJ topJ baseJ lenJ k σ hc ht hb hl
+      (by omega) (by omega) h0 hcur htop
+  have hp0 : s 0 = L := by rw [hp, writeReg_same]
+  have hpb : s (L + baseJ) = L + k + 1 := by
+    rw [hp, writeReg_diff _ _ _ _ (by omega), writeReg_diff _ _ _ _ (by omega), writeReg_same]
+  have hpl : s (L + lenJ) = len := by
+    rw [hp, writeReg_diff _ _ _ _ (by omega), writeReg_same]
+  refine ⟨?_, ?_⟩
+  · exact programBoundedIn_finalizePivotProg B curJ topJ baseJ lenJ k M L (T - 1) σ
+      hc ht hb hl (by omega) (by omega) h0 hcur (by convert htop using 1; omega)
+      (by omega) (by omega) (by omega) (by omega)
+  · exact programBoundedIn_finalizeCleanupProg B baseJ lenJ zeroCurJ k L (L + k + 1) len s
+      hz hbz hlz hp0 hpb hpl (by omega) (by omega) (by omega) (by omega) (by omega)
+      (by omega) (by omega) (by omega) (by omega) (by omega)
+
 @[construction_api] lemma finalizeProg_stage (B M M' T curJ topJ baseJ lenJ zeroCurJ k : ℕ)
     (bits : Bits) :
   M' = bits.length → M' + max baseJ lenJ ≤ M → M' + k + 1 ≤ T → T ≤ B →
@@ -403,13 +432,8 @@ lemma finalizePivotProg_eval_eq (M L T curJ topJ baseJ lenJ k : ℕ) (σ : Store
         exact hr (Or.inr ⟨by omega, h⟩)
       rw [hAbove _ hrT]
       exact bitInputStore_eq_zero_of_ge_inputEnd bits r (by omega)
-  · refine ⟨?_, ?_⟩
-    · exact programBoundedIn_finalizePivotProg B curJ topJ baseJ lenJ k M M' (T - 1) σ
-        hc ht hb hl (by omega) (by omega) h0 hcur (by convert htop using 1; omega)
-        (by omega) (by omega) (by omega) (by omega)
-    · exact programBoundedIn_finalizeCleanupProg B baseJ lenJ zeroCurJ k M' (M' + k + 1) len s
-        hz hbz hlz hp0 hpb hpl (by omega) (by omega) (by omega) (by omega) (by omega)
-        (by omega) (by omega) (by omega) (by omega) (by omega)
+  · exact programBoundedIn_finalizeProg_from_header B M M' T curJ topJ baseJ lenJ zeroCurJ k σ
+      hLM hLT hTB hBM hc ht hb hbk hl hlk hz hzk hbl hbz hlz h0 hcur htop
 
 @[construction_api] lemma scanFree_finalizeProg (curJ topJ baseJ lenJ zeroCurJ k : ℕ) :
     ScanFree (finalizeProg curJ topJ baseJ lenJ zeroCurJ k) :=
