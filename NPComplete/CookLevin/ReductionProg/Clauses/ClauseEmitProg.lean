@@ -110,10 +110,9 @@ lemma emitClauseBody_state_upto_ptr_two_sided (curJ tmpJ cntJ ptrJ rowJ M cur ro
 
 /-- Bundled correctness of `emitClauseBody`: the store after running it holds
     `encodeNat cnt ++ (List.range cnt).flatMap (fun i => [tag i] ++ encodeNat (d i))` at the
-    entry cursor — the canonical variable-row shape once `tag i`/`d i` are supplied, without the
-    unary row key carried by `emitRowBody`. The cursor has advanced past the whole row, cell `0`
-    still holds `M`, and `rowJ` now points at the next row's head. The state sequence follows
-    `emitRowBody_eval_state` without its row-key update: `σ → σA (cnt staged) → σC (ptr staged) →
+    entry cursor — the canonical variable-row shape once `tag i`/`d i` are supplied. The cursor
+    has advanced past the whole row, cell `0` still holds `M`, and `rowJ` now points at the next
+    row's head. The state sequence is `σ → σA (cnt staged) → σC (ptr staged) →
     σD (ops emitted) → σE (rowJ advanced)`. -/
 lemma emitClauseBody_eval_state (curJ tmpJ cntJ ptrJ rowJ M cur row cnt : ℕ)
     (tag : ℕ → Bool) (d : ℕ → ℕ) (σ : Store)
@@ -231,7 +230,7 @@ lemma emitClauseBody_eval_state (curJ tmpJ cntJ ptrJ rowJ M cur row cnt : ℕ)
 /-- `emitClauseBody`'s own two-sided frame: cells other than the five control cells, outside the
     whole row's write window, survive. Chains `emitClauseBody_state_upto_ptr_two_sided` with
     `emitOpsListProg_frame_two_sided`, then one more `ctlAssign` frame link for the final `rowJ`
-    copy — the analogue of `emitRowBody_frame_two_sided` with the `rowKey` stage deleted. -/
+    copy. -/
 lemma emitClauseBody_frame_two_sided (curJ tmpJ cntJ ptrJ rowJ M cur row cnt : ℕ)
     (tag : ℕ → Bool) (d : ℕ → ℕ) (σ : Store)
     (hc1 : 1 ≤ curJ) (hc2 : 1 ≤ tmpJ)

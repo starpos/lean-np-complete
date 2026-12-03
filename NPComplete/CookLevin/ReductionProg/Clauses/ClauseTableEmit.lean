@@ -3,10 +3,10 @@ module
 public import NPComplete.CookLevin.ReductionProg.Clauses.ClauseEmitProg
 
 /-!
-The generic row-table emitter (`emitRowTableProg`) writes variable-length rows with a unary row key
-before each count-prefixed payload. Clause rows omit that key because `emitClauseBody` emits only
-the clause payload. The outer loop therefore follows the same assembly pattern without a row-key
-field in its invariant, per-iteration obligation, or final `emitListProg` chain.
+Clause rows are variable-length, so the table cannot be indexed by a closed-form stride. The outer
+loop carries each clause's physical address (`rowTableWidth`) and cumulative output length
+(`clausePrefixBitsLen`) in its invariant, and the per-clause body's two-sided frame keeps every
+other clause's raw data intact across iterations.
 -/
 
 @[expose] public section
@@ -21,8 +21,7 @@ open NPComplete.BoundedWhile
 open NPComplete.BitEncoding (Bits encodeNat encodeNat_length)
 
 /-- Emit a whole clause table: stage `rowJ` at the table's base, then loop `emitClauseBody` once
-    per clause via `emitListProg`, exactly as `emitRowTableProg` loops `emitRowBody` once per
-    row. -/
+    per clause via `emitListProg`. -/
 def emitClauseTableProg (curJ tmpJ cntJ ptrJ rowJ rowCntJ tblJ : ℕ) : Program :=
   .seq (ctlAssign rowJ (ctlCell tblJ))
     (emitListProg curJ tmpJ rowCntJ (emitClauseBody curJ tmpJ cntJ ptrJ rowJ))
@@ -32,8 +31,7 @@ def emitClauseTableProg (curJ tmpJ cntJ ptrJ rowJ rowCntJ tblJ : ℕ) : Program 
     prefix sum of earlier clauses' variable widths), the cursor sits exactly the combined encoded
     length of the first `m` clauses past `cur0`, and every clause's raw data (payload count and
     every literal's tag/data cells) is untouched — for *every* clause, not just the ones not yet
-    emitted, since `emitClauseBody` never writes into the table region at all — mirroring
-    `EmitRowTableInv` with the row-key conjunct dropped. -/
+    emitted, since `emitClauseBody` never writes into the table region at all. -/
 def ClauseTableInv (curJ rowJ M cur0 tbl : ℕ) (φ : CNF) (m : ℕ) (τ : Store) : Prop :=
   τ (M + rowJ) = tbl + rowTableWidth (cnfCnt φ) m ∧
   τ (M + curJ) = cur0 + clausePrefixBitsLen φ m ∧
@@ -43,7 +41,7 @@ def ClauseTableInv (curJ rowJ M cur0 tbl : ℕ) (φ : CNF) (m : ℕ) (τ : Store
   (∀ q, q < φ.clauses.length → ∀ i, i < cnfCnt φ q →
     τ (tbl + rowTableWidth (cnfCnt φ) q + 2 + 2 * i + 1) = cnfVar φ q i)
 
-/-- `clausePrefixBitsLen`'s peel-off companion to `rowTableBitsLen_row_le`: the `m`-th clause's
+/-- Peel-off bound for `clausePrefixBitsLen`: the `m`-th clause's
     own encoded length fits between the prefix sum at `m` and the prefix sum at the table's full
     length, letting a per-iteration separation bound be read off a single global one. -/
 lemma clausePrefixBitsLen_clause_le (φ : CNF) (m : ℕ) (hm : m < φ.clauses.length) :
@@ -75,8 +73,7 @@ lemma emitClauseBody_len_eq (φ : CNF) (m : ℕ) :
     `hsepRowAll`) all compare `cur0 + (the whole table's encoded length)` against a control-cell
     wall; `clausePrefixBitsLen_clause_le` peels the current clause's own bound off that global
     one, and `emitClauseBody_frame_two_sided`'s two-sided frame is what lets every clause's raw
-    data — not just the current one — survive each iteration. It parallels
-    `emitRowTableProg_hbody`, minus the row-key stage. -/
+    data — not just the current one — survive each iteration. -/
 lemma emitClauseTableProg_hbody (curJ tmpJ cntJ ptrJ rowJ M cur0 tbl : ℕ) (φ : CNF)
     (hc1 : 1 ≤ curJ) (hc2 : 1 ≤ tmpJ)
     (hCurTmp : curJ ≠ tmpJ) (hCurCnt : curJ ≠ cntJ) (hCurPtr : curJ ≠ ptrJ) (hCurRow : curJ ≠ rowJ)
@@ -226,8 +223,7 @@ lemma emitClauseTableProg_eval_state_inv0 (curJ tmpJ rowJ rowCntJ M cur tbl : �
     encoding at the entry cursor, the cursor has advanced past the whole encoding, and cell `0`
     still holds `M`. Chains staging `rowJ := tbl` with `emitListProg_eval_state`, instantiated at
     `emitClauseTableProg_hbody` for the per-clause obligation, then converts the resulting
-    `range`-indexed shape to `encodeCNF φ` via `encodeCNF_eq_rows` and `clausePrefixBitsLen_full`
-    — mirroring `emitRowTableProg_eval_state`'s own top-level chaining. -/
+    `range`-indexed shape to `encodeCNF φ` via `encodeCNF_eq_rows` and `clausePrefixBitsLen_full`. -/
 lemma emitClauseTableProg_eval_state (curJ tmpJ cntJ ptrJ rowJ rowCntJ tblJ M cur tbl : ℕ)
     (φ : CNF) (σ : Store)
     (hc1 : 1 ≤ curJ) (hc2 : 1 ≤ tmpJ)
