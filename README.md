@@ -304,6 +304,11 @@ resource and store obligations:
   and resource contracts stated over roles.
 - `RAMToTM.forwardCopyProgL` moves an input region to a higher, non-overlapping destination while
   preserving the source, providing workspace for a verifier or producer.
+- `RAMToTM.forwardCopyLoopL` is the copy loop of `forwardCopyProgL` on its own, for callers whose
+  two cursor cells are already initialised: the iteration count is an `Expr`, the destination is
+  the value of the destination cursor, and the contract (copied cells, final cursors, a two-sided
+  frame, `WritesIn` and `ProgramBoundedIn` without a hypothesis on the stored bits) is stated under
+  `ForwardCopyLoopLayout`.
 - `RAMToTM.SameOff`, `BX` and `Comp` express frame, bounded Boolean-expression and computation
   contracts. `forCnt` / `CntStep` support indexed loops, and `accAll` / `AccStep` support
   conjunction scans; their lemmas establish correctness and boundedness under their hypotheses.

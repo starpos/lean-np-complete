@@ -46,136 +46,227 @@ def forwardCopyStep (lr a b : ℕ) : Program :=
     (.seq (.assignInd s (.add (.regInd s) (.const 1)))
       (.assignInd d (.add (.regInd d) (.const 1))))
 
-def ForwardCopyInv (src lr a b N D : ℕ) (σ : Store) (m : ℕ) (τ : Store) : Prop :=
-  τ lr = N ∧ τ (N + a) = src + m ∧ τ (N + b) = D + m ∧
-    (∀ r, r < src + N → r ≠ N + a → r ≠ N + b → τ r = σ r) ∧
-    ∀ i < m, τ (D + i) = σ (src + i)
+/-- Placement of an initialised copy loop that copies `K` cells from `Ico S (S + K)` to
+`Ico C (C + K)`, with cursor cells `N + a` and `N + b` and length register `lr`.  The cursors are
+distinct and avoid `lr` and both windows; `lr` avoids the destination window but may lie in the
+source window, since the loop only reads it; the destination window is either above the source
+window or starts no higher than `S`, so every source cell is read before it can be overwritten. -/
+@[construction_api, stage_boundary] def ForwardCopyLoopLayout (lr a b N S C K : ℕ) : Prop :=
+  a ≠ b ∧ N + a ≠ lr ∧ N + b ≠ lr ∧ (lr < C ∨ C + K ≤ lr) ∧
+    (N + a < C ∨ C + K ≤ N + a) ∧ (N + b < C ∨ C + K ≤ N + b) ∧
+    (N + a < S ∨ S + K ≤ N + a) ∧ (N + b < S ∨ S + K ≤ N + b) ∧ (S + K ≤ C ∨ C ≤ S)
 
-lemma forwardCopyStep_apply {src lr a b N D m : ℕ} {σ τ : Store}
-    (hl : ForwardCopyLayout src lr a b N D)
-    (hI : ForwardCopyInv src lr a b N D σ m τ) (hm : m < N) (r : ℕ) :
-    (forwardCopyStep lr a b).eval τ r = if r = N + b then D + m + 1 else
-      if r = N + a then src + m + 1 else if r = D + m then σ (src + m) else τ r := by
-  obtain ⟨hs, ha, hb, hab, hla, hlb, hD, hlr⟩ := hl
-  have hda : N + a < D := lt_of_le_of_lt (Nat.le_max_left _ _) hD
-  have hdb : N + b < D := lt_of_le_of_lt (Nat.le_max_right _ _) hD
-  obtain ⟨h0, h1, h2, hf, -⟩ := hI
-  have hsrc : τ (src + m) = σ (src + m) := hf _ (by omega) (by omega) (by omega)
-  simp only [forwardCopyStep, eval_seq, eval_assignInd, Expr.eval, writeReg, h0, h1, h2, hsrc]
-  split_ifs <;> first | rfl | omega
+def ForwardCopyLoopInv (lr a b N S C : ℕ) (σ : Store) (m : ℕ) (τ : Store) : Prop :=
+  τ lr = N ∧ τ (N + a) = S + m ∧ τ (N + b) = C + m ∧
+    (∀ r, r ≠ N + a → r ≠ N + b → (r < C ∨ C + m ≤ r) → τ r = σ r) ∧
+    ∀ i < m, τ (C + i) = σ (S + i)
 
-lemma forwardCopyInv_step {src lr a b N D m : ℕ} {σ τ : Store}
-    (hl : ForwardCopyLayout src lr a b N D)
-    (hI : ForwardCopyInv src lr a b N D σ m τ) (hm : m < N) :
-    ForwardCopyInv src lr a b N D σ (m + 1) ((forwardCopyStep lr a b).eval τ) := by
-  have he := forwardCopyStep_apply hl hI hm
+lemma ForwardCopyLoopLayout.ne {lr a b N S C K : ℕ} (hl : ForwardCopyLoopLayout lr a b N S C K)
+    {i : ℕ} (hi : i < K) :
+    C + i ≠ lr ∧ C + i ≠ N + a ∧ C + i ≠ N + b ∧ S + i ≠ N + a ∧ S + i ≠ N + b ∧
+      (S + i < C ∨ C + i ≤ S + i) := by
+  obtain ⟨hab, hla, hlb, hlC, haC, hbC, haS, hbS, hSC⟩ := hl
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩ <;> omega
+
+lemma ForwardCopyLayout.loopLayout {src lr a b N D : ℕ} (hl : ForwardCopyLayout src lr a b N D) :
+    ForwardCopyLoopLayout lr a b N src D N := by
   obtain ⟨hs, ha, hb, hab, hla, hlb, hD, hlr⟩ := hl
-  have hda : N + a < D := lt_of_le_of_lt (Nat.le_max_left _ _) hD
-  have hdb : N + b < D := lt_of_le_of_lt (Nat.le_max_right _ _) hD
-  obtain ⟨h0, h1, h2, hf, hc⟩ := hI
-  refine ⟨?_, ?_, ?_, fun r hr hra hrb => ?_, fun i hi => ?_⟩
+  rw [max_lt_iff] at hD
+  exact ⟨hab, hla, hlb, Or.inl hlr, Or.inl hD.1, Or.inl hD.2, Or.inr (by omega),
+    Or.inr (by omega), Or.inl (by omega)⟩
+
+lemma forwardCopyLoopStep_apply {lr a b N S C K m : ℕ} {σ τ : Store}
+    (hl : ForwardCopyLoopLayout lr a b N S C K) (hI : ForwardCopyLoopInv lr a b N S C σ m τ)
+    (hm : m < K) (r : ℕ) :
+    (forwardCopyStep lr a b).eval τ r = if r = N + b then C + m + 1 else
+      if r = N + a then S + m + 1 else if r = C + m then σ (S + m) else τ r := by
+  obtain ⟨h1, h2, h3, h4, h5, h6⟩ := hl.ne hm
+  obtain ⟨hab, hla, hlb, -⟩ := hl
+  obtain ⟨h0, ha, hb, hf, -⟩ := hI
+  have hsrc : τ (S + m) = σ (S + m) := hf _ h4 h5 h6
+  have e1 : lr ≠ C + m := Ne.symm h1
+  simp only [forwardCopyStep, eval_seq, eval_assignInd, Expr.eval, writeReg, h0, ha, hb, hsrc, e1,
+    ite_false]
+  split_ifs <;> omega
+
+lemma forwardCopyLoopInv_step {lr a b N S C K m : ℕ} {σ τ : Store}
+    (hl : ForwardCopyLoopLayout lr a b N S C K) (hI : ForwardCopyLoopInv lr a b N S C σ m τ)
+    (hm : m < K) :
+    ForwardCopyLoopInv lr a b N S C σ (m + 1) ((forwardCopyStep lr a b).eval τ) := by
+  have he := forwardCopyLoopStep_apply hl hI hm
+  have hne : ∀ i < K, C + i ≠ lr ∧ C + i ≠ N + a ∧ C + i ≠ N + b := fun i hi =>
+    let h := hl.ne hi; ⟨h.1, h.2.1, h.2.2.1⟩
+  obtain ⟨hab, hla, hlb, -⟩ := hl
+  obtain ⟨h0, ha, hb, hf, hc⟩ := hI
+  have hm' := hne m hm
+  refine ⟨?_, ?_, ?_, fun r hra hrb hr => ?_, fun i hi => ?_⟩
   · rw [he]; split_ifs <;> omega
   · rw [he]; split_ifs <;> omega
   · rw [he]; split_ifs <;> omega
-  · rw [he]; split_ifs <;> first | omega | exact hf r hr hra hrb
-  · rw [he]; by_cases him : i = m
-    · subst i; simp only [show D + m ≠ N + b by omega, show D + m ≠ N + a by omega,
-        ite_false, ite_true]
-    · simp only [show D + i ≠ N + b by omega, show D + i ≠ N + a by omega,
-        show D + i ≠ D + m by omega, ite_false]
+  · rw [he]; split_ifs <;> first | omega | exact hf r hra hrb (by omega)
+  · have hi' := hne i (by omega)
+    rw [he]; by_cases him : i = m
+    · subst i; simp only [hm'.2.2, hm'.2.1, ite_false, ite_true]
+    · simp only [hi'.2.2, hi'.2.1, show C + i ≠ C + m by omega, ite_false]
       exact hc i (by omega)
 
-lemma forwardCopyInv_zero {src lr a b N D : ℕ} {σ : Store} (hN : σ lr = N)
-    (hl : ForwardCopyLayout src lr a b N D) :
-    ForwardCopyInv src lr a b N D σ 0 (writeReg (writeReg σ (N + b) D) (N + a) src) := by
-  obtain ⟨hs, ha, hb, hab, hla, hlb, hD, hlr⟩ := hl
-  refine ⟨?_, ?_, ?_, fun r hr hra hrb => ?_, fun i hi => ?_⟩
-  · rw [writeReg_diff _ _ _ _ (Ne.symm hla), writeReg_diff _ _ _ _ (Ne.symm hlb), hN]
-  · simp
-  · rw [writeReg_diff _ _ _ _ (by omega), writeReg_same]; simp
-  · rw [writeReg_diff _ _ _ _ hra, writeReg_diff _ _ _ _ hrb]
-  · omega
+lemma forwardCopyLoopInv_zero {lr a b N S C : ℕ} {σ : Store} (h0 : σ lr = N) (hs : σ (N + a) = S)
+    (hd : σ (N + b) = C) : ForwardCopyLoopInv lr a b N S C σ 0 σ :=
+  ⟨h0, by simpa using hs, by simpa using hd, fun _ _ _ _ => rfl, fun _ h => absurd h (by omega)⟩
 
-lemma forwardCopyProg_eval {src lr a b N : ℕ} {dst : Expr} {σ : Store}
-    (hN : σ lr = N) (hl : ForwardCopyLayout src lr a b N (dst.eval σ)) :
-    (forwardCopyProg src lr a b dst).eval σ =
-      loopEval (forwardCopyStep lr a b) N
-        (writeReg (writeReg σ (N + b) (dst.eval σ)) (N + a) src) := by
-  obtain ⟨hs, ha, hb, hab, hla, hlb, hD, hlr⟩ := hl
-  have h1 : writeReg σ (N + b) (dst.eval σ) lr = N := by
-    rw [writeReg_diff _ _ _ _ (Ne.symm hlb), hN]
-  have h2 : writeReg (writeReg σ (N + b) (dst.eval σ)) (N + a) src lr = N := by
-    rw [writeReg_diff _ _ _ _ (Ne.symm hla), h1]
-  simp only [forwardCopyProg, eval_seq, eval_assignInd, eval_forN, Expr.eval, hN, h1, h2,
-    forwardCopyStep]
+lemma forwardCopyLoopInv_final {lr a b N S C K : ℕ} {countE : Expr} {σ : Store}
+    (hl : ForwardCopyLoopLayout lr a b N S C K) (h0 : σ lr = N) (hs : σ (N + a) = S)
+    (hd : σ (N + b) = C) (hK : countE.eval σ = K) :
+    ForwardCopyLoopInv lr a b N S C σ K ((Program.forN countE (forwardCopyStep lr a b)).eval σ) := by
+  rw [eval_forN, hK]
+  exact loopEval_index_inv (forwardCopyStep lr a b) K (ForwardCopyLoopInv lr a b N S C σ)
+    (fun _ _ hm hi => forwardCopyLoopInv_step hl hi hm) K σ le_rfl
+    (forwardCopyLoopInv_zero h0 hs hd)
 
-lemma forwardCopyStep_writesIn {src lr a b N D m : ℕ} {σ τ : Store}
-    (hl : ForwardCopyLayout src lr a b N D)
-    (hI : ForwardCopyInv src lr a b N D σ m τ) (hm : m < N) :
-    WritesIn (fun r => r = N + a ∨ r = N + b ∨ D ≤ r ∧ r < D + N)
-      (forwardCopyStep lr a b) τ := by
-  obtain ⟨hs, ha, hb, hab, hla, hlb, hD, hlr⟩ := hl
-  have hda : N + a < D := lt_of_le_of_lt (Nat.le_max_left _ _) hD
-  have hdb : N + b < D := lt_of_le_of_lt (Nat.le_max_right _ _) hD
-  obtain ⟨h0, h1, h2, hf, hc⟩ := hI
-  simp only [forwardCopyStep, WritesIn, eval_assignInd, Expr.eval, writeReg, h0, h1, h2]
-  simp only [show lr ≠ D + m by omega, show N + a ≠ D + m by omega,
-    show lr ≠ N + a by omega, ite_false, h1]
+lemma forwardCopyLoopStep_writesIn {lr a b N S C K m : ℕ} {σ τ : Store}
+    (hl : ForwardCopyLoopLayout lr a b N S C K) (hI : ForwardCopyLoopInv lr a b N S C σ m τ)
+    (hm : m < K) :
+    WritesIn (fun r => r = N + a ∨ r = N + b ∨ C ≤ r ∧ r < C + K) (forwardCopyStep lr a b) τ := by
+  obtain ⟨h1, h2, h3, h4, h5, h6⟩ := hl.ne hm
+  obtain ⟨hab, hla, hlb, -⟩ := hl
+  obtain ⟨h0, ha, hb, hf, hc⟩ := hI
+  simp only [forwardCopyStep, WritesIn, eval_assignInd, Expr.eval, writeReg, h0, ha, hb]
+  simp only [h2, ne_comm.mp hla, ite_false, ha, Ne.symm h2, Ne.symm h1]
   exact ⟨Or.inr (Or.inr ⟨by omega, by omega⟩), Or.inl trivial, Or.inr (Or.inl trivial)⟩
 
-lemma forwardCopyStep_bounded {src lr a b N D m B : ℕ} {σ τ : Store}
-    (hl : ForwardCopyLayout src lr a b N D) (hB : max lr (D + N) ≤ B)
-    (hI : ForwardCopyInv src lr a b N D σ m τ) (hm : m < N) :
-    ProgramBoundedIn B τ (forwardCopyStep lr a b) := by
-  obtain ⟨hs, ha, hb, hab, hla, hlb, hD, hlr⟩ := hl
-  have hda : N + a < D := lt_of_le_of_lt (Nat.le_max_left _ _) hD
-  have hdb : N + b < D := lt_of_le_of_lt (Nat.le_max_right _ _) hD
-  obtain ⟨h0, h1, h2, hf, hc⟩ := hI
+lemma forwardCopyLoopStep_bounded {lr a b N S C K m B : ℕ} {σ τ : Store}
+    (hl : ForwardCopyLoopLayout lr a b N S C K) (hI : ForwardCopyLoopInv lr a b N S C σ m τ)
+    (hm : m < K) (hlB : lr ≤ B) (haB : N + a ≤ B) (hbB : N + b ≤ B) (hSB : S + K ≤ B)
+    (hCB : C + K ≤ B) : ProgramBoundedIn B τ (forwardCopyStep lr a b) := by
+  obtain ⟨h1, h2, h3, h4, h5, h6⟩ := hl.ne hm
+  obtain ⟨hab, hla, hlb, -⟩ := hl
+  obtain ⟨h0, ha, hb, hf, hc⟩ := hI
   simp only [forwardCopyStep, ProgramBoundedIn, ExprBoundedIn, Expr.eval, eval_assignInd,
-    writeReg, h0, h1, h2]
-  split_ifs <;> simp_all
+    writeReg, h0, ha, hb]
+  simp only [Ne.symm h1, Ne.symm h2, Ne.symm h3, ne_comm.mp hla, show N + b ≠ N + a by omega,
+    ite_false, ha, hb]
   omega
 
-lemma forwardCopyProg_inv {src lr a b N : ℕ} {dst : Expr} {σ : Store}
-    (hN : σ lr = N) (hl : ForwardCopyLayout src lr a b N (dst.eval σ)) :
-    ForwardCopyInv src lr a b N (dst.eval σ) σ N ((forwardCopyProg src lr a b dst).eval σ) := by
-  rw [forwardCopyProg_eval hN hl]
-  exact loopEval_index_inv (forwardCopyStep lr a b) N
-    (ForwardCopyInv src lr a b N (dst.eval σ) σ)
-    (fun _ _ hm hi => forwardCopyInv_step hl hi hm) N _ le_rfl (forwardCopyInv_zero hN hl)
+/-! ### Initialised copy loop
 
+The loop alone: the two cursor cells already hold the source and destination addresses and the
+caller supplies the iteration count as an expression.  The destination address `C` is a ghost value,
+so a caller whose setup differs from `forwardCopyProgL` reuses the same contract. -/
+
+variable {Role : Type} {R : RegLayout Role}
+
+/-- `countE` iterations of the copy step, with both cursor cells already initialised. -/
+@[construction_api, stage_boundary] def forwardCopyLoopL (R : RegLayout Role) (lr : Role)
+    (a b : ℕ) (countE : Expr) : Program :=
+  .forN countE (forwardCopyStep (R.reg lr) a b)
+
+@[construction_api, stage_contract] lemma scanFree_forwardCopyLoopL (lr : Role) (a b : ℕ)
+    (countE : Expr) : ScanFree (forwardCopyLoopL R lr a b countE) := by
+  simp [forwardCopyLoopL, forwardCopyStep, ScanFree]
+
+/-- Cell values of the copy and the final values of the two cursors. -/
+@[construction_api, stage_contract] lemma forwardCopyLoopL_correct (lr : Role) (a b : ℕ)
+    (countE : Expr) (σ : Store) (N S C K : ℕ) (hN : σ (R.reg lr) = N) (hs : σ (N + a) = S)
+    (hd : σ (N + b) = C) (hK : countE.eval σ = K)
+    (hl : ForwardCopyLoopLayout (R.reg lr) a b N S C K) :
+    let τ := (forwardCopyLoopL R lr a b countE).eval σ
+    (∀ i < K, τ (C + i) = σ (S + i)) ∧ τ (N + a) = S + K ∧ τ (N + b) = C + K := by
+  have h := forwardCopyLoopInv_final hl hN hs hd hK
+  exact ⟨h.2.2.2.2, h.2.1, h.2.2.1⟩
+
+/-- Everything except the two cursor cells and `Ico C (C + K)` is unchanged. -/
+@[construction_api, stage_contract] lemma forwardCopyLoopL_frame (lr : Role) (a b : ℕ)
+    (countE : Expr) (σ : Store) (N S C K : ℕ) (hN : σ (R.reg lr) = N) (hs : σ (N + a) = S)
+    (hd : σ (N + b) = C) (hK : countE.eval σ = K)
+    (hl : ForwardCopyLoopLayout (R.reg lr) a b N S C K) (r : ℕ)
+    (ha : r ≠ N + a) (hb : r ≠ N + b) (hr : r < C ∨ C + K ≤ r) :
+    (forwardCopyLoopL R lr a b countE).eval σ r = σ r :=
+  (forwardCopyLoopInv_final hl hN hs hd hK).2.2.2.1 r ha hb hr
+
+@[construction_api, stage_contract] lemma forwardCopyLoopL_writesIn (lr : Role) (a b : ℕ)
+    (countE : Expr) (σ : Store) (N S C K : ℕ) (hN : σ (R.reg lr) = N) (hs : σ (N + a) = S)
+    (hd : σ (N + b) = C) (hK : countE.eval σ = K)
+    (hl : ForwardCopyLoopLayout (R.reg lr) a b N S C K) :
+    WritesIn (fun r => r = N + a ∨ r = N + b ∨ C ≤ r ∧ r < C + K)
+      (forwardCopyLoopL R lr a b countE) σ :=
+  by
+  apply WritesIn.forN_of_indexed (ForwardCopyLoopInv (R.reg lr) a b N S C σ)
+    (forwardCopyLoopInv_zero hN hs hd)
+  intro m τ hm hI
+  rw [hK] at hm
+  exact ⟨forwardCopyLoopStep_writesIn hl hI hm, forwardCopyLoopInv_step hl hI hm⟩
+
+/-- Boundedness needs no hypothesis on the stored bits. -/
+@[construction_api, stage_contract] lemma forwardCopyLoopL_programBoundedIn (lr : Role)
+    (a b : ℕ) (countE : Expr) (σ : Store) (N S C K B : ℕ) (hN : σ (R.reg lr) = N)
+    (hs : σ (N + a) = S) (hd : σ (N + b) = C) (hK : countE.eval σ = K)
+    (hl : ForwardCopyLoopLayout (R.reg lr) a b N S C K) (hcnt : ExprBoundedIn B σ countE)
+    (hlB : R.reg lr ≤ B) (haB : N + a ≤ B) (hbB : N + b ≤ B) (hSB : S + K ≤ B)
+    (hCB : C + K ≤ B) : ProgramBoundedIn B σ (forwardCopyLoopL R lr a b countE) :=
+by
+  apply programBoundedIn_forN_of_indexed B σ countE _ (ForwardCopyLoopInv (R.reg lr) a b N S C σ)
+    (forwardCopyLoopInv_zero hN hs hd) _ _ hcnt
+  · intro m hm τ hI
+    rw [hK] at hm
+    exact forwardCopyLoopInv_step hl hI hm
+  · intro m hm hI
+    rw [hK] at hm
+    exact forwardCopyLoopStep_bounded hl hI hm hlB haB hbB hSB hCB
+
+
+/-! ### The program with its setup
+
+The setup writes the two cursors and `forwardCopyProg` is the setup followed by the loop, so
+its contract is the loop's contract on a layout with the one role `lr`. -/
+
+/-- The layout with the single role `lr`. -/
+def forwardCopySingleLayout (lr : ℕ) : RegLayout Unit :=
+  ⟨lr + 1, ⟨fun _ => ⟨lr, Nat.lt_succ_self lr⟩, fun _ _ _ => rfl⟩⟩
+
+/-- The store after the two setup assignments. -/
+def forwardCopyInit (src lr a b : ℕ) (dst : Expr) (σ : Store) : Store :=
+  writeReg (writeReg σ (σ lr + b) (dst.eval σ)) (σ lr + a) src
+
+lemma forwardCopyInit_cursors {src lr a b : ℕ} {dst : Expr} {σ : Store}
+    (hl : ForwardCopyLayout src lr a b (σ lr) (dst.eval σ)) :
+    forwardCopyInit src lr a b dst σ lr = σ lr ∧
+      forwardCopyInit src lr a b dst σ (σ lr + a) = src ∧
+      forwardCopyInit src lr a b dst σ (σ lr + b) = dst.eval σ := by
+  obtain ⟨hs, ha, hb, hab, hla, hlb, hD, hlr⟩ := hl
+  simp only [forwardCopyInit]
+  refine ⟨?_, ?_, ?_⟩
+  · rw [writeReg_diff _ _ _ _ (Ne.symm hla), writeReg_diff _ _ _ _ (Ne.symm hlb)]
+  · simp
+  · rw [writeReg_diff _ _ _ _ (by omega), writeReg_same]
+
+lemma forwardCopyInit_of_ne {src lr a b : ℕ} {dst : Expr} {σ : Store} {r : ℕ}
+    (ha : r ≠ σ lr + a) (hb : r ≠ σ lr + b) : forwardCopyInit src lr a b dst σ r = σ r := by
+  rw [forwardCopyInit, writeReg_diff _ _ _ _ ha, writeReg_diff _ _ _ _ hb]
+
+lemma forwardCopyProg_eval {src lr a b : ℕ} {dst : Expr} {σ : Store}
+    (hl : ForwardCopyLayout src lr a b (σ lr) (dst.eval σ)) :
+    (forwardCopyProg src lr a b dst).eval σ =
+      (forwardCopyLoopL (forwardCopySingleLayout lr) () a b (.reg lr)).eval
+        (forwardCopyInit src lr a b dst σ) := by
+  have hm : writeReg σ (σ lr + b) (dst.eval σ) lr = σ lr :=
+    writeReg_diff _ _ _ _ (Ne.symm hl.2.2.2.2.2.1)
+  simp only [forwardCopyProg, eval_seq, eval_assignInd, Expr.eval, hm, forwardCopyInit]
+  rfl
+
+/-- The two setup writes and the loop: `WritesIn` and `ProgramBoundedIn` of `forwardCopyProg`
+reduce to those of the loop at the initialised store. -/
 lemma forwardCopyProg_writesIn (src lr a b : ℕ) (dst : Expr) (σ : Store)
     (hl : ForwardCopyLayout src lr a b (σ lr) (dst.eval σ)) :
     WritesIn (fun r => r = σ lr + a ∨ r = σ lr + b ∨
       dst.eval σ ≤ r ∧ r < dst.eval σ + σ lr) (forwardCopyProg src lr a b dst) σ := by
-  let N := σ lr
-  let D := dst.eval σ
-  let init := writeReg (writeReg σ (N + b) D) (N + a) src
-  have h0 : σ lr = N := rfl
-  have h1 : writeReg σ (N + b) D lr = N := by
-    rw [writeReg_diff _ _ _ _ (Ne.symm hl.2.2.2.2.2.1), h0]
-  have hi : ForwardCopyInv src lr a b N D σ 0 init := forwardCopyInv_zero h0 hl
-  have h2 : init lr = N := hi.1
-  have hw : WritesIn (fun r => r = N + a ∨ r = N + b ∨ D ≤ r ∧ r < D + N)
-      (.forN (.reg lr) (forwardCopyStep lr a b)) init := by
-    apply WritesIn.forN_of_indexed (ForwardCopyInv src lr a b N D σ) hi
-    intro m τ hm hI
-    have hm' : m < N := by simpa [Expr.eval, h2] using hm
-    exact ⟨forwardCopyStep_writesIn hl hI hm', forwardCopyInv_step hl hI hm'⟩
-  change WritesIn _ (.assignInd (.add (.reg lr) (.const b)) dst) σ ∧
-    WritesIn _ (.assignInd (.add (.reg lr) (.const a)) (.const src))
-      ((Program.assignInd (.add (.reg lr) (.const b)) dst).eval σ) ∧
-    WritesIn _ (.forN (.reg lr) (forwardCopyStep lr a b))
-      ((Program.assignInd (.add (.reg lr) (.const a)) (.const src)).eval
-        ((Program.assignInd (.add (.reg lr) (.const b)) dst).eval σ))
-  refine ⟨?_, ?_, ?_⟩
-  · change σ lr + b = σ lr + a ∨ σ lr + b = σ lr + b ∨ _
-    exact Or.inr (Or.inl rfl)
-  · simp only [WritesIn, eval_assignInd, Expr.eval, h0]
-    change writeReg σ (N + b) D lr + a = N + a ∨ _
-    rw [h1]; exact Or.inl rfl
-  · dsimp [D] at h1
-    simpa only [eval_assignInd, Expr.eval, h0, h1, D, init] using hw
+  obtain ⟨h0, h1, h2⟩ := forwardCopyInit_cursors hl
+  have hm : writeReg σ (σ lr + b) (dst.eval σ) lr = σ lr :=
+    writeReg_diff _ _ _ _ (Ne.symm hl.2.2.2.2.2.1)
+  refine ⟨Or.inr (Or.inl rfl), Or.inl ?_, ?_⟩
+  · simp only [eval_assignInd, Expr.eval, hm]
+  · simp only [eval_assignInd, Expr.eval, hm]
+    exact forwardCopyLoopL_writesIn (R := forwardCopySingleLayout lr) () a b (.reg lr) _ (σ lr)
+      src (dst.eval σ) (σ lr) h0 h1 h2 h0 hl.loopLayout
 
 lemma forwardCopyProg_frame (src lr a b : ℕ) (dst : Expr) (σ : Store)
     (hl : ForwardCopyLayout src lr a b (σ lr) (dst.eval σ)) (r : ℕ)
@@ -196,55 +287,40 @@ lemma forwardCopyProg_correct (src lr a b : ℕ) (dst : Expr)
     let τ := (forwardCopyProg src lr a b dst).eval σ
     BitsFrom τ (dst.eval σ) bits ∧
       (∀ i < bits.length, τ (src + i) = σ (src + i)) ∧ τ 0 = σ 0 := by
-  have hinv := forwardCopyProg_inv hlen hlayout
+  have hl : ForwardCopyLayout src lr a b (σ lr) (dst.eval σ) := by rw [hlen]; exact hlayout
+  obtain ⟨h0, h1, h2⟩ := forwardCopyInit_cursors hl
+  have hc := forwardCopyLoopL_correct (R := forwardCopySingleLayout lr) () a b (.reg lr) _
+    (σ lr) src (dst.eval σ) (σ lr) h0 h1 h2 h0 hl.loopLayout
   obtain ⟨hs, ha, hb, hab, hla, hlb, hD, hlr⟩ := hlayout
-  obtain ⟨_, _, _, hf, hc⟩ := hinv
+  rw [max_lt_iff] at hD
   refine ⟨fun i hi => ?_, fun i hi => ?_, ?_⟩
-  · rw [hc i hi]; exact hbits i hi
-  · exact hf _ (by omega) (by omega) (by omega)
-  · exact hf _ (by omega) (by omega) (by omega)
+  · simp only [forwardCopyProg_eval hl]
+    rw [hc.1 i (by omega), forwardCopyInit_of_ne (by omega) (by omega)]
+    exact hbits i hi
+  · exact forwardCopyProg_frame src lr a b dst σ hl _ (by omega) (by omega) (Or.inl (by omega))
+  · exact forwardCopyProg_frame src lr a b dst σ hl _ (by omega) (by omega) (Or.inl (by omega))
 
 lemma forwardCopyProg_programBoundedIn (src lr a b B : ℕ)
     (dst : Expr) (σ : Store) (hl : ForwardCopyLayout src lr a b (σ lr) (dst.eval σ))
     (hdst : ExprBoundedIn B σ dst) (hB : max lr (dst.eval σ + σ lr) ≤ B) :
     ProgramBoundedIn B σ (forwardCopyProg src lr a b dst) := by
-  let N := σ lr
-  let D := dst.eval σ
-  let init := writeReg (writeReg σ (N + b) D) (N + a) src
-  have h0 : σ lr = N := rfl
-  have h1 : writeReg σ (N + b) D lr = N := by
-    rw [writeReg_diff _ _ _ _ (Ne.symm hl.2.2.2.2.2.1), h0]
-  have hi : ForwardCopyInv src lr a b N D σ 0 init := forwardCopyInv_zero h0 hl
-  have h2 : init lr = N := hi.1
-  have hb : max lr (D + N) ≤ B := hB
-  have hda : N + a < D := lt_of_le_of_lt (Nat.le_max_left _ _) hl.2.2.2.2.2.2.1
-  have hdb : N + b < D := lt_of_le_of_lt (Nat.le_max_right _ _) hl.2.2.2.2.2.2.1
-  have hloop : ProgramBoundedIn B init (.forN (.reg lr) (forwardCopyStep lr a b)) := by
-    apply programBoundedIn_forN_of_indexed B init (.reg lr) (forwardCopyStep lr a b)
-      (ForwardCopyInv src lr a b N D σ) hi
-    · intro m hm τ hI
-      exact forwardCopyInv_step hl hI (by simpa [Expr.eval, h2] using hm)
-    · intro m hm hI
-      exact forwardCopyStep_bounded hl hb hI (by simpa [Expr.eval, h2] using hm)
-    · simp only [ExprBoundedIn]; omega
-  change ProgramBoundedIn B σ (.assignInd (.add (.reg lr) (.const b)) dst) ∧
-    ProgramBoundedIn B ((Program.assignInd (.add (.reg lr) (.const b)) dst).eval σ)
-      (.assignInd (.add (.reg lr) (.const a)) (.const src)) ∧
-    ProgramBoundedIn B
-      ((Program.assignInd (.add (.reg lr) (.const a)) (.const src)).eval
-        ((Program.assignInd (.add (.reg lr) (.const b)) dst).eval σ))
-      (.forN (.reg lr) (forwardCopyStep lr a b))
+  obtain ⟨h0, h1, h2⟩ := forwardCopyInit_cursors hl
+  have hl' := hl
+  obtain ⟨hs, ha, hb, hab, hla, hlb, hD, hlr⟩ := hl
+  rw [max_lt_iff] at hD
+  rw [max_le_iff] at hB
+  have hm : writeReg σ (σ lr + b) (dst.eval σ) lr = σ lr :=
+    writeReg_diff _ _ _ _ (Ne.symm hlb)
   refine ⟨?_, ?_, ?_⟩
-  · simp only [ProgramBoundedIn, ExprBoundedIn, Expr.eval, h0]
+  · simp only [ProgramBoundedIn, ExprBoundedIn, Expr.eval]
     exact ⟨⟨by omega, by omega, by omega⟩, hdst, by omega⟩
-  · simp only [ProgramBoundedIn, ExprBoundedIn, eval_assignInd, Expr.eval, h0]
-    change (lr ≤ B ∧ a ≤ B ∧ writeReg σ (N + b) D lr + a ≤ B) ∧ src ≤ B ∧
-      writeReg σ (N + b) D lr + a ≤ B
-    rw [h1]
-    have ha := hl.2.1
-    omega
-  · dsimp [D] at h1
-    simpa only [eval_assignInd, Expr.eval, h0, h1, D, init] using hloop
+  · simp only [ProgramBoundedIn, ExprBoundedIn, eval_assignInd, Expr.eval, hm]
+    exact ⟨⟨by omega, by omega, by omega⟩, by omega, by omega⟩
+  · simp only [eval_assignInd, Expr.eval, hm]
+    exact forwardCopyLoopL_programBoundedIn (R := forwardCopySingleLayout lr) () a b (.reg lr) _
+      (σ lr) src (dst.eval σ) (σ lr) B h0 h1 h2 h0 hl'.loopLayout
+      (by simp only [ExprBoundedIn]; omega) (show lr ≤ B by omega) (by omega) (by omega)
+      (by omega) (by omega)
 
 lemma forwardCopyProg_correct_bitInputStore
     (bits : NPComplete.BitEncoding.Bits) (dst : Expr)
@@ -286,8 +362,6 @@ stay with the implementation. -/
 @[construction_api, stage_boundary] def forwardCopyProgL {Role : Type} (R : RegLayout Role)
     (src : ℕ) (lr : Role) (a b : ℕ) (dst : Expr) : Program :=
   forwardCopyProg src (R.reg lr) a b dst
-
-variable {Role : Type} {R : RegLayout Role}
 
 @[construction_api, stage_contract] lemma scanFree_forwardCopyProgL (src : ℕ) (lr : Role)
     (a b : ℕ) (dst : Expr) :
