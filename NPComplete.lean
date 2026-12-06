@@ -34,6 +34,7 @@ public import NPComplete.RAMToTM.Generic.Emit.ControlCell
 public import NPComplete.RAMToTM.Generic.Emit.EmitterStages
 public import NPComplete.RAMToTM.Generic.ForwardCopy
 public import NPComplete.RAMToTM.Generic.UnaryWriter
+public import NPComplete.RAMToTM.Generic.ReadUnaryExpr
 public import NPComplete.RAMToTM.Generic.PeriodicCounter
 public import NPComplete.BoundedWhile.Frame
 public import NPComplete.BoundedWhile.WritesIn

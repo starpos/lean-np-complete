@@ -295,6 +295,9 @@ resource and store obligations:
 - `RAMToTM.readUnaryProgAtL` reads unary data with initialized counters, and
   `SAT.decodeLiteralValueProgramAtL` reads an encoded literal's value; both take the registers as
   roles of a `RegLayout`. `RAMToTM.decodeUnaryProgAt` remains a lower-level construction API.
+- `RAMToTM.readUnaryProgAtExprL` is `readUnaryProgAtL` with the scan bound given as an `Expr`
+  evaluated after the counter and the done flag are cleared, for bounds that are not a single
+  register.
 - `RAMToTM.writeUnaryProgAtL` writes a unary encoding at a cursor, with correctness, frame and
   resource bounds stated over the roles of a `RegLayout`.
 - `RAMToTM.periodicCounterProgL` advances a counter and a bounded phase, with correctness, frame
