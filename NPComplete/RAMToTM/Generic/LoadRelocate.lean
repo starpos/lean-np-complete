@@ -153,16 +153,10 @@ lemma loadRelocSetup_invariant (σ : Store) (N : ℕ) (h0 : σ 0 = N) :
 lemma load_reloc_loop_invariant_from (σ τ : Store) (N C : ℕ)
     (hgap : N + loadRelocControlGap ≤ C)
     (h0 : LoadRelocInvariant σ τ N C 0) :
-    ∀ t, t ≤ N → LoadRelocInvariant σ (loopEval loadRelocStep t τ) N C t := by
-  intro t
-  induction t generalizing τ with
-  | zero => intro _; simpa using h0
-  | succ t ih =>
-      intro hle
-      have ht : t < N := by omega
-      have hprev := ih (τ := τ) h0 (by omega)
-      rw [loopEval_add, loopEval_one]
-      exact loadRelocStep_invariant σ _ N C t hgap ht hprev
+    ∀ t, t ≤ N → LoadRelocInvariant σ (loopEval loadRelocStep t τ) N C t :=
+  fun t ht => NPComplete.BoundedWhile.loopEval_index_inv loadRelocStep N
+    (fun t' τ' => LoadRelocInvariant σ τ' N C t')
+    (fun _ τ' hm hI => loadRelocStep_invariant σ τ' N C _ hgap hm hI) t τ ht h0
 
 lemma load_reloc_loop_invariant (σ : Store) (N : ℕ) (h0 : σ 0 = N) :
     ∀ t, t ≤ N →
@@ -190,54 +184,30 @@ lemma loadRelocStep_frame (τ : Store) (N C t : ℕ)
     (hd : τ (N + loadRelocDstJ) = C + t) :
     ∀ r, r < N + 1 ∨ C + N ≤ r → loadRelocStep.eval τ r = τ r := by
   intro r hr
-  have hgapNum : N + 8 ≤ C := by simp [loadRelocControlGap] at hgap ⊢; omega
-  have hC : C + t < C + N := by omega
-  have hC0 : r ≠ C + t := by
-    rcases hr with hr | hr <;> omega
-  have hsrc : r ≠ N + loadRelocSrcJ := by
-    rcases hr with hr | hr
-    · simp [loadRelocSrcJ]
-      omega
-    · simp [loadRelocSrcJ]
-      omega
-  have hdst : r ≠ N + loadRelocDstJ := by
-    rcases hr with hr | hr
-    · simp [loadRelocDstJ]
-      omega
-    · simp [loadRelocDstJ]
-      omega
-  have hstep := loadRelocStep_eval N C t τ h0 hs hd hgap
-  rw [hstep, writeReg_diff _ (N + loadRelocDstJ) _ r hdst,
-    writeReg_diff _ (N + loadRelocSrcJ) _ r hsrc,
-    writeReg_diff _ (C + t) _ r hC0]
+  have he := relocateStep_apply (τ := τ) hgap ht h0 hs hd r
+  have hg : N + 100 ≤ C := hgap
+  rw [show loadRelocStep = relocateStep from rfl, he]
+  split_ifs <;> omega
 
 lemma load_reloc_loop_frame (σ : Store) (N : ℕ) (h0 : σ 0 = N) :
     ∀ t, t ≤ N →
       ∀ r, r < N + 1 ∨ (N + (N + loadRelocControlGap)) + N ≤ r →
         (loopEval loadRelocStep t (loadRelocSetup.eval σ)) r = σ r := by
-  intro t
-  induction t with
-  | zero =>
-      intro _ r hr
-      rw [loopEval_zero, loadRelocSetup_eval N σ h0]
-      rcases hr with hr | hr
-      · by_cases h1 : r = N + 1 <;> by_cases h2 : r = N + 2 <;>
-          by_cases h3 : r = N + 3 <;> by_cases h4 : r = N + 4 <;>
-          simp_all [loadRelocSrcJ, loadRelocDstJ, loadRelocLenJ, loadRelocBaseJ]
-      · simp only [loadRelocControlGap] at hr
-        by_cases h1 : r = N + 1 <;> by_cases h2 : r = N + 2 <;>
-          by_cases h3 : r = N + 3 <;> by_cases h4 : r = N + 4 <;>
-          simp_all [loadRelocControlGap, loadRelocSrcJ, loadRelocDstJ, loadRelocLenJ,
-            loadRelocBaseJ] <;> omega
-  | succ t ih =>
-      intro hle r hr
-      have ht : t < N := by omega
-      have hprev := ih (by omega) r hr
-      have hInv := load_reloc_loop_invariant σ N h0 t (by omega)
-      rw [loopEval_add, loopEval_one]
-      rw [loadRelocStep_frame _ N (N + (N + loadRelocControlGap)) t
-        (by omega) ht hInv.1 hInv.2.1 hInv.2.2.1 r hr]
-      exact hprev
+  have hinit : ∀ r, r < N + 1 ∨ (N + (N + loadRelocControlGap)) + N ≤ r →
+      loadRelocSetup.eval σ r = σ r := fun r hr => by
+    rw [loadRelocSetup_eval N σ h0]
+    simp only [loadRelocControlGap, loadRelocSrcJ, loadRelocDstJ, loadRelocLenJ,
+      loadRelocBaseJ] at hr ⊢
+    have h : r ≠ N + 1 ∧ r ≠ N + 2 ∧ r ≠ N + 3 ∧ r ≠ N + 4 := by omega
+    simp only [h.1, h.2.1, h.2.2.1, h.2.2.2, ite_false]
+  intro t ht
+  have key := NPComplete.BoundedWhile.loopEval_index_inv loadRelocStep N
+    (fun t' τ => LoadRelocInvariant σ τ N (N + (N + loadRelocControlGap)) t' ∧
+      ∀ r, r < N + 1 ∨ (N + (N + loadRelocControlGap)) + N ≤ r → τ r = σ r)
+    (fun m τ hm hI => ⟨loadRelocStep_invariant σ τ N _ m (by omega) hm hI.1, fun r hr => by
+      rw [loadRelocStep_frame τ N _ m (by omega) hm hI.1.1 hI.1.2.1 hI.1.2.2.1 r hr]
+      exact hI.2 r hr⟩) t _ ht ⟨loadRelocSetup_invariant σ N h0, hinit⟩
+  exact key.2
 
 /-! ## `ScanFree`: no `scanList`/`lookup` node anywhere in `loadRelocProg`
 

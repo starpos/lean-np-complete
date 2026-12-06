@@ -2,6 +2,7 @@ module
 
 public import NPComplete.BitEncoding
 public import NPComplete.RAMToTM.Generic.BitDecode
+public import NPComplete.RAMToTM.Generic.ForwardCopy
 public import NPComplete.RAMToTM.Generic.Emit.CanonicalStoreFinalize
 public import NPComplete.RAMToTM.Generic.Api.CompileExecBounded
 public import NPComplete.RAMToTM.Generic.Api.BoundedWhileDecider
@@ -128,91 +129,49 @@ def RelocateInvariant (σ τ : Store) (N C t : ℕ) : Prop :=
   (∀ q, q < t → τ (C + q) = σ (1 + q)) ∧
   (∀ r, r < N + 1 → τ r = σ r)
 
+lemma relocateStep_eq : relocateStep = forwardCopyStep 0 1 2 := rfl
+
+lemma relocateStep_layout {N C t : ℕ} (hgap : N + relocateControlGap ≤ C) (ht : t < N) :
+    ForwardCopyLoopLayout 0 1 2 N (1 + t) (C + t) 1 := by
+  simp only [relocateControlGap] at hgap
+  refine ⟨by omega, by omega, by omega, by omega, by omega, by omega, by omega, by omega, by omega⟩
+
+lemma relocateStep_apply {N C t : ℕ} {τ : Store} (hgap : N + relocateControlGap ≤ C)
+    (ht : t < N) (h0 : τ 0 = N) (hs : τ (N + relocateSrcJ) = 1 + t)
+    (hd : τ (N + relocateDstJ) = C + t) (r : ℕ) :
+    relocateStep.eval τ r = if r = N + 2 then C + t + 1 else
+      if r = N + 1 then 1 + t + 1 else if r = C + t then τ (1 + t) else τ r := by
+  have hI : ForwardCopyLoopInv 0 1 2 N (1 + t) (C + t) τ 0 τ :=
+    forwardCopyLoopInv_zero h0 hs hd
+  simpa [relocateStep_eq] using forwardCopyLoopStep_apply (relocateStep_layout hgap ht) hI
+    Nat.one_pos r
+
 lemma relocateStep_invariant (σ τ : Store) (N C t : ℕ)
     (hgap : N + relocateControlGap ≤ C) (ht : t < N)
     (hInv : RelocateInvariant σ τ N C t) :
     RelocateInvariant σ (relocateStep.eval τ) N C (t + 1) := by
-  have hgapNum : N + 8 ≤ C := by simp [relocateControlGap] at hgap ⊢; omega
-  have hgap' : N + 4 < C + t := by
-    omega
-  have hstep := relocateStep_eval N C t τ hInv.1 hInv.2.1 hInv.2.2.1 hgap
-  have hlow : ∀ r, r < N + 1 → τ r = σ r := hInv.2.2.2.2.2.2
-  have hC0 : C + t ≠ 0 := by omega
-  have hCsrc : C + t ≠ N + relocateSrcJ := by
-    simp [relocateSrcJ]
-    omega
-  have hCdst : C + t ≠ N + relocateDstJ := by
-    simp [relocateDstJ]
-    omega
-  have hsrc0 : N + relocateSrcJ ≠ 0 := by simp [relocateSrcJ]
-  have hdst0 : N + relocateDstJ ≠ 0 := by simp [relocateDstJ]
-  have hsrcdst : N + relocateSrcJ ≠ N + relocateDstJ := by
-    simp [relocateSrcJ, relocateDstJ]
-  have hCq (q : ℕ) (hq : q < t) : C + q ≠ C + t := by omega
-  have hClen : C + t ≠ N + relocateLenJ := by
-    simp [relocateLenJ]
-    omega
-  have hCbase : C + t ≠ N + relocateBaseJ := by
-    simp [relocateBaseJ]
-    omega
-  have hsrcLen : N + relocateSrcJ ≠ N + relocateLenJ := by
-    simp [relocateSrcJ, relocateLenJ]
-  have hdstLen : N + relocateDstJ ≠ N + relocateLenJ := by
-    simp [relocateDstJ, relocateLenJ]
-  have hsrcBase : N + relocateSrcJ ≠ N + relocateBaseJ := by
-    simp [relocateSrcJ, relocateBaseJ]
-  have hdstBase : N + relocateDstJ ≠ N + relocateBaseJ := by
-    simp [relocateDstJ, relocateBaseJ]
-  have hnew : (relocateStep.eval τ) (C + t) = σ (1 + t) := by
-    rw [hstep, writeReg_diff _ _ _ _ hCdst,
-      writeReg_diff _ _ _ _ hCsrc, writeReg_same]
-    exact hlow (1 + t) (by omega)
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  · rw [hstep, writeReg_diff _ (N + relocateDstJ) _ 0 hdst0.symm,
-      writeReg_diff _ (N + relocateSrcJ) _ 0 hsrc0.symm,
-      writeReg_diff _ (C + t) _ 0 hC0.symm, hInv.1]
-  · rw [hstep, writeReg_diff _ (N + relocateDstJ) _ _ hsrcdst,
-      writeReg_same]
-    omega
-  · rw [hstep]
-    have he := congrFun hstep (N + relocateDstJ)
-    simp [writeReg, relocateDstJ] at he
-    simp [Nat.add_assoc]
-  · rw [hstep, writeReg_diff _ (N + relocateDstJ) _ _ hdstLen.symm,
-      writeReg_diff _ (N + relocateSrcJ) _ _ hsrcLen.symm,
-      writeReg_diff _ (C + t) _ _ hClen.symm,
-      ]
-    exact hInv.2.2.2.1
-  · rw [hstep, writeReg_diff _ (N + relocateDstJ) _ _ hdstBase.symm,
-      writeReg_diff _ (N + relocateSrcJ) _ _ hsrcBase.symm,
-      writeReg_diff _ (C + t) _ _ hCbase.symm,
-      ]
-    exact hInv.2.2.2.2.1
-  · intro q hq
-    rcases Nat.eq_or_lt_of_le (Nat.le_of_lt_succ hq) with rfl | hq'
-    · exact hnew
-    have hqsrc : N + relocateSrcJ ≠ C + q := by
-      simp [relocateSrcJ]
-      omega
-    have hqdst : N + relocateDstJ ≠ C + q := by
-      simp [relocateDstJ]
-      omega
-    rw [hstep, writeReg_diff _ (N + relocateDstJ) _ _ hqdst.symm,
-      writeReg_diff _ (N + relocateSrcJ) _ _ hqsrc.symm,
-      writeReg_diff _ (C + t) _ _ (hCq q hq')]
-    exact hInv.2.2.2.2.2.1 q hq'
-  · intro r hr
-    have hsr : N + relocateSrcJ ≠ r := by
-      simp [relocateSrcJ]
-      omega
-    have hdr : N + relocateDstJ ≠ r := by
-      simp [relocateDstJ]
-      omega
-    have hcr : C + t ≠ r := by omega
-    rw [hstep, writeReg_diff _ (N + relocateDstJ) _ r hdr.symm,
-      writeReg_diff _ (N + relocateSrcJ) _ r hsr.symm,
-      writeReg_diff _ (C + t) _ r hcr.symm]
-    exact hInv.2.2.2.2.2.2 r hr
+  obtain ⟨h0, hs, hd, hlen, hbase, hc, hlow⟩ := hInv
+  have he := relocateStep_apply hgap ht h0 hs hd
+  have hg : N + 100 ≤ C := hgap
+  change τ (N + 1) = 1 + t at hs
+  change τ (N + 2) = C + t at hd
+  change τ (N + 3) = N at hlen
+  change τ (N + 4) = C at hbase
+  show _ ∧ (relocateStep.eval τ) (N + 1) = 1 + (t + 1) ∧ (relocateStep.eval τ) (N + 2) = C + (t + 1) ∧
+    (relocateStep.eval τ) (N + 3) = N ∧ (relocateStep.eval τ) (N + 4) = C ∧ _
+  refine ⟨?_, ?_, ?_, ?_, ?_, fun q hq => ?_, fun r hr => ?_⟩
+  · rw [he]; split_ifs <;> first | omega | contradiction
+  · rw [he]; split_ifs <;> omega
+  · rw [he]; split_ifs <;> omega
+  · rw [he]; split_ifs <;> omega
+  · rw [he]; split_ifs <;> omega
+  · rw [he]; split_ifs with h1 h2 h3
+    · omega
+    · omega
+    · have : q = t := by omega
+      subst this; exact hlow _ (by omega)
+    · exact hc q (by omega)
+  · rw [he]; split_ifs <;> first | omega | exact hlow r hr
 
 lemma relocateSetup_invariant (σ : Store) (N : ℕ) (h0 : σ 0 = N) :
     RelocateInvariant σ (relocateSetup.eval σ) N (N + relocateControlGap) 0 := by
@@ -238,16 +197,10 @@ lemma relocateSetup_invariant (σ : Store) (N : ℕ) (h0 : σ 0 = N) :
 lemma relocate_loop_invariant_from (σ τ : Store) (N C : ℕ)
     (hgap : N + relocateControlGap ≤ C)
     (h0 : RelocateInvariant σ τ N C 0) :
-    ∀ t, t ≤ N → RelocateInvariant σ (loopEval relocateStep t τ) N C t := by
-  intro t
-  induction t generalizing τ with
-  | zero => intro _; simpa using h0
-  | succ t ih =>
-      intro hle
-      have ht : t < N := by omega
-      have hprev := ih (τ := τ) h0 (by omega)
-      rw [loopEval_add, loopEval_one]
-      exact relocateStep_invariant σ _ N C t hgap ht hprev
+    ∀ t, t ≤ N → RelocateInvariant σ (loopEval relocateStep t τ) N C t :=
+  fun t ht => NPComplete.BoundedWhile.loopEval_index_inv relocateStep N
+    (fun t' τ' => RelocateInvariant σ τ' N C t')
+    (fun _ τ' hm hI => relocateStep_invariant σ τ' N C _ hgap hm hI) t τ ht h0
 
 lemma relocate_loop_invariant (σ : Store) (N : ℕ) (h0 : σ 0 = N) :
     ∀ t, t ≤ N →
@@ -340,64 +293,10 @@ lemma relocateStep_programBoundedIn (τ : Store) (N C t B : ℕ)
     (hgap : N + relocateControlGap ≤ C) (ht : t < N)
     (hB : C + N ≤ B) :
     ProgramBoundedIn B τ relocateStep := by
-  have hgap8 : N + 8 ≤ C := by simp [relocateControlGap] at hgap ⊢; omega
-  have hN1 : N + relocateSrcJ ≤ B := by simp [relocateSrcJ]; omega
-  have hN2 : N + relocateDstJ ≤ B := by simp [relocateDstJ]; omega
-  have hs' : τ (N + 1) = 1 + t := by simpa [relocateSrcJ] using hs
-  have hd' : τ (N + 2) = C + t := by simpa [relocateDstJ] using hd
-  have heDst := relocateCtlCell_exprBoundedIn τ N B relocateDstJ h0 hN2
-  have heSrc := relocateCtlCell_exprBoundedIn τ N B relocateSrcJ h0 hN1
-  have hp1 : ProgramBoundedIn B τ
-      (Program.assignInd (relocateCtlCell relocateDstJ)
-        (.regInd (relocateCtlCell relocateSrcJ))) := by
-    change ExprBoundedIn B τ (relocateCtlCell relocateDstJ) ∧
-      ExprBoundedIn B τ (.regInd (relocateCtlCell relocateSrcJ)) ∧
-      (relocateCtlCell relocateDstJ).eval τ ≤ B
-    refine ⟨heDst, ⟨heSrc, ?_⟩, ?_⟩
-    · simp [relocateCtlCell_eval, relocateSrcJ, h0, hs']; omega
-    · simp [relocateCtlCell_eval, relocateDstJ, h0, hd']; omega
-  let τ1 := (Program.assignInd (relocateCtlCell relocateDstJ)
-    (.regInd (relocateCtlCell relocateSrcJ))).eval τ
-  have hp1_eval : τ1 = writeReg τ (C + t) (τ (1 + t)) := by
-    funext r
-    simp [τ1, relocateCtlCell_eval, Expr.eval, h0]
-    rw [hd, hs]
-  have hframe : ∀ r, r < N + 8 → τ1 r = τ r := by
-    intro r hr
-    rw [hp1_eval]
-    exact writeReg_diff _ _ _ _ (by omega)
-  have h01 : τ1 0 = N := by simp (disch := omega) [hframe, h0]
-  have hs1 : τ1 (N + relocateSrcJ) = 1 + t := by
-    simp (disch := omega) [hframe, relocateSrcJ, hs']
-  have hd1 : τ1 (N + relocateDstJ) = C + t := by
-    simp (disch := omega) [hframe, relocateDstJ, hd']
-  have heIncSrc : ExprBoundedIn B τ1
-      (.add (relocateCtlCell relocateSrcJ) (.const 1)) := by
-    refine ⟨relocateCtlCell_exprBoundedIn τ1 N B relocateSrcJ h01 hN1, ?_, ?_⟩
-    · simp [ExprBoundedIn]; omega
-    · have hs1' : τ1 (N + 1) = 1 + t := by simpa [relocateSrcJ] using hs1
-      simp [relocateCtlCell_eval, relocateSrcJ, Expr.eval, h01, hs1']; omega
-  have hp2 := relocateCtlAssign_programBoundedIn τ1 N B relocateSrcJ
-    (.add (relocateCtlCell relocateSrcJ) (.const 1)) h01 heIncSrc hN1
-  let τ2 := (relocateCtlAssign relocateSrcJ
-    (.add (relocateCtlCell relocateSrcJ) (.const 1))).eval τ1
-  have h02 : τ2 0 = N := by
-    simp [τ2, relocateCtlAssign, eval_assignInd, relocateCtlAddr, Expr.eval,
-      relocateSrcJ, writeReg, h01]
-  have hd2 : τ2 (N + relocateDstJ) = C + t := by
-    simp [τ2, relocateCtlAssign, eval_assignInd, relocateCtlAddr, Expr.eval,
-      h01, relocateSrcJ, relocateDstJ, writeReg]
-    simpa [relocateDstJ] using hd1
-  have heIncDst : ExprBoundedIn B τ2
-      (.add (relocateCtlCell relocateDstJ) (.const 1)) := by
-    refine ⟨relocateCtlCell_exprBoundedIn τ2 N B relocateDstJ h02 hN2, ?_, ?_⟩
-    · simp [ExprBoundedIn]; omega
-    · have hd2' : τ2 (N + 2) = C + t := by simpa [relocateDstJ] using hd2
-      simp [relocateCtlCell_eval, relocateDstJ, h02, hd2', Expr.eval]; omega
-  have hp3 := relocateCtlAssign_programBoundedIn τ2 N B relocateDstJ
-    (.add (relocateCtlCell relocateDstJ) (.const 1)) h02 heIncDst hN2
-  unfold relocateStep
-  exact ⟨hp1, ⟨hp2, hp3⟩⟩
+  have hg : N + 100 ≤ C := hgap
+  exact forwardCopyLoopStep_bounded (relocateStep_layout hgap ht)
+    (forwardCopyLoopInv_zero h0 hs hd) Nat.one_pos (Nat.zero_le _) (show N + 1 ≤ B by omega)
+    (show N + 2 ≤ B by omega) (show 1 + t + 1 ≤ B by omega) (show C + t + 1 ≤ B by omega)
 
 lemma relocateProg_programBoundedIn (σ : Store) (N B : ℕ)
     (h0 : σ 0 = N)
