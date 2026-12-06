@@ -4,6 +4,7 @@ meta import NPComplete.Meta.ApiLayer
 public import NPComplete.CookLevin.UniformEmit
 public import NPComplete.RAMToTM.Generic.Api.AbiBitProducerMachine
 public import NPComplete.RAMToTM.ThreeSat.Pipeline.ThreeSatInputRelocate
+public import NPComplete.RAMToTM.Generic.Emit.EmitterStages
 
 /-!
 # Physical output bounds
@@ -176,10 +177,6 @@ lemma scanFree_decodeCNFProgramAtSeen
 lemma scanFree_emitBitProg (curJ : ℕ) (v : Expr) :
     ScanFree (emitBitProg curJ v) := by
   simp [ScanFree, emitBitProg, ctlAssign]
-
-lemma scanFree_emitNatProg (curJ tmpJ : ℕ) (e : Expr) :
-    ScanFree (emitNatProg curJ tmpJ e) := by
-  simp [ScanFree, emitNatProg, ctlAssign, emitBitProg]
 
 lemma scanFree_writerAppendNatProg (curJ tmpJ : ℕ) (e : Expr) :
     ScanFree (writerAppendNatProg curJ tmpJ e) := by

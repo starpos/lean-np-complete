@@ -9,14 +9,14 @@ and TM2.
 
 ### 1.1 Requirements and building
 
-The Lake package name is `np-complete` (version `0.7.0`). It is built with Lean `v4.36.0` and
+The Lake package name is `np-complete` (version `0.8.0`). It is built with Lean `v4.36.0` and
 depends only on Mathlib `v4.36.0` (`lakefile.toml`).
 
 Install [elan](https://github.com/leanprover/elan), Lean's toolchain manager; the `lean-toolchain`
 file selects the required Lean version. Then:
 
 ```sh
-git clone --branch v0.7.0 https://github.com/starpos/lean-np-complete.git
+git clone --branch v0.8.0 https://github.com/starpos/lean-np-complete.git
 cd lean-np-complete
 lake exe cache get
 lake build
@@ -35,20 +35,20 @@ checks.
 ### 1.2 Using the library from another package
 
 Add it to the `lakefile.toml` of your package. The Lake package name is `np-complete`. Pin `rev` to
-a release tag (here `v0.7.0`) for reproducible builds:
+a release tag (here `v0.8.0`) for reproducible builds:
 
 ```toml
 [[require]]
 name = "np-complete"
 git = "https://github.com/starpos/lean-np-complete.git"
-rev = "v0.7.0"
+rev = "v0.8.0"
 ```
 
 The equivalent `lakefile.lean` entry is:
 
 ```lean
 require «np-complete» from git
-  "https://github.com/starpos/lean-np-complete.git" @ "v0.7.0"
+  "https://github.com/starpos/lean-np-complete.git" @ "v0.8.0"
 ```
 
 Then run `lake update np-complete` and `import NPComplete` in your modules. Running `lake exe cache
@@ -226,11 +226,18 @@ compatibility guarantee.
   length cell, its bit cells and its zero tail.
   `ctlAddr`, `ctlCell`, and `ctlAssign` provide dynamically based control-cell addressing,
   with evaluation, scan-freedom, and boundedness lemmas.
-  Emitter stage contracts use `StageSpec` to compose natural-number and list output programs.
-  General list-emitter contracts also provide evaluation, two-sided frame, and boundedness results
-  from an invariant established after the header is emitted.
-  The finalize contract produces `bitInputStore` for the output bits, providing the input-store
-  equality needed by `seqDecider`.
+  The output programs `emitNatProg`, `emitListProg`, and `finalizeProg` are construction API.
+  Emitter stage contracts (`emitNatProg_stage`, `emitListProg_stage`, `ctlAssign_stage`) use
+  `StageSpec` to compose natural-number and list output programs.
+  General list-emitter contracts (`emitListProg_eval_state_from_header`,
+  `emitListProg_frame_two_sided_from_header`, `programBoundedIn_emitListProg_from_header`) also
+  provide evaluation, two-sided frame, and boundedness results from an invariant established after
+  the header is emitted.
+  The finalize contract `finalizeProg_stage` starts from a store whose output bits are already in
+  place from cell 1 and whose cells from a given upper end on are zero, and turns it into
+  `bitInputStore` for those bits, providing the input-store equality needed by `seqDecider`.
+  `programBoundedIn_finalizeProg_from_header` proves `ProgramBoundedIn` of `finalizeProg` for a
+  supplied bound, without the assumptions about the bits or the zero tail.
   The pair-prelude contract (`pairPreludeProg`, `pairPreludeBound`, `PairPreludeSpec`,
   `ScanFree_pairPreludeProg`, `pairPreludeProg_runs`) for splitting BoundedWhile verifier inputs is
   also construction API; Section 4.1 describes what it guarantees. Declarations whose types mention
@@ -600,6 +607,7 @@ with `rev`.
 | `v0.5.0` | `v4.35.0` | `v4.35.0` |
 | `v0.6.0` | `v4.35.0` | `v4.35.0` |
 | `v0.7.0` | `v4.36.0` | `v4.36.0` |
+| `v0.8.0` | `v4.36.0` | `v4.36.0` |
 
 Version 0.4.0 adds construction entry points and moves some declarations to namespaces matching
 their subjects. Their former internal names remain as aliases, but internal names are outside the
@@ -626,6 +634,19 @@ Mathlib now defines `Set` as a structure, so a predicate is no longer accepted w
 expected: write `{r | p r}` instead of `fun r => p r`, for example for the footprint of a
 `StageSpec`. The construction lemma `StageSpec.decodeUnaryAt` now writes its footprint this way.
 No stable declaration changed.
+
+Version 0.8.0 adds declarations without changing the toolchain. It adds the stable
+prefix-splitting lemmas `encodeNat_append_inj`, `encodeBool_append_inj`, and
+`encodeList_append_inj`. Its construction additions are the `bitLen` characterization and bounds,
+the bounded-write lemmas for scan-free programs, `store_eq_bitInputStore`, dynamic control-cell
+addressing (`ctlAddr`, `ctlCell`, `ctlAssign`), the emitter and finalize contracts described in
+Section 5, and two helper lemmas for them: `exists_exprBoundedIn` (every expression is bounded in
+some region) and `BitsFrom.of_sameOff` (carrying output bits across a stage's frame). No existing
+tagged declaration was removed, demoted, or changed. The internal table emitters for
+natural-number tables, tuple tables, and variable-length row tables were removed; build such
+emitters on `emitListProg` and its contracts. The internal
+`CookLevin.scanFree_emitNatProg` was removed in favor of the construction lemma
+`RAMToTM.scanFree_emitNatProg`, which states the same fact.
 
 **Meaning of stable definitions.** For stable recursive definitions, including mutually recursive
 ones, rely on the named `@[stable_api]` equation lemmas. Generated equations and the form exposed
