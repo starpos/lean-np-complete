@@ -188,8 +188,7 @@ variable {Role : Type} {R : RegLayout Role}
     (hd : σ (N + b) = C) (hK : countE.eval σ = K)
     (hl : ForwardCopyLoopLayout (R.reg lr) a b N S C K) :
     WritesIn (fun r => r = N + a ∨ r = N + b ∨ C ≤ r ∧ r < C + K)
-      (forwardCopyLoopL R lr a b countE) σ :=
-  by
+      (forwardCopyLoopL R lr a b countE) σ := by
   apply WritesIn.forN_of_indexed (ForwardCopyLoopInv (R.reg lr) a b N S C σ)
     (forwardCopyLoopInv_zero hN hs hd)
   intro m τ hm hI
@@ -202,8 +201,7 @@ variable {Role : Type} {R : RegLayout Role}
     (hs : σ (N + a) = S) (hd : σ (N + b) = C) (hK : countE.eval σ = K)
     (hl : ForwardCopyLoopLayout (R.reg lr) a b N S C K) (hcnt : ExprBoundedIn B σ countE)
     (hlB : R.reg lr ≤ B) (haB : N + a ≤ B) (hbB : N + b ≤ B) (hSB : S + K ≤ B)
-    (hCB : C + K ≤ B) : ProgramBoundedIn B σ (forwardCopyLoopL R lr a b countE) :=
-by
+    (hCB : C + K ≤ B) : ProgramBoundedIn B σ (forwardCopyLoopL R lr a b countE) := by
   apply programBoundedIn_forN_of_indexed B σ countE _ (ForwardCopyLoopInv (R.reg lr) a b N S C σ)
     (forwardCopyLoopInv_zero hN hs hd) _ _ hcnt
   · intro m hm τ hI
