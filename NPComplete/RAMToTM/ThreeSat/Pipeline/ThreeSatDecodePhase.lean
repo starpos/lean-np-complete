@@ -25,21 +25,6 @@ open NPComplete.BoundedWhile (Program Store Expr eval_seq eval_assign
   eval_assignInd eval_forN loopEval loopEval_succ loopEval_zero writeReg writeReg_same writeReg_diff)
 open NPComplete.BitEncoding
 
-lemma encodeThreeCNF_numVars_succ_le (f : ThreeCNF) :
-    f.numVars + 1 ≤ (encodeThreeCNF f).length := by
-  unfold encodeThreeCNF
-  simp only [List.length_append]
-  have h := encodeNat_length f.numVars
-  omega
-
-lemma encodeThreeCNF_clauseCount_succ_le (f : ThreeCNF) :
-    f.clauses.length + 1 ≤ (encodeThreeCNF f).length := by
-  unfold encodeThreeCNF
-  simp only [List.length_append]
-  have h1 := encodeNat_length f.numVars
-  have h2 := encodeList_length_ge encodeThreeClause f.clauses
-  omega
-
 def decodeThreeCNFHeaderProgAt
     (cursorReg numVarsReg countReg doneReg : ℕ) (boundE1 boundE2 : Expr) : Program :=
   .seq (.assign numVarsReg (.const 0))

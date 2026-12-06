@@ -3,6 +3,9 @@ module
 meta import NPComplete.Meta.ApiLayer
 public import NPComplete.SAT.ThreeSAT
 public import NPComplete.BitEncoding
+public import Mathlib.Algebra.Order.BigOperators.Group.List
+public import Mathlib.Algebra.Order.Ring.Nat
+public import Mathlib.Data.List.Flatten
 
 /-!
 # Bit encoding of `ThreeCNF` and `ValidThreeCNF`
@@ -104,6 +107,50 @@ lemma encodeThreeCNF_injective : Function.Injective encodeThreeCNF := by
   simp only [List.length_append]
   have h1 := encodeNat_length f.numVars
   have h2 := encodeList_length_ge encodeThreeClause f.clauses
+  omega
+
+/-- The unary `numVars` header alone gives the bound, which lets a size estimate in `numVars` be
+    stated against the encoded input length. -/
+@[construction_api] lemma encodeThreeCNF_numVars_succ_le (f : ThreeCNF) :
+    f.numVars + 1 ≤ (encodeThreeCNF f).length := by
+  unfold encodeThreeCNF
+  simp only [List.length_append]
+  have h := encodeNat_length f.numVars
+  omega
+
+/-- The unary clause-count header alone gives the bound, which lets a size estimate in the clause
+    count be stated against the encoded input length. -/
+@[construction_api] lemma encodeThreeCNF_clauseCount_succ_le (f : ThreeCNF) :
+    f.clauses.length + 1 ≤ (encodeThreeCNF f).length := by
+  unfold encodeThreeCNF
+  simp only [List.length_append]
+  have h1 := encodeNat_length f.numVars
+  have h2 := encodeList_length_ge encodeThreeClause f.clauses
+  omega
+
+/-- Every encoded clause has at least six bits: three literals, each a polarity bit plus a
+    non-empty unary index. -/
+lemma encodeThreeClause_length_ge6 (c : ThreeClause) : 6 ≤ (encodeThreeClause c).length := by
+  unfold encodeThreeClause encodeLiteral
+  cases c.l1 <;> cases c.l2 <;> cases c.l3 <;>
+    simp [encodeNat_length] <;> omega
+
+/-- `encodeThreeCNF`'s length is at least `numVars + 7 * clauses.length + 2`, with no
+    `ValidThreeCNF` hypothesis: the unary headers contribute `numVars + clauses.length + 2` bits,
+    and each clause contributes at least six more. -/
+@[construction_api] lemma encodeThreeCNF_length_ge (f : ThreeCNF) :
+    f.numVars + 7 * f.clauses.length + 2 ≤ (encodeThreeCNF f).length := by
+  unfold encodeThreeCNF encodeList
+  simp only [List.length_append]
+  have h1 := encodeNat_length f.numVars
+  have h2 := encodeNat_length f.clauses.length
+  have h3 : f.clauses.length * 6 ≤ (f.clauses.map encodeThreeClause).flatten.length := by
+    simpa using (List.length_nsmul_le_sum
+      ((f.clauses.map encodeThreeClause).map List.length) 6 (by
+        intro l hl
+        obtain ⟨xs, hxs, rfl⟩ := List.mem_map.mp hl
+        obtain ⟨c, hc, rfl⟩ := List.mem_map.mp hxs
+        exact encodeThreeClause_length_ge6 c))
   omega
 
 /-- Encode a `ValidThreeCNF`: the `Bounded` proof carries no data, so this is just

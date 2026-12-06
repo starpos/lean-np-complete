@@ -105,37 +105,4 @@ lemma loadRelocProg_correct (σ : Store) (bits : Bits)
   · rw [← haddr]; exact hs.2.2.1
   · rw [← haddr]; exact hs.2.2.2.2
 
-/-! ## A lower bound on the encoded length
-
-This module proves a lower bound on the length of an encoded 3CNF. It follows from the unary
-headers and the minimum length of each encoded clause. -/
-
-open NPComplete.SAT (ThreeCNF ThreeClause Literal encodeLiteral encodeThreeCNF encodeThreeClause)
-open NPComplete.BitEncoding (encodeNat_length encodeList)
-
-/-- Every `encodeThreeClause` output has length exactly `6` more than the sum of its three
-    literals' variable indices — in particular, at least `6`. -/
-lemma encodeThreeClause_length_ge6 (c : ThreeClause) : 6 ≤ (encodeThreeClause c).length := by
-  unfold encodeThreeClause encodeLiteral
-  cases c.l1 <;> cases c.l2 <;> cases c.l3 <;>
-    simp [encodeNat_length] <;> omega
-
-/-- `encodeThreeCNF`'s length is at least `numVars + 7 * clauses.length + 2`, with no
-    `ValidThreeCNF` hypothesis: the unary headers contribute `numVars + clauses.length + 2` bits,
-    and each clause contributes at least six more. -/
-lemma encodeThreeCNF_length_ge (f : ThreeCNF) :
-    f.numVars + 7 * f.clauses.length + 2 ≤ (encodeThreeCNF f).length := by
-  unfold encodeThreeCNF encodeList
-  simp only [List.length_append]
-  have h1 := encodeNat_length f.numVars
-  have h2 := encodeNat_length f.clauses.length
-  have h3 : f.clauses.length * 6 ≤ (f.clauses.map encodeThreeClause).flatten.length := by
-    simpa using (List.length_nsmul_le_sum
-      ((f.clauses.map encodeThreeClause).map List.length) 6 (by
-        intro l hl
-        obtain ⟨xs, hxs, rfl⟩ := List.mem_map.mp hl
-        obtain ⟨c, hc, rfl⟩ := List.mem_map.mp hxs
-        exact encodeThreeClause_length_ge6 c))
-  omega
-
 end NPComplete.RAMToTM
