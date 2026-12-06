@@ -90,30 +90,6 @@ lemma loadRelocSetup_eval (N : ℕ) (σ : Store) (h0 : σ 0 = N) :
   by_cases h1 : r = N + 1 <;> by_cases h2 : r = N + 2 <;>
     by_cases h3 : r = N + 3 <;> by_cases h4 : r = N + 4 <;> simp_all
 
-lemma loadRelocStep_eval (N C t : ℕ) (τ : Store)
-    (h0 : τ 0 = N)
-    (hs : τ (N + loadRelocSrcJ) = 1 + t)
-    (hd : τ (N + loadRelocDstJ) = C + t)
-    (hgap : N + loadRelocControlGap ≤ C) :
-    loadRelocStep.eval τ =
-      writeReg (writeReg (writeReg τ (C + t) (τ (1 + t)))
-        (N + loadRelocSrcJ) (2 + t)) (N + loadRelocDstJ) (C + t + 1) := by
-  have hgap' : N + 4 < C + t := by
-    simp [loadRelocControlGap] at hgap
-    omega
-  have h0d : 0 ≠ C + t := by omega
-  have hsd : N + loadRelocSrcJ ≠ C + t := by
-    simp [loadRelocSrcJ]
-    omega
-  have hdd : N + loadRelocDstJ ≠ C + t := by
-    simp [loadRelocDstJ]
-    omega
-  simp [loadRelocSrcJ, loadRelocDstJ] at hs hd hsd hdd
-  simp [loadRelocStep, loadRelocCtlAssign, loadRelocCtlCell, loadRelocCtlAddr,
-    eval_seq, eval_assignInd, Expr.eval, writeReg, h0, hs, hd, h0d,
-    hsd, hdd, loadRelocSrcJ, loadRelocDstJ]
-  congr 1; simp [Nat.add_left_comm, Nat.add_comm]
-
 def LoadRelocInvariant (σ τ : Store) (N C t : ℕ) : Prop :=
   τ 0 = N ∧
   τ (N + loadRelocSrcJ) = 1 + t ∧
