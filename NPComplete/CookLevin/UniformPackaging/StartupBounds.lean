@@ -474,9 +474,9 @@ lemma programBoundedIn_uniform_writer_append_header_tight (φ : CNF) (σi : Stor
     change uniformAddrNat N + N ≤ uniformEmitTightEnvelope N
     exact uniform_split_tail_input_end_le_tight N
   have hN : N ≤ K := by omega
-  have hMA : M + 2 < uniformAddrNat N := by
-    change uniformMNat N + 2 < uniformAddrNat N
-    exact uniformMNat_add_two_lt_addr N
+  have hMA : M ≤ uniformAddrNat N := by
+    change uniformMNat N ≤ uniformAddrNat N
+    exact uniformMNat_le_addr N
   have hMbound : M ≤ K := by omega
   have hnum : numVars ≤ K := by
     have h := toThreeCNF_numVars_le_tight_envelope φ
@@ -824,7 +824,7 @@ lemma uniformProducerResetStore_tight_arena_store (φ : CNF) (σd σa : Store)
       rw [hsaved]
       exact hN
   have hMbound : uniformMNat N ≤ K := by
-    have := uniformMNat_add_two_lt_addr N
+    have := uniformMNat_le_addr N
     omega
   refine storeValuesLe_of_frame K σs σa [0] hσs ?_ ?_
   · intro r hr
@@ -884,13 +884,13 @@ lemma uniformProducerResetStore_tight_startup (φ : CNF) (σa : Store)
     have hr : σr uctFreshReg = σa uctFreshReg :=
       hrew.2.2.2 uctFreshReg (by decide) (by decide) (by decide)
     have hi := ctlAssign_eval_diff uctCurJ uniformStartE σr uctFreshReg
-      (by simp [h0r, uctFreshReg, uctCurJ]; omega)
+      (by simp only [h0r, uctFreshReg, uctCurJ]; omega)
     exact hi.trans (hr.trans hpre.fresh)
   have hcountI : σi uctCountReg = (toThreeCNF φ).clauses.length := by
     have hr : σr uctCountReg = σa uctCountReg :=
       hrew.2.2.2 uctCountReg (by decide) (by decide) (by decide)
     have hi := ctlAssign_eval_diff uctCurJ uniformStartE σr uctCountReg
-      (by simp [h0r, uctCountReg, uctCurJ]; omega)
+      (by simp only [h0r, uctCountReg, uctCurJ]; omega)
     exact hi.trans (hr.trans hpre.count)
   have hheader := programBoundedIn_uniform_writer_append_header_tight φ σi hstartI hnumI hcountI
   have hσst : StoreValuesLe K

@@ -46,9 +46,6 @@ def uniformProducerResetStore (φ : CNF) : Store :=
   let σf := uniformFreshFromMaxProg.eval σx
   uniformEmitResetProg.eval σf
 
-lemma uniform_cur_j_bounds : 1 ≤ uctCurJ ∧ uctCurJ < uctTmpJ := by
-  simp [uctCurJ, uctTmpJ]
-
 lemma encodeThreeCNF_eq_header_payload (φ : CNF) :
     encodeThreeCNF (toThreeCNF φ) =
       encodeNat (toThreeCNF φ).numVars ++

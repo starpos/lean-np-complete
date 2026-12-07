@@ -49,7 +49,7 @@ def uctCurJOffset : UniformWriterOffset := uctCurJ
 /-- Writer temporary cell offset. -/
 def uctTmpJOffset : UniformWriterOffset := uctTmpJ
 
-@[stage_layout] lemma uctCurJOffset_eq : uctCurJOffset = 1 := rfl
+@[stage_layout] lemma uctCurJOffset_eq : uctCurJOffset = uctCurJ := rfl
 @[stage_layout] lemma uctTmpJOffset_eq : uctTmpJOffset = uctTmpJ := rfl
 
 /-! ## Register roles and the standard placement

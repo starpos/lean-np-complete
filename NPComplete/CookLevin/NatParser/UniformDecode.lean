@@ -433,9 +433,9 @@ lemma uniformAddrNat_ge_25 (N : ℕ) : 25 ≤ uniformAddrNat N := by
   simp [uniformStartNat, relocateControlGap] at h
   omega
 
-lemma uniformMNat_add_two_lt_addr (N : ℕ) :
-    uniformMNat N + 2 < uniformAddrNat N := by
-  simp [uniformAddrNat, uniformAddrOffset]
+lemma uniformMNat_le_addr (N : ℕ) :
+    uniformMNat N ≤ uniformAddrNat N :=
+  Nat.le_add_right _ _
 
 lemma uniformAddrE_eval (σ : Store) :
     uniformAddrE.eval σ = uniformAddrNat (σ 0) := by

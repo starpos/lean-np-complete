@@ -252,9 +252,13 @@ lemma uniform_layout_inputAbove (N : ℕ) :
   simp only [uctTmpJ, uniformAddrNat, uniformAddrOffset]
   omega
 
+lemma uniform_cur_j_bounds : 1 ≤ uctCurJ ∧ uctCurJ < uctTmpJ := by
+  simp [uctCurJ, uctTmpJ]
+
 lemma uniform_layout_start_lt_M (N : ℕ) :
     uniformStartNat < uniformMNat N + uctCurJ := by
-  simp [uctCurJ, uniformMNat, uniformStartNat, uniformSlackNat]
+  simp only [uniformMNat, uniformSlackNat]
+  omega
 
 lemma uniform_clauseEmitSafety :
     ClauseEmitSafety uniformStartNat uctCursorReg uctLengthReg uctPolReg
@@ -452,9 +456,10 @@ lemma uniform_flatten_addr_gt_length_done (N n : ℕ) :
   have h := uniformAddrNat_gt_length_done N
   omega
 
-lemma uniform_capacity_of_encodeCNF (φ : CNF) :
-    uniformStartNat + (encodeThreeCNF (toThreeCNF φ)).length + 2 <
-      uniformMNat (encodeCNF φ).length + uctCurJ := by
+lemma encodeThreeCNF_toThreeCNF_length_le_cube (φ : CNF) :
+    (encodeThreeCNF (toThreeCNF φ)).length ≤
+      ((encodeCNF φ).length + 1) * ((encodeCNF φ).length + 1) *
+        ((encodeCNF φ).length + 1) + 14 := by
   set N := (encodeCNF φ).length
   have henc := encodeThreeCNF_toThreeCNF_length_le φ
   have hc : (toThreeCNF φ).clauses.length ≤ N :=
@@ -471,8 +476,14 @@ lemma uniform_capacity_of_encodeCNF (φ : CNF) :
     have henc' := henc
     simp only [Nat.mul_assoc] at henc' hprod
     omega
-  have hslack := poly_quad_le_cube_slack N
-  simp [uctCurJ, uniformMNat, uniformStartNat, uniformSlackNat, relocateControlGap]
-  nlinarith
+  exact htot.trans (poly_quad_le_cube_slack N)
+
+lemma uniform_capacity_of_encodeCNF (φ : CNF) :
+    uniformStartNat + (encodeThreeCNF (toThreeCNF φ)).length + 2 <
+      uniformMNat (encodeCNF φ).length + uctCurJ := by
+  have h := encodeThreeCNF_toThreeCNF_length_le_cube φ
+  have hj := uniform_cur_j_bounds.1
+  simp only [uniformMNat, uniformSlackNat]
+  omega
 
 end NPComplete.CookLevin

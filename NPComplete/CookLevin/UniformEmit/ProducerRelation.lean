@@ -185,15 +185,15 @@ lemma uniform_startup_preserves_max (φ : CNF) (σ : Store)
     (by simp [uniformStartNat, relocateControlGap]) (uniform_layout_start_lt_M N)
   have hMge : 100 ≤ M := by
     simp [M, uniformMNat, uniformStartNat, uniformSlackNat, relocateControlGap]
-  have hne : uctMaxReg ≠ M + uctCurJ := by simp [uctCurJ, uctMaxReg]; omega
+  have hne : uctMaxReg ≠ M + uctCurJ := by simp only [uctCurJ, uctMaxReg]; omega
   have hctl : σi uctMaxReg = σr uctMaxReg :=
     ctlAssign_eval_diff uctCurJ uniformStartE σr uctMaxReg (by rw [h0r]; exact hne)
   have hnumI : σi uctFreshReg = (toThreeCNF φ).numVars :=
     (ctlAssign_eval_diff uctCurJ uniformStartE σr uctFreshReg
-      (by rw [h0r]; simp [uctCurJ, uctFreshReg]; omega)).trans hnumR
+      (by rw [h0r]; simp only [uctCurJ, uctFreshReg]; omega)).trans hnumR
   have hcountI : σi uctCountReg = (toThreeCNF φ).clauses.length :=
     (ctlAssign_eval_diff uctCurJ uniformStartE σr uctCountReg
-      (by rw [h0r]; simp [uctCurJ, uctCountReg]; omega)).trans hcountR
+      (by rw [h0r]; simp only [uctCurJ, uctCountReg]; omega)).trans hcountR
   have hfr : (writerAppendHeaderProg uctCurJ uctTmpJ uctFreshReg uctCountReg).eval σi
       uctMaxReg = σi uctMaxReg :=
     writerAppendHeaderProg_frame M uctCurJ uctTmpJ uniformStartNat []
@@ -266,10 +266,10 @@ lemma uniform_startup_bitsFrom_flatten (φ : CNF) (σ : Store)
     simp [M, uniformMNat, uniformStartNat, uniformSlackNat, relocateControlGap]
   have hnumI : σi uctFreshReg = (toThreeCNF φ).numVars :=
     (ctlAssign_eval_diff uctCurJ uniformStartE σr uctFreshReg
-      (by rw [h0r]; simp [uctCurJ, uctFreshReg]; omega)).trans hnumR
+      (by rw [h0r]; simp only [uctCurJ, uctFreshReg]; omega)).trans hnumR
   have hcountI : σi uctCountReg = (toThreeCNF φ).clauses.length :=
     (ctlAssign_eval_diff uctCurJ uniformStartE σr uctCountReg
-      (by rw [h0r]; simp [uctCurJ, uctCountReg]; omega)).trans hcountR
+      (by rw [h0r]; simp only [uctCurJ, uctCountReg]; omega)).trans hcountR
   refine bitsFrom_of_eq_on ?_ hflat
   intro i hi
   have hhi : M + uctTmpJ < addr + i := by
@@ -339,9 +339,9 @@ lemma uniform_producer_emit_aux_init_writer {φ : CNF} {σst : Store}
   writerState_congr hst.writer
     (uniformEmitAuxInitProg_frame σst (by decide) (by decide))
     (uniformEmitAuxInitProg_frame σst
-      (by simp [uctPosPolReg, uctCurJ, uniformMNat, uniformStartNat, uniformSlackNat,
+      (by simp only [uctPosPolReg, uctCurJ, uniformMNat, uniformStartNat, uniformSlackNat,
         relocateControlGap]; omega)
-      (by simp [uctNegPolReg, uctCurJ, uniformMNat, uniformStartNat, uniformSlackNat,
+      (by simp only [uctNegPolReg, uctCurJ, uniformMNat, uniformStartNat, uniformSlackNat,
         relocateControlGap]; omega))
     (fun i _ => uniformEmitAuxInitProg_frame σst
       (by simp [uctPosPolReg, uniformStartNat, relocateControlGap]; omega)
@@ -357,7 +357,7 @@ lemma uniform_producer_startup_aux_writer {φ : CNF} {σx : Store}
   writerState_congr hwx
     (uniformFreshFromMaxProg_frame σx (by decide))
     (uniformFreshFromMaxProg_frame σx
-      (by simp [uctFreshReg, uctCurJ, uniformMNat, uniformStartNat, uniformSlackNat,
+      (by simp only [uctFreshReg, uctCurJ, uniformMNat, uniformStartNat, uniformSlackNat,
         relocateControlGap]; omega))
     (fun i _ => uniformFreshFromMaxProg_frame σx
       (by simp [uctFreshReg, uniformStartNat, relocateControlGap]; omega))

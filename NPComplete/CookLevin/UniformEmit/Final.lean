@@ -260,8 +260,7 @@ lemma encodeThreeCNF_toThreeCNF_length_lt_cube (φ : CNF) :
     (encodeThreeCNF (toThreeCNF φ)).length + 2 <
       ((encodeCNF φ).length + 1) * ((encodeCNF φ).length + 1) *
         ((encodeCNF φ).length + 1) + 17 := by
-  have h := uniform_capacity_of_encodeCNF φ
-  simp [uniformMNat, uniformSlackNat, uctCurJ] at h
+  have h := encodeThreeCNF_toThreeCNF_length_le_cube φ
   omega
 
 lemma uniformSatToThreeCNFProg_eval_encode (φ : CNF) :
