@@ -370,7 +370,7 @@ example (σ : Store) (hσ0 : σ 0 = 3) :
   · simp only [initCheckDesc]
     unfold emitLenPoly clauseCountPoly emitWidthPoly varBoundPoly
     simp [cookWindowPoly_eval, timePoly_eval]
-  · simp only [setupM, setupSpan, initCheckDesc]
+  · simp only [setupM, setupSpan, generatorTableBaseReg, initCheckDesc]
     unfold emitLenPoly clauseCountPoly emitWidthPoly varBoundPoly
     simp [cookWindowPoly_eval, timePoly_eval]
   · simp only [setupM, setupSpan, generatorPrefOffset, initCheckDesc]
@@ -446,7 +446,7 @@ example (σ : Store) (hσ0 : σ 0 = 3) :
     · simp only [initCheckDesc]
       unfold emitLenPoly clauseCountPoly emitWidthPoly varBoundPoly
       simp [cookWindowPoly_eval, timePoly_eval]
-    · simp only [setupM, setupSpan, initCheckDesc]
+    · simp only [setupM, setupSpan, generatorTableBaseReg, initCheckDesc]
       unfold emitLenPoly clauseCountPoly emitWidthPoly varBoundPoly
       simp [cookWindowPoly_eval, timePoly_eval]
     · simp only [setupM, setupSpan, generatorPrefOffset, initCheckDesc]
@@ -771,7 +771,7 @@ lemma tableWriterEntryUnreachable (p time : Polynomial ℕ) (d : TableauDescript
         ((generatorSetupProg p time d allowedIdx outIdx).eval (bitInputStore bits)))
       prefBase prefIdx := hF.1.1.1.1.2
   have hb := (generator_staged_bases_above_setup p time d allowedIdx bits.length).1
-  simp only [generatorTableBaseReg] at hb
+  have hR := generator_param_regs_range
   have hzero : (Program.assign 0 (setupME p time d allowedIdx)).eval
       ((generatorSetupProg p time d allowedIdx outIdx).eval (bitInputStore bits))
       (generatorPrefBase p time d allowedIdx bits.length - 1) = 0 := by

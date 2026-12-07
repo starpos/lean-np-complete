@@ -458,7 +458,7 @@ lemma programBoundedIn_generatorLayoutProg (B N : ℕ) (p time : Polynomial ℕ)
       allowedIdx.length).eval (N + 1) ≤ B)
     (hmule : N * (emitLenPoly p time (d.numStates + 1) (d.numLetters + 1)
       allowedIdx.length).eval (N + 1) ≤ B)
-    (hM24 : setupM p time d allowedIdx N + 24 ≤ B)
+    (hMtbl : setupM p time d allowedIdx N + generatorTableBaseReg ≤ B)
     (hpref30 : setupM p time d allowedIdx N + generatorPrefOffset ≤ B)
     (hpref2b : 2 * N + 1 ≤ B)
     (hkindsum : generatorPrefBase p time d allowedIdx N + generatorPrefLen N + 2 ≤ B)
@@ -477,7 +477,7 @@ lemma programBoundedIn_generatorLayoutProg (B N : ℕ) (p time : Polynomial ℕ)
       h1e hshifte hmule (by omega)
   · intro j hj τ hτ
     have hMeval := setupME_eval p time d allowedIdx τ N hτ
-    have hj24 : j ≤ 24 := by
+    have hjtbl : j ≤ generatorTableBaseReg := by
       simp only [generatorLayoutPairs, List.map_cons, List.map_nil, List.mem_cons,
         List.not_mem_nil, or_false] at hj
       rcases hj with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>

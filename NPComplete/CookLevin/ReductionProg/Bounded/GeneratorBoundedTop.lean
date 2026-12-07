@@ -68,24 +68,42 @@ lemma setupM_gt (p time : Polynomial ℕ) (d : TableauDescriptor) (allowedIdx : 
     allowedIdx.length).eval N := Nat.zero_le _
   nlinarith [sq_nonneg (2 * N + 3 + p.eval N)]
 
+/-- The parameter-cell roles sit in a block of registers above `wpJ`: `generatorTableBaseReg`
+    is the highest, and every other role register lies between `14` and it. -/
+lemma generator_param_regs_range :
+    wpJ < 2 ∧ (14 ≤ emTblJ ∧ emTblJ ≤ generatorTableBaseReg) ∧
+      (14 ≤ persistWReg ∧ persistWReg ≤ generatorTableBaseReg) ∧
+      (14 ≤ persistTReg ∧ persistTReg ≤ generatorTableBaseReg) ∧
+      (14 ≤ initFreeLenReg ∧ initFreeLenReg ≤ generatorTableBaseReg) ∧
+      (14 ≤ initPrefLenReg ∧ initPrefLenReg ≤ generatorTableBaseReg) ∧
+      (14 ≤ initPrefBaseReg ∧ initPrefBaseReg ≤ generatorTableBaseReg) ∧
+      (14 ≤ transKindBaseReg ∧ transKindBaseReg ≤ generatorTableBaseReg) ∧
+      (14 ≤ transArg1BaseReg ∧ transArg1BaseReg ≤ generatorTableBaseReg) ∧
+      (14 ≤ transArg2BaseReg ∧ transArg2BaseReg ≤ generatorTableBaseReg) ∧
+      (14 ≤ acceptOutBaseReg ∧ acceptOutBaseReg ≤ generatorTableBaseReg) ∧
+      14 ≤ generatorTableBaseReg := by
+  unfold wpJ emTblJ persistWReg persistTReg initFreeLenReg initPrefLenReg initPrefBaseReg
+    transKindBaseReg transArg1BaseReg transArg2BaseReg acceptOutBaseReg generatorTableBaseReg
+  omega
+
 /-- Any cell not among the twelve registers `generatorSetupProg` followed by
     `.assign 0 (setupME p)` writes survives the whole handoff unchanged: neither
     `setupPairs` nor `generatorLayoutPairs` targets it (`paramSetupWrites_frame`
     applied twice), and the final `.assign 0` only ever touches register `0`. -/
 lemma handoff_frame_ne (p time : Polynomial ℕ) (d : TableauDescriptor) (allowedIdx outIdx : List ℕ)
     (σ : Store) (N r : ℕ) (h0 : σ 0 = N) (hr0 : r ≠ 0)
-    (hr1 : r ≠ setupM p time d allowedIdx N + 1)
-    (hr14 : r ≠ setupM p time d allowedIdx N + 14)
-    (hr15 : r ≠ setupM p time d allowedIdx N + 15)
-    (hr16 : r ≠ setupM p time d allowedIdx N + 16)
-    (hr17 : r ≠ setupM p time d allowedIdx N + 17)
-    (hr18 : r ≠ setupM p time d allowedIdx N + 18)
-    (hr19 : r ≠ setupM p time d allowedIdx N + 19)
-    (hr20 : r ≠ setupM p time d allowedIdx N + 20)
-    (hr21 : r ≠ setupM p time d allowedIdx N + 21)
-    (hr22 : r ≠ setupM p time d allowedIdx N + 22)
-    (hr23 : r ≠ setupM p time d allowedIdx N + 23)
-    (hr24 : r ≠ setupM p time d allowedIdx N + 24) :
+    (hwp : r ≠ setupM p time d allowedIdx N + wpJ)
+    (hem : r ≠ setupM p time d allowedIdx N + emTblJ)
+    (hW : r ≠ setupM p time d allowedIdx N + persistWReg)
+    (hT : r ≠ setupM p time d allowedIdx N + persistTReg)
+    (hfree : r ≠ setupM p time d allowedIdx N + initFreeLenReg)
+    (hpreflen : r ≠ setupM p time d allowedIdx N + initPrefLenReg)
+    (hprefbase : r ≠ setupM p time d allowedIdx N + initPrefBaseReg)
+    (hkind : r ≠ setupM p time d allowedIdx N + transKindBaseReg)
+    (harg1 : r ≠ setupM p time d allowedIdx N + transArg1BaseReg)
+    (harg2 : r ≠ setupM p time d allowedIdx N + transArg2BaseReg)
+    (hout : r ≠ setupM p time d allowedIdx N + acceptOutBaseReg)
+    (htbl : r ≠ setupM p time d allowedIdx N + generatorTableBaseReg) :
     (Program.assign 0 (setupME p time d allowedIdx)).eval
       ((generatorSetupProg p time d allowedIdx outIdx).eval σ) r
       = σ r := by
@@ -99,9 +117,7 @@ lemma handoff_frame_ne (p time : Polynomial ℕ) (d : TableauDescriptor) (allowe
     rw [setupME_eval p time d allowedIdx σ N h0]
     simp only [setupPairs, List.map_cons, List.map_nil, List.mem_cons, List.not_mem_nil,
       or_false] at hj
-    rcases hj with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
-      simp_all [persistWReg, persistTReg, initFreeLenReg, initPrefLenReg, initPrefBaseReg,
-        transKindBaseReg, transArg1BaseReg, transArg2BaseReg, acceptOutBaseReg]
+    rcases hj with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> assumption
   have hτ0 : (setupProg p time d allowedIdx).eval σ 0 = N := by rw [setup_prog_zero, h0]
   apply Eq.trans _ hσ1
   apply paramSetupWrites_frame (setupME p time d allowedIdx) (setupME_reg0 p time d allowedIdx)
@@ -111,9 +127,7 @@ lemma handoff_frame_ne (p time : Polynomial ℕ) (d : TableauDescriptor) (allowe
   rw [setupME_eval p time d allowedIdx _ N hτ0]
   simp only [generatorLayoutPairs, List.map_cons, List.map_nil, List.mem_cons, List.not_mem_nil,
     or_false] at hj
-  rcases hj with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
-    simp_all [initPrefBaseReg, transKindBaseReg, transArg1BaseReg, transArg2BaseReg,
-      acceptOutBaseReg, wpJ, emTblJ, generatorTableBaseReg]
+  rcases hj with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> assumption
 
 /-! ## The setup pins and cell 0, gathered -/
 
@@ -266,7 +280,8 @@ lemma post_setup_tightCells (p time : Polynomial ℕ) (d : TableauDescriptor)
         ((generatorSetupProg p time d allowedIdx outIdx).eval σ)) := by
   intro j hj2 hj24
   by_cases hj : j ≤ 13
-  · rw [handoff_frame_ne p time d allowedIdx outIdx σ N (setupM p time d allowedIdx N + j) h0
+  · have hR := generator_param_regs_range
+    rw [handoff_frame_ne p time d allowedIdx outIdx σ N (setupM p time d allowedIdx N + j) h0
       (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) (by omega)
       (by omega) (by omega) (by omega) (by omega) (by omega)]
     exact hUntouched j hj2 hj
@@ -301,13 +316,14 @@ lemma post_setup_storeValuesLe (p time : Polynomial ℕ) (d : TableauDescriptor)
     omega
   · have hne : ∀ j, 14 ≤ j → j ≤ 24 → r ≠ setupM p time d allowedIdx N + j :=
       fun j hj1 hj2 h => hcell ⟨j, hj1, hj2, h⟩
-    rw [handoff_frame_ne p time d allowedIdx outIdx σ N r h0 hr0
-      hr1 (hne 14 (by norm_num) (by norm_num)) (hne 15 (by norm_num) (by norm_num))
-      (hne 16 (by norm_num) (by norm_num)) (hne 17 (by norm_num) (by norm_num))
-      (hne 18 (by norm_num) (by norm_num)) (hne 19 (by norm_num) (by norm_num))
-      (hne 20 (by norm_num) (by norm_num)) (hne 21 (by norm_num) (by norm_num))
-      (hne 22 (by norm_num) (by norm_num)) (hne 23 (by norm_num) (by norm_num))
-      (hne 24 (by norm_num) (by norm_num))]
+    have hT24 : generatorTableBaseReg ≤ 24 := by unfold generatorTableBaseReg; omega
+    obtain ⟨-, ⟨e1, e2⟩, ⟨w1, w2⟩, ⟨t1, t2⟩, ⟨f1, f2⟩, ⟨l1, l2⟩, ⟨p1, p2⟩, ⟨k1, k2⟩, ⟨a1, a2⟩,
+      ⟨b1, b2⟩, ⟨o1, o2⟩, g1⟩ := generator_param_regs_range
+    rw [handoff_frame_ne p time d allowedIdx outIdx σ N r h0 hr0 hr1
+      (hne _ e1 (by omega)) (hne _ w1 (by omega)) (hne _ t1 (by omega))
+      (hne _ f1 (by omega)) (hne _ l1 (by omega)) (hne _ p1 (by omega))
+      (hne _ k1 (by omega)) (hne _ a1 (by omega)) (hne _ b1 (by omega))
+      (hne _ o1 (by omega)) (hne _ g1 hT24)]
     exact hσB r
 
 /-! ## Stage 1 and stage 2 are unconditionally bounded at `envB`
@@ -380,7 +396,6 @@ lemma layout_prog_bounded_envB (p time : Polynomial ℕ) (d : TableauDescriptor)
   · rw [hB, envB_eval]; omega
   · have hK := envK_eval_ge_setupM_add_setupMaxOffset p time d prefIdx allowedIdx outIdx N
     have hoff := generatorTableBaseReg_le_setupMaxOffset
-    unfold generatorTableBaseReg at hoff
     omega
   · have hK := envK_ge_prefBase p time d prefIdx allowedIdx outIdx N
     simp only [generatorPrefBase] at hK ⊢
