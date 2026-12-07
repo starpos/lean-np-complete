@@ -276,7 +276,7 @@ lemma exprBoundedIn_setupME (B N : ℕ) (p time : Polynomial ℕ) (d : TableauDe
   rw [hlefteval, hrighteval]; omega
 
 /-- The bound for `setupME p time d allowedIdx` composed with a constant add,
-    as used for the five base cells in `setupPairs` at offsets `30` through `70`. -/
+    as used for the five base cells in `setupPairs`. -/
 lemma exprBoundedIn_setupME_add_const (B N c : ℕ) (p time : Polynomial ℕ) (d : TableauDescriptor)
     (allowedIdx : List ℕ) (σ : Store) (h0 : σ 0 = N)
     (h1 : p.eval 1 ≤ B) (hshift : p.eval (N + 1) ≤ B) (hmul : N * p.eval (N + 1) ≤ B)
@@ -335,8 +335,11 @@ lemma programBoundedIn_setupProg (B N : ℕ) (p time : Polynomial ℕ) (d : Tabl
       allowedIdx.length).eval (N + 1) ≤ B)
     (hmule : N * (emitLenPoly p time (d.numStates + 1) (d.numLetters + 1)
       allowedIdx.length).eval (N + 1) ≤ B)
-    (hpref : 2 * N + 1 ≤ B) (hM70 : setupM p time d allowedIdx N + 70 ≤ B) :
+    (hpref : 2 * N + 1 ≤ B) (hMtop : setupM p time d allowedIdx N + setupMaxOffset ≤ B) :
     ProgramBoundedIn B σ (setupProg p time d allowedIdx) := by
+  have hoff := setupBaseOffsets_le_setupMaxOffset
+  have hacc := acceptOutBaseReg_le_setupMaxOffset
+  have hM30 : 30 ≤ setupM p time d allowedIdx N := by unfold setupM; omega
   unfold setupProg
   apply programBoundedIn_paramSetupWrites B N (setupME p time d allowedIdx)
     (setupPairs p time d allowedIdx) σ hσ0 (setupPairs_pos p time d allowedIdx)
@@ -346,7 +349,7 @@ lemma programBoundedIn_setupProg (B N : ℕ) (p time : Polynomial ℕ) (d : Tabl
       h1e hshifte hmule (by omega)
   · intro j hj τ hτ
     have hMeval := setupME_eval p time d allowedIdx τ N hτ
-    have hj23 : j ≤ 23 := by
+    have hjacc : j ≤ acceptOutBaseReg := by
       simp only [setupPairs, List.map_cons, List.map_nil, List.mem_cons, List.not_mem_nil,
         or_false] at hj
       rcases hj with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
@@ -360,16 +363,16 @@ lemma programBoundedIn_setupProg (B N : ℕ) (p time : Polynomial ℕ) (d : Tabl
     · exact exprBoundedIn_hornerExpr_reg0 B N τ hτ (timePoly p time) h1t hst hmt
     · exact exprBoundedIn_hornerExpr_reg0 B N τ hτ p h1p hsp hmp
     · exact exprBoundedIn_generatorPrefLenE B N τ hτ (by omega) hpref
-    · exact exprBoundedIn_setupME_add_const B N 30 p time d allowedIdx τ hτ h1p hsp hmp hspan
-        h1e hshifte hmule (by omega)
-    · exact exprBoundedIn_setupME_add_const B N 40 p time d allowedIdx τ hτ h1p hsp hmp hspan
-        h1e hshifte hmule (by omega)
-    · exact exprBoundedIn_setupME_add_const B N 50 p time d allowedIdx τ hτ h1p hsp hmp hspan
-        h1e hshifte hmule (by omega)
-    · exact exprBoundedIn_setupME_add_const B N 60 p time d allowedIdx τ hτ h1p hsp hmp hspan
-        h1e hshifte hmule (by omega)
-    · exact exprBoundedIn_setupME_add_const B N 70 p time d allowedIdx τ hτ h1p hsp hmp hspan
-        h1e hshifte hmule (by omega)
+    · exact exprBoundedIn_setupME_add_const B N setupInitPrefBaseOffset p time d allowedIdx τ hτ
+        h1p hsp hmp hspan h1e hshifte hmule (by omega)
+    · exact exprBoundedIn_setupME_add_const B N setupTransKindBaseOffset p time d allowedIdx τ hτ
+        h1p hsp hmp hspan h1e hshifte hmule (by omega)
+    · exact exprBoundedIn_setupME_add_const B N setupTransArg1BaseOffset p time d allowedIdx τ hτ
+        h1p hsp hmp hspan h1e hshifte hmule (by omega)
+    · exact exprBoundedIn_setupME_add_const B N setupTransArg2BaseOffset p time d allowedIdx τ hτ
+        h1p hsp hmp hspan h1e hshifte hmule (by omega)
+    · exact exprBoundedIn_setupME_add_const B N setupAcceptOutBaseOffset p time d allowedIdx τ hτ
+        h1p hsp hmp hspan h1e hshifte hmule (by omega)
 
 /-! ## `generatorLayoutProg`
 

@@ -29,7 +29,15 @@ open NPComplete.BoundedWhile
 
 def generatorTableBaseReg : ℕ := 24
 
+lemma generatorTableBaseReg_le_setupMaxOffset : generatorTableBaseReg ≤ setupMaxOffset := by
+  unfold generatorTableBaseReg setupMaxOffset setupAcceptOutBaseOffset
+  omega
+
 def generatorPrefOffset : ℕ := 30
+
+lemma generatorPrefOffset_le_setupMaxOffset : generatorPrefOffset ≤ setupMaxOffset := by
+  unfold generatorPrefOffset setupMaxOffset setupAcceptOutBaseOffset
+  omega
 
 def generatorPrefLen (N : ℕ) : ℕ := 2 * N + 1
 

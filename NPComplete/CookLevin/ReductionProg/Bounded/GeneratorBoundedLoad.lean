@@ -716,8 +716,9 @@ lemma programBoundedIn_loadWordsProg_envB (p time : Polynomial ℕ) (d : Tableau
   · rw [envB_eval]; omega
   · rw [envB_eval]; omega
   · rw [envB_eval]; omega
-  · have hK := envK_eval_ge_setupM_add_70 p time d (prefixWord d bits) allowedIdx outIdx bits.length
-    simp only [generatorPrefOffset]
+  · have hK := envK_eval_ge_setupM_add_setupMaxOffset p time d (prefixWord d bits) allowedIdx outIdx
+      bits.length
+    have hoff := generatorPrefOffset_le_setupMaxOffset
     omega
   · have hK := envK_ge_two_n p time d (prefixWord d bits) allowedIdx outIdx bits.length
     omega

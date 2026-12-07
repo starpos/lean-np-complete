@@ -51,6 +51,18 @@ lemma programBoundedIn_ctlAssign_add (B M j a b : ℕ) (σ : Store)
   simp only [ctlCell_eval, h0]
   omega
 
+lemma rowCountCells_le_setupMaxOffset :
+    persistWReg ≤ setupMaxOffset ∧ persistTReg ≤ setupMaxOffset ∧
+    initFreeLenReg ≤ setupMaxOffset ∧ rowCountReg ≤ setupMaxOffset ∧
+    iterReg ≤ setupMaxOffset := by
+  unfold persistWReg persistTReg initFreeLenReg rowCountReg iterReg setupMaxOffset
+    setupAcceptOutBaseOffset
+  omega
+
+lemma rowCountReg_le_setupMaxOffset : rowCountReg ≤ setupMaxOffset := by
+  unfold rowCountReg setupMaxOffset setupAcceptOutBaseOffset
+  omega
+
 lemma clauseCount_small_bounds (B K n m W : ℕ)
     (hKsq : K * (K * (4 + 3 * m)) ≤ B) (hnK : n ≤ K) (hmK : m ≤ K)
     (hWK : W ≤ K) :
@@ -178,11 +190,13 @@ lemma clauseCount_le_envB (p time : Polynomial ℕ) (d : TableauDescriptor)
 lemma exprBoundedIn_clauseCountExpr (B K M n m T W F : ℕ) (σ : Store)
     (h0 : σ 0 = M) (hT : σ (M + persistTReg) = T)
     (hW : σ (M + persistWReg) = W) (hF : σ (M + initFreeLenReg) = F)
-    (hA : σ (M + rowCountReg) = triAcc W) (hM70 : M + 70 ≤ B)
+    (hA : σ (M + rowCountReg) = triAcc W) (hMtop : M + setupMaxOffset ≤ B)
     (hKsq : K * (K * (4 + 3 * m)) ≤ B) (hKB : K ≤ B)
     (hnK : n ≤ K) (hmK : m ≤ K) (hWK : W ≤ K)
     (hcount : clauseCount n m T W F ≤ B) :
     ExprBoundedIn B σ (clauseCountExpr n m persistTReg persistWReg initFreeLenReg rowCountReg) := by
+  have hcells := rowCountCells_le_setupMaxOffset
+  simp only [persistWReg, persistTReg, initFreeLenReg, rowCountReg, iterReg] at hcells
   have hsmall := clauseCount_small_bounds B K n m W hKsq hnK hmK hWK
   have hT' : σ (M + 16) = T := by simpa [persistTReg] using hT
   have hW' : σ (M + 15) = W := by simpa [persistWReg] using hW
@@ -284,8 +298,10 @@ lemma exprBoundedIn_clauseCountExpr (B K M n m T W F : ℕ) (σ : Store)
 lemma triAccStep_bounded (B K M W m' : ℕ) (σ : Store)
     (h0 : σ 0 = M) (hrow : σ (M + rowCountReg) = triAcc m')
     (hiter : σ (M + iterReg) = m') (hW : W ≤ K) (hKB : K ≤ B)
-    (hM70 : M + 70 ≤ B) (htriW : triAcc W ≤ B) (hm' : m' < W) :
+    (hMtop : M + setupMaxOffset ≤ B) (htriW : triAcc W ≤ B) (hm' : m' < W) :
     ProgramBoundedIn B σ (triAccStep rowCountReg iterReg) := by
+  have hcells := rowCountCells_le_setupMaxOffset
+  simp only [persistWReg, persistTReg, initFreeLenReg, rowCountReg, iterReg] at hcells
   have hmp1 : m' + 1 ≤ W := by omega
   have htri : triAcc (m' + 1) ≤ triAcc W := triAcc_mono _ _ hmp1
   have hrowval : triAcc m' + m' ≤ B := by
@@ -312,10 +328,12 @@ lemma triAccStep_bounded (B K M W m' : ℕ) (σ : Store)
 
 lemma programBoundedIn_triAccLoop (B K M n m : ℕ) (σ : Store)
     (h0 : σ 0 = M) (hrow : σ (M + rowCountReg) = 0)
-    (hW : σ (M + persistWReg) ≤ K) (hM70 : M + 70 ≤ B)
+    (hW : σ (M + persistWReg) ≤ K) (hMtop : M + setupMaxOffset ≤ B)
     (hKsq : K * (K * (4 + 3 * m)) ≤ B) (hKB : K ≤ B)
     (hnK : n ≤ K) (hmK : m ≤ K) :
     ProgramBoundedIn B σ (triAccLoop rowCountReg iterReg persistWReg) := by
+  have hcells := rowCountCells_le_setupMaxOffset
+  simp only [persistWReg, persistTReg, initFreeLenReg, rowCountReg, iterReg] at hcells
   have hrowPos : 1 ≤ rowCountReg := by norm_num [rowCountReg]
   have hiterPos : 1 ≤ iterReg := by norm_num [iterReg]
   have hrowW : rowCountReg ≠ persistWReg := by norm_num [rowCountReg, persistWReg]
@@ -364,15 +382,17 @@ lemma programBoundedIn_triAccLoop (B K M n m : ℕ) (σ : Store)
   have hτrow : τ (M + rowCountReg) = triAcc m' := by simpa [τ] using hgen.1
   have hτiter : τ (M + iterReg) = m' := by simpa [τ] using hgen.2
   exact triAccStep_bounded B K M (σ (M + persistWReg)) m' τ hτ0 hτrow hτiter
-    hW hKB hM70 htriW hm'W
+    hW hKB hMtop htriW hm'W
 
 lemma programBoundedIn_clauseCountProg_of_bounds (B K M n m T W F : ℕ) (σ : Store)
     (h0 : σ 0 = M) (hT : σ (M + persistTReg) = T)
     (hW : σ (M + persistWReg) = W) (hF : σ (M + initFreeLenReg) = F)
-    (hM70 : M + 70 ≤ B) (hKsq : K * (K * (4 + 3 * m)) ≤ B)
+    (hMtop : M + setupMaxOffset ≤ B) (hKsq : K * (K * (4 + 3 * m)) ≤ B)
     (hKB : K ≤ B) (hnK : n ≤ K) (hmK : m ≤ K) (hWK : W ≤ K)
     (hcount : clauseCount n m T W F ≤ B) :
     ProgramBoundedIn B σ (clauseCountProg n m) := by
+  have hcells := rowCountCells_le_setupMaxOffset
+  simp only [persistWReg, persistTReg, initFreeLenReg, rowCountReg, iterReg] at hcells
   have hrowPos : 1 ≤ rowCountReg := by norm_num [rowCountReg]
   have hiterPos : 1 ≤ iterReg := by norm_num [iterReg]
   have hreset := programBoundedIn_ctlAssign_const B M rowCountReg 0 σ h0
@@ -402,7 +422,7 @@ lemma programBoundedIn_clauseCountProg_of_bounds (B K M n m T W F : ℕ) (σ : S
       (by rw [h0]; norm_num [rowCountReg, initFreeLenReg])]
     exact hF
   have hloop := programBoundedIn_triAccLoop B K M n m σ1 hσ10 hσ1row
-    (by rw [hσ1W]; exact hWK) hM70 hKsq hKB hnK hmK
+    (by rw [hσ1W]; exact hWK) hMtop hKsq hKB hnK hmK
   let σ2 := (triAccLoop rowCountReg iterReg persistWReg).eval σ1
   have hσ20 : σ2 0 = M := by
     dsimp [σ2]
@@ -430,7 +450,7 @@ lemma programBoundedIn_clauseCountProg_of_bounds (B K M n m T W F : ℕ) (σ : S
       (by norm_num [initFreeLenReg, rowCountReg]) (by norm_num [initFreeLenReg, iterReg]) hiterW
     exact hframe.trans hσ1F
   have hexpr := exprBoundedIn_clauseCountExpr B K M n m T W F σ2 hσ20 hσ2T hσ2W hσ2F
-    hσ2row hM70 hKsq hKB hnK hmK hWK hcount
+    hσ2row hMtop hKsq hKB hnK hmK hWK hcount
   have hassign : ProgramBoundedIn B σ2
       (ctlAssign rowCountReg (clauseCountExpr n m persistTReg persistWReg initFreeLenReg rowCountReg)) := by
     unfold ctlAssign
@@ -453,9 +473,9 @@ lemma programBoundedIn_clauseCountProg (p time : Polynomial ℕ)
     (hfree : σ (setupM p time d allowedIdx N + initFreeLenReg) = p.eval N) :
     ProgramBoundedIn (Polynomial.eval N (envB p time d prefIdx allowedIdx outIdx)) σ
       (clauseCountProg d.numStates d.numLetters) := by
-  have hM70K := envK_eval_ge_setupM_add_70 p time d prefIdx allowedIdx outIdx N
+  have hMtopK := envK_eval_ge_setupM_add_setupMaxOffset p time d prefIdx allowedIdx outIdx N
   have hKB := envB_ge_envK p time d prefIdx allowedIdx outIdx N
-  have hM70 : setupM p time d allowedIdx N + 70 ≤
+  have hMtop : setupM p time d allowedIdx N + setupMaxOffset ≤
       Polynomial.eval N (envB p time d prefIdx allowedIdx outIdx) := by omega
   have hKsq := envB_ge_env_ksq p time d prefIdx allowedIdx outIdx N
   have hK_B := envB_ge_envK p time d prefIdx allowedIdx outIdx N
@@ -474,6 +494,6 @@ lemma programBoundedIn_clauseCountProg (p time : Polynomial ℕ)
     (Polynomial.eval N (envK p time d prefIdx allowedIdx outIdx))
     (setupM p time d allowedIdx N) d.numStates d.numLetters
     ((timePoly p time).eval N) ((cookWindowPoly p time).eval N) (p.eval N) σ
-    h0 hT hW hfree hM70 hKsq hK_B hnK hmK hWK hcount
+    h0 hT hW hfree hMtop hKsq hK_B hnK hmK hWK hcount
 
 end NPComplete.CookLevin

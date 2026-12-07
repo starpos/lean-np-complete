@@ -348,7 +348,7 @@ example (σ : Store) (hσ0 : σ 0 = 3) :
     unfold emitLenPoly clauseCountPoly emitWidthPoly varBoundPoly
     simp [cookWindowPoly_eval, timePoly_eval]
   · omega
-  · simp only [setupM, setupSpan, initCheckDesc]
+  · simp only [setupM, setupSpan, setupMaxOffset, setupAcceptOutBaseOffset, initCheckDesc]
     unfold emitLenPoly clauseCountPoly emitWidthPoly varBoundPoly
     simp [cookWindowPoly_eval, timePoly_eval]
 
@@ -427,7 +427,7 @@ example (σ : Store) (hσ0 : σ 0 = 3) :
       unfold emitLenPoly clauseCountPoly emitWidthPoly varBoundPoly
       simp [cookWindowPoly_eval, timePoly_eval]
     · omega
-    · simp only [setupM, setupSpan, initCheckDesc]
+    · simp only [setupM, setupSpan, setupMaxOffset, setupAcceptOutBaseOffset, initCheckDesc]
       unfold emitLenPoly clauseCountPoly emitWidthPoly varBoundPoly
       simp [cookWindowPoly_eval, timePoly_eval]
   · intro τ hτ

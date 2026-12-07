@@ -31,9 +31,9 @@ perform.
 the workspace clear of the input word and the emitter window, and the output-length term leaves room
 for the emitted CNF.
 The parameter cells occupy offsets `15..23`; the control block ends at
-`M + generatorTableBaseReg` (`M + 24`). `setupPairs` sets the first
-staged-word base at `M + 30`, then the remaining bases at `M + 40`, `M + 50`,
-`M + 60`, and `M + 70`.
+`M + generatorTableBaseReg` (`M + 24`). `setupPairs` sets the five staged-word
+bases at the offsets `setupInitPrefBaseOffset` through `setupAcceptOutBaseOffset`,
+one region apart above the parameter block; `setupMaxOffset` is the largest of them.
 -/
 
 @[expose] public section
@@ -285,6 +285,36 @@ The cells are the ones the five families already read, named through their own
 definitions rather than as literals: a later change to the cell map moves this
 list with it. -/
 
+/-- Offset from `M` of the provisional prefix base; the layout stage overwrites it. -/
+def setupInitPrefBaseOffset : ℕ := 30
+
+/-- Offset from `M` of the provisional transition-kind base. -/
+def setupTransKindBaseOffset : ℕ := 40
+
+/-- Offset from `M` of the provisional first transition-argument base. -/
+def setupTransArg1BaseOffset : ℕ := 50
+
+/-- Offset from `M` of the provisional second transition-argument base. -/
+def setupTransArg2BaseOffset : ℕ := 60
+
+/-- Offset from `M` of the provisional accept-output base. -/
+def setupAcceptOutBaseOffset : ℕ := 70
+
+/-- The largest cell offset from `M` that `setupPairs` writes. -/
+def setupMaxOffset : ℕ := setupAcceptOutBaseOffset
+
+lemma setupBaseOffsets_le_setupMaxOffset :
+    setupInitPrefBaseOffset ≤ setupMaxOffset ∧ setupTransKindBaseOffset ≤ setupMaxOffset ∧
+    setupTransArg1BaseOffset ≤ setupMaxOffset ∧ setupTransArg2BaseOffset ≤ setupMaxOffset ∧
+    setupAcceptOutBaseOffset ≤ setupMaxOffset := by
+  unfold setupMaxOffset setupInitPrefBaseOffset setupTransKindBaseOffset setupTransArg1BaseOffset
+    setupTransArg2BaseOffset setupAcceptOutBaseOffset
+  omega
+
+lemma acceptOutBaseReg_le_setupMaxOffset : acceptOutBaseReg ≤ setupMaxOffset := by
+  unfold acceptOutBaseReg setupMaxOffset setupAcceptOutBaseOffset
+  omega
+
 /-- The nine parameter cells with the expressions that fill them. -/
 noncomputable def setupPairs (p time : Polynomial ℕ) (d : TableauDescriptor)
     (allowedIdx : List ℕ) : List (ℕ × Expr) :=
@@ -292,11 +322,16 @@ noncomputable def setupPairs (p time : Polynomial ℕ) (d : TableauDescriptor)
    (persistTReg, hornerExpr (coeffList (timePoly p time)) (Expr.reg 0)),
    (initFreeLenReg, hornerExpr (coeffList p) (Expr.reg 0)),
    (initPrefLenReg, Expr.add (Expr.mul (Expr.const 2) (Expr.reg 0)) (Expr.const 1)),
-   (initPrefBaseReg, Expr.add (setupME p time d allowedIdx) (Expr.const 30)),
-   (transKindBaseReg, Expr.add (setupME p time d allowedIdx) (Expr.const 40)),
-   (transArg1BaseReg, Expr.add (setupME p time d allowedIdx) (Expr.const 50)),
-   (transArg2BaseReg, Expr.add (setupME p time d allowedIdx) (Expr.const 60)),
-   (acceptOutBaseReg, Expr.add (setupME p time d allowedIdx) (Expr.const 70))]
+   (initPrefBaseReg,
+    Expr.add (setupME p time d allowedIdx) (Expr.const setupInitPrefBaseOffset)),
+   (transKindBaseReg,
+    Expr.add (setupME p time d allowedIdx) (Expr.const setupTransKindBaseOffset)),
+   (transArg1BaseReg,
+    Expr.add (setupME p time d allowedIdx) (Expr.const setupTransArg1BaseOffset)),
+   (transArg2BaseReg,
+    Expr.add (setupME p time d allowedIdx) (Expr.const setupTransArg2BaseOffset)),
+   (acceptOutBaseReg,
+    Expr.add (setupME p time d allowedIdx) (Expr.const setupAcceptOutBaseOffset))]
 
 lemma setupPairs_reg0 (p time : Polynomial ℕ) (d : TableauDescriptor) (allowedIdx : List ℕ) :
     ∀ q ∈ setupPairs p time d allowedIdx, Reg0Expr q.2 := by

@@ -46,13 +46,13 @@ lemma programBoundedIn_finalizeOutputProg (B outBaseReg outLenReg : ℕ) (σ : S
     · omega
     · exact hbase
 
-/-- Every control cell `M + j` with `j ≤ 70` lies below the generator envelope. -/
+/-- Every control cell `M + j` with `j ≤ setupMaxOffset` lies below the generator envelope. -/
 lemma programBoundedIn_generatorProgFull_valid_ctl_le (p time : Polynomial ℕ)
     (d : TableauDescriptor) (prefIdx allowedIdx outIdx : List ℕ) (N : ℕ) :
-    ∀ j ≤ 70, setupM p time d allowedIdx N + j ≤
+    ∀ j ≤ setupMaxOffset, setupM p time d allowedIdx N + j ≤
       (envB p time d prefIdx allowedIdx outIdx).eval N := by
   intro j hj
-  have hK := envK_eval_ge_setupM_add_70 p time d prefIdx allowedIdx outIdx N
+  have hK := envK_eval_ge_setupM_add_setupMaxOffset p time d prefIdx allowedIdx outIdx N
   have hKB := envB_ge_envK p time d prefIdx allowedIdx outIdx N
   omega
 
@@ -164,15 +164,16 @@ lemma programBoundedIn_generatorProgFull_valid (p time : Polynomial ℕ)
       _, hTmpCnt, hTmpPtr, hTmpRow, hTmpRowCnt, _, hCntPtr,
       hCntRow, _, _, hPtrRow, _, _, hRowRowCnt, _⟩ := emitter_rowCountReg_regs_distinct
   have hctl := programBoundedIn_generatorProgFull_valid_ctl_le p time d pref allowedIdx outIdx N
-  have hreg : ∀ j ≤ 70, j ≤ B ∧ M + j ≤ B := fun j hj =>
+  have hrowTop : 25 ≤ setupMaxOffset := rowCountReg_le_setupMaxOffset
+  have hreg : ∀ j ≤ setupMaxOffset, j ≤ B ∧ M + j ≤ B := fun j hj =>
     ⟨(Nat.le_add_left _ _).trans (hctl j hj), hctl j hj⟩
-  obtain ⟨hbaseJ, hσ0B⟩ := hreg emCurJ (by norm_num [emCurJ])
-  obtain ⟨htmpJ, hσ1B⟩ := hreg emTmpJ (by norm_num [emTmpJ])
-  obtain ⟨hcntJ, hσ2B⟩ := hreg emCntJ (by norm_num [emCntJ])
-  obtain ⟨hptrJ, hσ3B⟩ := hreg emPtrJ (by norm_num [emPtrJ])
-  obtain ⟨hrowJ, hσ4B⟩ := hreg emRowJ (by norm_num [emRowJ])
-  obtain ⟨hrowCntJ, hσ5B⟩ := hreg rowCountReg (by norm_num [rowCountReg])
-  obtain ⟨htblJ, hσ6B⟩ := hreg emTblJ (by norm_num [emTblJ])
+  obtain ⟨hbaseJ, hσ0B⟩ := hreg emCurJ (by norm_num [emCurJ]; omega)
+  obtain ⟨htmpJ, hσ1B⟩ := hreg emTmpJ (by norm_num [emTmpJ]; omega)
+  obtain ⟨hcntJ, hσ2B⟩ := hreg emCntJ (by norm_num [emCntJ]; omega)
+  obtain ⟨hptrJ, hσ3B⟩ := hreg emPtrJ (by norm_num [emPtrJ]; omega)
+  obtain ⟨hrowJ, hσ4B⟩ := hreg emRowJ (by norm_num [emRowJ]; omega)
+  obtain ⟨hrowCntJ, hσ5B⟩ := hreg rowCountReg (by norm_num [rowCountReg]; omega)
+  obtain ⟨htblJ, hσ6B⟩ := hreg emTblJ (by norm_num [emTblJ]; omega)
   have hCurStart : emitOutputStart ≤ B := by
     simpa [emitOutputStart, emCurJ] using hbaseJ
   have hbasePB : ProgramBoundedIn B σ (ctlAssign emCurJ (.const emitOutputStart)) :=
@@ -282,8 +283,9 @@ lemma programBoundedIn_generatorProgAbi_valid (p time : Polynomial ℕ)
     have hKB := envB_ge_envK p time d pref allowedIdx outIdx N
     omega
   have hctl := programBoundedIn_generatorProgFull_valid_ctl_le p time d pref allowedIdx outIdx N
+  have hrowTop : 25 ≤ setupMaxOffset := rowCountReg_le_setupMaxOffset
   have hMcurB : M + emCurJ ≤ B := by
-    simpa [M, B] using hctl emCurJ (by norm_num [emCurJ])
+    simpa [M, B] using hctl emCurJ (by norm_num [emCurJ]; omega)
   have hStartB : emitOutputStart ≤ B := by
     norm_num [emitOutputStart, emCurJ] at hMcurB ⊢
     omega

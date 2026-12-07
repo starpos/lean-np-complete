@@ -419,7 +419,7 @@ lemma setupProg_bounded_envB (p time : Polynomial ℕ) (d : TableauDescriptor)
   · have hK := envK_ge_two_n p time d prefIdx allowedIdx outIdx N
     have hKB := envB_ge_envK p time d prefIdx allowedIdx outIdx N
     omega
-  · have hK := envK_eval_ge_setupM_add_70 p time d prefIdx allowedIdx outIdx N
+  · have hK := envK_eval_ge_setupM_add_setupMaxOffset p time d prefIdx allowedIdx outIdx N
     have hKB := envB_ge_envK p time d prefIdx allowedIdx outIdx N
     omega
 
@@ -447,7 +447,9 @@ lemma layout_prog_bounded_envB (p time : Polynomial ℕ) (d : TableauDescriptor)
   · rw [hB, envB_eval]; omega
   · rw [hB, envB_eval]; omega
   · rw [hB, envB_eval]; omega
-  · have hK := envK_eval_ge_setupM_add_70 p time d prefIdx allowedIdx outIdx N
+  · have hK := envK_eval_ge_setupM_add_setupMaxOffset p time d prefIdx allowedIdx outIdx N
+    have hoff := generatorTableBaseReg_le_setupMaxOffset
+    unfold generatorTableBaseReg at hoff
     omega
   · have hK := envK_ge_prefBase p time d prefIdx allowedIdx outIdx N
     simp only [generatorPrefBase] at hK ⊢
@@ -679,9 +681,9 @@ lemma load_words_prog_nil_addr_hyps_a (p time : Polynomial ℕ) (d : TableauDesc
     omega
   · rw [envB_eval]; omega
   · rw [envB_eval]; omega
-  · have hK := envK_eval_ge_setupM_add_70 p time d (prefixWord d []) allowedIdx outIdx 0
+  · have hK := envK_eval_ge_setupM_add_setupMaxOffset p time d (prefixWord d []) allowedIdx outIdx 0
     have hKB := envB_ge_envK p time d (prefixWord d []) allowedIdx outIdx 0
-    simp only [generatorPrefOffset]
+    have hoff := generatorPrefOffset_le_setupMaxOffset
     omega
   · have hK := envK_ge_two_n p time d (prefixWord d []) allowedIdx outIdx 0
     have hKB := envB_ge_envK p time d (prefixWord d []) allowedIdx outIdx 0
@@ -1097,8 +1099,10 @@ lemma stage3_nesting_hyps_b (p time : Polynomial ℕ) (d : TableauDescriptor)
     omega
   · exact envK_ge_one p time d prefIdx allowedIdx outIdx N
   · exact envB_ge_envK_succ p time d prefIdx allowedIdx outIdx N
-  · have h1 := envK_eval_ge_setupM_add_70 p time d prefIdx allowedIdx outIdx N
+  · have h1 := envK_eval_ge_setupM_add_setupMaxOffset p time d prefIdx allowedIdx outIdx N
     have h2 := envB_ge_envK p time d prefIdx allowedIdx outIdx N
+    have hoff := generatorTableBaseReg_le_setupMaxOffset
+    unfold generatorTableBaseReg at hoff
     omega
   · exact envB_ge_envK p time d prefIdx allowedIdx outIdx N
   · have := envK_ge_two p time d prefIdx allowedIdx outIdx N

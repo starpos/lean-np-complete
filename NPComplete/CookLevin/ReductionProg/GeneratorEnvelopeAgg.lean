@@ -317,11 +317,12 @@ lemma envK_ge_out_base_len (p time : Polynomial ℕ) (d : TableauDescriptor)
     generatorKindOffset generatorPrefOffset envKConst generatorPrefLen
   omega
 
-lemma envK_eval_ge_setupM_add_70 (p time : Polynomial ℕ) (d : TableauDescriptor)
+lemma envK_eval_ge_setupM_add_setupMaxOffset (p time : Polynomial ℕ) (d : TableauDescriptor)
     (prefIdx allowedIdx outIdx : List ℕ) (N : ℕ) :
-    setupM p time d allowedIdx N + 70 ≤ (envK p time d prefIdx allowedIdx outIdx).eval N := by
+    setupM p time d allowedIdx N + setupMaxOffset ≤
+      (envK p time d prefIdx allowedIdx outIdx).eval N := by
   rw [envK_eval]
-  unfold envKConst; omega
+  unfold envKConst setupMaxOffset setupAcceptOutBaseOffset; omega
 
 /-- `envK` is at least `setupM`'s constant `30`, which is what the nonlinear
 domination steps below use. -/
