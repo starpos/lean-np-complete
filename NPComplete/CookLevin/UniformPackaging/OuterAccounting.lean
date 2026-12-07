@@ -308,7 +308,7 @@ lemma OuterEmitAccounting.clause_input_cells_le_one
     refine cellsZeroFrom_uniformEmitScratchResetProg σ ?_ (by simpa [inputEnd] using hzero)
     refine Set.disjoint_left.2 fun x hx hxi => ?_
     have hx' : x ∈ uniformEmitScratchRegs ∨ x = uctPosPolReg ∨ x = uctNegPolReg ∨
-        25 ≤ x ∧ x < uniformStartNat := by
+        uctRegTop ≤ x ∧ x < uniformStartNat := by
       simpa [uniformEmitScratchResetReserved] using hx
     have hbase : 119 ≤ uniformAddrNat N := by
       simp [uniformAddrNat, uniformMNat, uniformSlackNat, uniformStartNat,
@@ -334,7 +334,7 @@ lemma OuterEmitAccounting.clause_input_cells_le_one
     apply uniformEmitScratchResetProg_frame σ
     intro hmem
     have hmem' : shift + j ∈ uniformEmitScratchRegs ∨ shift + j = uctPosPolReg ∨
-        shift + j = uctNegPolReg ∨ 25 ≤ shift + j ∧ shift + j < uniformStartNat := by
+        shift + j = uctNegPolReg ∨ uctRegTop ≤ shift + j ∧ shift + j < uniformStartNat := by
       simpa [uniformEmitScratchResetReserved] using hmem
     have hs0 : uniformStartNat ≤ addr := hrel.start_at_input
     simp only [uniformStartNat, relocateControlGap] at hs0
@@ -352,9 +352,18 @@ lemma OuterEmitAccounting.clause_input_cells_le_one
         (uniformEmitScratchResetProg.eval σ)) := by
     exact cellsZeroFrom_decodeNatProgramAt uctCursorReg uctLengthReg uctDoneReg uctSavedBoundReg
       (uniformEmitScratchResetProg.eval σ)
-      (by have h25 := uniformAddrNat_ge_25 N; norm_num [uctCursorReg, inputEnd]; omega)
-      (by have h25 := uniformAddrNat_ge_25 N; norm_num [uctLengthReg, inputEnd]; omega)
-      (by have h25 := uniformAddrNat_ge_25 N; norm_num [uctDoneReg, inputEnd]; omega)
+      (by
+        have h25 := uctRegTop_le_uniformAddrNat N
+        have hlt := uctDecodeRegs_lt_uctRegTop
+        simp only [inputEnd]; omega)
+      (by
+        have h25 := uctRegTop_le_uniformAddrNat N
+        have hlt := uctDecodeRegs_lt_uctRegTop
+        simp only [inputEnd]; omega)
+      (by
+        have h25 := uctRegTop_le_uniformAddrNat N
+        have hlt := uctDecodeRegs_lt_uctRegTop
+        simp only [inputEnd]; omega)
       hzR
   have hbitsD : BitsFrom
       ((decodeNatProgramAt uctCursorReg uctLengthReg uctDoneReg uctSavedBoundReg).eval

@@ -363,7 +363,7 @@ lemma decodeCNFStepAtSeen_loop_low_regs
     (hmax : σ uctMaxReg = m) (hbase : σ uctFreshReg = base)
     (hcount : σ uctCountReg = c) (hseen : σ uctSeenReg = s)
     (hrem : σ uctRemainingReg = 0) (hb : σ uctBoundReg = bound)
-    (hbelow : 25 ≤ addr)
+    (hbelow : uctRegTop ≤ addr)
     (hbounds : ∀ ls ∈ clauses,
       ls.length + 1 ≤ bound ∧ ∀ l ∈ ls, l.var + 1 ≤ bound)
     (hpol : σ uctPolReg ≤ 1) (hvar : σ uctVarReg ≤ bound) (hdone : σ uctDoneReg ≤ 1)
@@ -405,7 +405,8 @@ lemma decodeCNFStepAtSeen_loop_low_regs
         uctOuterReg uctRemainingReg uctMaxReg uctLengthReg uctFreshReg uctCountReg
         uctTmpReg uctBoundReg uctSeenReg).eval σ with hσ1
       have hstepLow := decodeCNFStepDynamic_low_regs bound addr m ls
-        ((restClauses.map (encodeList encodeLiteral)).flatten ++ rest) σ (by omega)
+        ((restClauses.map (encodeList encodeLiteral)).flatten ++ rest) σ
+        (uctInputBaseReg_le_of_uctRegTop_le hbelow)
         hc hmax hheadBound.1 hheadBound.2 hpol hvar hbits
       have hexcept (r : ℕ) (hr : r ≠ uctSeenReg) : σ1 r =
           (decodeCNFStepDynamic uctCursorReg uctPolReg uctVarReg uctDoneReg uctOuterReg
@@ -421,13 +422,10 @@ lemma decodeCNFStepAtSeen_loop_low_regs
       have htailBits : BitsFrom σ1 (addr + (encodeList encodeLiteral ls).length)
           ((restClauses.map (encodeList encodeLiteral)).flatten ++ rest) := by
         intro i hi
+        have hlt := uctDecodeRegs_lt_uctRegTop
         have hfr := hstep.2.2.2.2.2.2.2.2.2 (addr + (encodeList encodeLiteral ls).length + i)
-          (by simp [uctCursorReg]; omega) (by simp [uctPolReg]; omega)
-          (by simp [uctVarReg]; omega) (by simp [uctDoneReg]; omega)
-          (by simp [uctOuterReg]; omega) (by simp [uctRemainingReg]; omega)
-          (by simp [uctMaxReg]; omega) (by simp [uctLengthReg]; omega)
-          (by simp [uctFreshReg]; omega) (by simp [uctCountReg]; omega)
-          (by simp [uctTmpReg]; omega) (by simp [uctSeenReg]; omega)
+          (by omega) (by omega) (by omega) (by omega) (by omega) (by omega)
+          (by omega) (by omega) (by omega) (by omega) (by omega) (by omega)
         calc
           σ1 (addr + (encodeList encodeLiteral ls).length + i) =
               σ (addr + (encodeList encodeLiteral ls).length + i) := hfr

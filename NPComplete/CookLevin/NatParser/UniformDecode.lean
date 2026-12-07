@@ -428,11 +428,6 @@ lemma uniformAddrNat_ge_start (N : ℕ) :
   simp [uniformAddrNat, uniformMNat, uniformStartNat, uniformAddrOffset]
   omega
 
-lemma uniformAddrNat_ge_25 (N : ℕ) : 25 ≤ uniformAddrNat N := by
-  have h := uniformAddrNat_ge_start N
-  simp [uniformStartNat, relocateControlGap] at h
-  omega
-
 lemma uniformMNat_le_addr (N : ℕ) :
     uniformMNat N ≤ uniformAddrNat N :=
   Nat.le_add_right _ _
@@ -634,6 +629,26 @@ def uctTmpReg : ℕ := 11
 def uctInputBaseReg : ℕ := 12
 def uctSeenReg : ℕ := 24
 
+/-- First address above the uniform working registers. -/
+def uctRegTop : ℕ := 25
+
+lemma uctRegTop_le_uniformStartNat : uctRegTop ≤ uniformStartNat := by
+  simp [uctRegTop, uniformStartNat, relocateControlGap]
+
+lemma uctRegTop_le_uniformAddrNat (N : ℕ) : uctRegTop ≤ uniformAddrNat N :=
+  uctRegTop_le_uniformStartNat.trans (uniformAddrNat_ge_start N)
+
+lemma uctInputBaseReg_le_of_uctRegTop_le {a : ℕ} (h : uctRegTop ≤ a) : uctInputBaseReg ≤ a :=
+  (by decide : uctInputBaseReg < uctRegTop).le.trans h
+
+lemma uctDecodeRegs_lt_uctRegTop :
+    uctBoundReg < uctRegTop ∧ uctCursorReg < uctRegTop ∧ uctPolReg < uctRegTop ∧
+    uctVarReg < uctRegTop ∧ uctDoneReg < uctRegTop ∧ uctOuterReg < uctRegTop ∧
+    uctRemainingReg < uctRegTop ∧ uctMaxReg < uctRegTop ∧ uctLengthReg < uctRegTop ∧
+    uctFreshReg < uctRegTop ∧ uctCountReg < uctRegTop ∧ uctTmpReg < uctRegTop ∧
+    uctInputBaseReg < uctRegTop ∧ uctSeenReg < uctRegTop := by
+  decide
+
 /-- Working controls that must not keep leftover relocate bits.  Cursor, bound,
     and input base are set by relocate/cursor-init and are excluded. -/
 def uctControlRegs : List ℕ :=
@@ -658,11 +673,10 @@ lemma uctControlRegs_not_inputBase : uctInputBaseReg ∉ uctControlRegs := by
     uctRemainingReg, uctMaxReg, uctLengthReg, uctFreshReg, uctCountReg, uctTmpReg,
     uctSeenReg]
 
-lemma not_mem_uctControlRegs_of_ge (r : ℕ) (hr : 25 ≤ r) :
+lemma not_mem_uctControlRegs_of_ge (r : ℕ) (hr : uctRegTop ≤ r) :
     r ∉ uctControlRegs := by
-  simp [uctControlRegs, uctPolReg, uctVarReg, uctDoneReg, uctOuterReg,
-    uctRemainingReg, uctMaxReg, uctLengthReg, uctFreshReg, uctCountReg, uctTmpReg,
-    uctSeenReg]
+  have hlt := uctDecodeRegs_lt_uctRegTop
+  simp only [uctControlRegs, List.mem_cons, List.not_mem_nil, or_false, not_or]
   omega
 
 lemma uniformControlInitProg_zero (r : ℕ) (σ : Store) (hr : r ∈ uctControlRegs) :
@@ -692,11 +706,10 @@ lemma uniformCursorInitProg_bitsFrom (bits : Bits) :
       (uniformAddrNat bits.length) bits := by
   have hp := uniformRelocateProg_bitInputStore bits
   intro i hi
-  have hge := uniformAddrNat_ge_25 bits.length
-  have haddr : uctCursorReg ≠ uniformAddrNat bits.length + i := by
-    simp [uctCursorReg]; omega
-  have hbase : uctInputBaseReg ≠ uniformAddrNat bits.length + i := by
-    simp [uctInputBaseReg]; omega
+  have hge := uctRegTop_le_uniformAddrNat bits.length
+  have hlt := uctDecodeRegs_lt_uctRegTop
+  have haddr : uctCursorReg ≠ uniformAddrNat bits.length + i := by omega
+  have hbase : uctInputBaseReg ≠ uniformAddrNat bits.length + i := by omega
   rw [uniformCursorInitProg_frame uctCursorReg uctInputBaseReg
     (uniformAddrNat bits.length + i)
     (uniformRelocateProg.eval (bitInputStore bits)) (Ne.symm haddr) (Ne.symm hbase)]
@@ -742,7 +755,7 @@ lemma uniformControlInitProg_bitsFrom (bits : Bits) :
   intro i hi
   have hr : uniformAddrNat bits.length + i ∉ uctControlRegs :=
     not_mem_uctControlRegs_of_ge _ (by
-      have hge := uniformAddrNat_ge_25 bits.length
+      have hge := uctRegTop_le_uniformAddrNat bits.length
       omega)
   rw [uniformControlInitProg_frame _ _ hr]
   exact uniformCursorInitProg_bitsFrom bits i hi
@@ -851,7 +864,7 @@ lemma decodeCNFStepAtSeen_uct_except_seen (bound : ℕ) (σ : Store)
 
 lemma decodeCNFStepAtSeen_uct_eval
     (bound a m base c k s : ℕ) (ls : List Literal) (tail : Bits) (τ : Store)
-    (ha : 25 ≤ a) (houter : τ uctOuterReg = k + 1)
+    (ha : uctRegTop ≤ a) (houter : τ uctOuterReg = k + 1)
     (hc : τ uctCursorReg = a) (hmax : τ uctMaxReg = m)
     (hbase : τ uctFreshReg = base) (hcount : τ uctCountReg = c)
     (hseen : τ uctSeenReg = s) (hb : τ uctBoundReg = bound)
@@ -875,7 +888,7 @@ lemma decodeCNFStepAtSeen_uct_eval
       r ≠ uctOuterReg → r ≠ uctRemainingReg → r ≠ uctMaxReg → r ≠ uctLengthReg →
       r ≠ uctFreshReg → r ≠ uctCountReg → r ≠ uctTmpReg → r ≠ uctSeenReg →
       σs r = τ r) := by
-  have ha12 : 12 ≤ a := (by decide : 12 ≤ 25).trans ha
+  have ha12 : 12 ≤ a := uctInputBaseReg_le_of_uctRegTop_le ha
   obtain ⟨hcur, houter', hrem, hmax', hlen, hfresh, hcount', hframe⟩ :=
     decodeCNFStepDynamic_uct_eval bound a m base c k ls tail τ ha12 houter hc hmax
       hbase hcount hbound hvarbound hbits
@@ -940,7 +953,7 @@ lemma decodeCNFStepAtSeen_seen_loop_uct_eval
     (hmax : σ uctMaxReg = m) (hbase : σ uctFreshReg = base)
     (hcount : σ uctCountReg = c) (hseen : σ uctSeenReg = s)
     (hrem : σ uctRemainingReg = 0) (hb : σ uctBoundReg = bound)
-    (hbelow : 25 ≤ addr)
+    (hbelow : uctRegTop ≤ addr)
     (hbounds : ∀ ls ∈ clauses,
       ls.length + 1 ≤ bound ∧ ∀ l ∈ ls, l.var + 1 ≤ bound)
     (hbits : BitsFrom σ addr
@@ -1025,15 +1038,12 @@ lemma decodeCNFStepAtSeen_seen_loop_uct_eval
           BitsFrom σ1 (addr + (encodeList encodeLiteral ls).length)
             ((restClauses.map (encodeList encodeLiteral)).flatten ++ rest) := by
         intro i hi
+        have hlt := uctDecodeRegs_lt_uctRegTop
         have hfr := hframe1 (addr + (encodeList encodeLiteral ls).length + i)
-          (by simp [uctCursorReg]; omega) (by simp [uctPolReg]; omega)
-          (by simp [uctVarReg]; omega) (by simp [uctDoneReg]; omega)
-          (by simp [uctOuterReg]; omega) (by simp [uctRemainingReg]; omega)
-          (by simp [uctMaxReg]; omega) (by simp [uctLengthReg]; omega)
-          (by simp [uctFreshReg]; omega) (by simp [uctCountReg]; omega)
-          (by simp [uctTmpReg]; omega) (by simp [uctSeenReg]; omega)
+          (by omega) (by omega) (by omega) (by omega) (by omega) (by omega)
+          (by omega) (by omega) (by omega) (by omega) (by omega) (by omega)
         exact hfr.trans (htailBits0 i hi)
-      have hbelowTail : 25 ≤ addr + (encodeList encodeLiteral ls).length := by omega
+      have hbelowTail : uctRegTop ≤ addr + (encodeList encodeLiteral ls).length := by omega
       have hboundsTail : ∀ d ∈ restClauses,
           d.length + 1 ≤ bound ∧ ∀ l ∈ d, l.var + 1 ≤ bound := by
         intro d hd
@@ -1063,7 +1073,7 @@ lemma decodeCNFStepAtSeen_seen_loop_uct_eval
 lemma decodeCNFProgramAtSeen_uct_append
     (bound : ℕ) (clauses : List (List Literal)) (rest : Bits)
     (addr m base c s : ℕ) (τ : Store)
-    (hbound : clauses.length + 1 ≤ bound) (hbelow : 25 ≤ addr)
+    (hbound : clauses.length + 1 ≤ bound) (hbelow : uctRegTop ≤ addr)
     (hc : τ uctCursorReg = addr) (hrem : τ uctRemainingReg = 0)
     (hmax : τ uctMaxReg = m) (hbase : τ uctFreshReg = base)
     (hcount : τ uctCountReg = c) (hseen : τ uctSeenReg = s)
@@ -1104,13 +1114,14 @@ lemma decodeCNFProgramAtSeen_uct_append
         encodeNat clauses.length ++
           ((clauses.map (encodeList encodeLiteral)).flatten ++ rest) := by
     simp [encodeList, List.append_assoc]
+  have hlt := uctDecodeRegs_lt_uctRegTop
   have hbits' := hbits
   rw [hshape] at hbits'
   obtain ⟨_, htailBits⟩ := bitsFrom_append τ addr (encodeNat clauses.length)
     ((clauses.map (encodeList encodeLiteral)).flatten ++ rest) hbits'
   have houterBelow :
       uctCursorReg < addr ∧ uctOuterReg < addr ∧ uctDoneReg < addr := by
-    simp [uctCursorReg, uctOuterReg, uctDoneReg]; omega
+    omega
   obtain ⟨hcur0, houter0, hdone0, hframe0⟩ :=
     decode_cnf_outer_decode uctCursorReg uctOuterReg uctDoneReg bound addr clauses rest τ
       (by decide) (by decide) (by decide) houterBelow hc hbound hbits
@@ -1145,8 +1156,7 @@ lemma decodeCNFProgramAtSeen_uct_append
         ((clauses.map (encodeList encodeLiteral)).flatten ++ rest) := by
     intro i hi
     have hfr := hframe0 (addr + clauses.length + 1 + i)
-      (by simp [uctCursorReg]; omega) (by simp [uctOuterReg]; omega)
-      (by simp [uctDoneReg]; omega)
+      (by omega) (by omega) (by omega)
     have hi' : addr + clauses.length + 1 + i =
         addr + (encodeNat clauses.length).length + i := by
       simp [encodeNat_length]; omega
@@ -1179,7 +1189,7 @@ lemma decodeCNFProgramAtSeen_uct_append
 lemma decodeCNFProgramAtSeen_uct_frame_ge
     (bound : ℕ) (clauses : List (List Literal)) (rest : Bits)
     (addr m base c s : ℕ) (τ : Store)
-    (hbound : clauses.length + 1 ≤ bound) (hbelow : 25 ≤ addr)
+    (hbound : clauses.length + 1 ≤ bound) (hbelow : uctRegTop ≤ addr)
     (hc : τ uctCursorReg = addr) (hrem : τ uctRemainingReg = 0)
     (hmax : τ uctMaxReg = m) (hbase : τ uctFreshReg = base)
     (hcount : τ uctCountReg = c) (hseen : τ uctSeenReg = s)
@@ -1188,17 +1198,14 @@ lemma decodeCNFProgramAtSeen_uct_frame_ge
       ls.length + 1 ≤ bound ∧ ∀ l ∈ ls, l.var + 1 ≤ bound)
     (hbits : BitsFrom τ addr
       (encodeList (encodeList encodeLiteral) clauses ++ rest))
-    (r : ℕ) (hr : 25 ≤ r) :
+    (r : ℕ) (hr : uctRegTop ≤ r) :
     (decodeCNFProgramAtSeen uctCursorReg uctPolReg uctVarReg uctDoneReg uctOuterReg
       uctRemainingReg uctMaxReg uctLengthReg uctFreshReg uctCountReg uctTmpReg
       uctBoundReg uctSeenReg).eval τ r = τ r :=
+  have hlt := uctDecodeRegs_lt_uctRegTop
   (decodeCNFProgramAtSeen_uct_append bound clauses rest addr m base c s τ
       hbound hbelow hc hrem hmax hbase hcount hseen hb hbounds hbits).2.2.2.2.2.2.2 r
-    (by simp [uctCursorReg]; omega) (by simp [uctPolReg]; omega)
-    (by simp [uctVarReg]; omega) (by simp [uctDoneReg]; omega)
-    (by simp [uctOuterReg]; omega) (by simp [uctRemainingReg]; omega)
-    (by simp [uctMaxReg]; omega) (by simp [uctLengthReg]; omega)
-    (by simp [uctFreshReg]; omega) (by simp [uctCountReg]; omega)
-    (by simp [uctTmpReg]; omega) (by simp [uctSeenReg]; omega)
+    (by omega) (by omega) (by omega) (by omega) (by omega) (by omega)
+    (by omega) (by omega) (by omega) (by omega) (by omega) (by omega)
 
 end NPComplete.CookLevin

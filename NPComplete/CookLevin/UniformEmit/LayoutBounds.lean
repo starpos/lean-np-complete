@@ -63,7 +63,7 @@ bits remain readable in the resulting store after the length prefix. -/
 lemma uniform_decode_state_low_regs_tail_bits (σ σ2 : Store) (A : ℕ)
     (clauses : List (List Literal))
     (hlists : BitsFrom σ A (encodeList (encodeList encodeLiteral) clauses ++ ([] : Bits)))
-    (hA : 25 ≤ A)
+    (hA : uctRegTop ≤ A)
     (hframe : ∀ r, r ≠ uctCursorReg → r ≠ uctOuterReg → r ≠ uctDoneReg → σ2 r = σ r) :
     BitsFrom σ2 (A + clauses.length + 1)
       ((clauses.map (encodeList encodeLiteral)).flatten ++ ([] : Bits)) := by
@@ -75,9 +75,9 @@ lemma uniform_decode_state_low_regs_tail_bits (σ σ2 : Store) (A : ℕ)
   obtain ⟨_, htail⟩ := bitsFrom_append _ A (encodeNat clauses.length)
     ((clauses.map (encodeList encodeLiteral)).flatten ++ ([] : Bits)) hlists
   intro i hi
+  have hlt := uctDecodeRegs_lt_uctRegTop
   have hfr := hframe (A + clauses.length + 1 + i)
-    (by simp [uctCursorReg]; omega) (by simp [uctOuterReg]; omega)
-    (by simp [uctDoneReg]; omega)
+    (by omega) (by omega) (by omega)
   have haddrEq : A + clauses.length + 1 + i = A + (encodeNat clauses.length).length + i := by
     simp only [encodeNat_length]
     omega
@@ -189,14 +189,15 @@ lemma uniform_decode_state_low_regs (φ : CNF) :
   obtain ⟨hb0, hbase0, hcursor0, hpol0, hvar0, hdone0, houter0, hrem0, hmax0, hlen0,
     hfresh0, hcount0, htmp0, hseen0⟩ :=
     uniformControlInitProg_after_cursor bits
-  have haddr : 25 ≤ uniformAddrNat N := uniformAddrNat_ge_25 N
+  have haddr : uctRegTop ≤ uniformAddrNat N := uctRegTop_le_uniformAddrNat N
+  have hlt := uctDecodeRegs_lt_uctRegTop
   have hlists := uniform_decode_state_low_regs_lists φ
   have houterLe : (φ.clauses.map (fun c => c.lits)).length + 1 ≤ N := by
     simpa using encodeCNF_length_ge_clauseCount φ
   have houterBelow :
       uctCursorReg < uniformAddrNat N ∧ uctOuterReg < uniformAddrNat N ∧
         uctDoneReg < uniformAddrNat N := by
-    simp [uctCursorReg, uctOuterReg, uctDoneReg]; omega
+    omega
   obtain ⟨hcur0, houter0', hdone0', hframe0⟩ :=
     decode_cnf_outer_decode uctCursorReg uctOuterReg uctDoneReg N (uniformAddrNat N)
       (φ.clauses.map (fun c => c.lits)) ([] : Bits)
@@ -307,8 +308,8 @@ lemma uniform_longClauseRegisterSafety :
 
 lemma uniformAddrNat_gt_length_done (N : ℕ) :
     uctLengthReg < uniformAddrNat N ∧ uctDoneReg < uniformAddrNat N := by
-  have h := uniformAddrNat_ge_25 N
-  simp [uctLengthReg, uctDoneReg]
+  have h := uctRegTop_le_uniformAddrNat N
+  have hlt := uctDecodeRegs_lt_uctRegTop
   omega
 
 export NPComplete.SAT (encodeLiteral_length_eq)

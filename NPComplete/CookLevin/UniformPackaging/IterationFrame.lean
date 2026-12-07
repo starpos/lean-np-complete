@@ -699,7 +699,7 @@ lemma uniformEmitIterBody_after_frame_of_rel_scratch_frame
   have hres : r ∉ uniformEmitScratchResetReserved := by
     intro hmem
     have hmem' : r ∈ uniformEmitScratchRegs ∨ r = uctPosPolReg ∨ r = uctNegPolReg ∨
-        25 ≤ r ∧ r < uniformStartNat := by
+        uctRegTop ≤ r ∧ r < uniformStartNat := by
       simpa [uniformEmitScratchResetReserved] using hmem
     norm_num [uniformStartNat, relocateControlGap] at hrstart
     rcases hmem' with hm | heq | heq | hgap

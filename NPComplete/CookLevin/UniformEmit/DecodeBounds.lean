@@ -242,8 +242,8 @@ lemma decodeCNFProgramAtSeen_uct_encodeCNF_zero_seed (φ : CNF) :
     ((uniformCursorInitProg uctCursorReg uctInputBaseReg).eval
       (uniformRelocateProg.eval (bitInputStore bits)))
   have hs := uniformControlInitProg_after_cursor bits
-  have haddr : 25 ≤ uniformAddrNat bits.length :=
-    uniformAddrNat_ge_25 _
+  have haddr : uctRegTop ≤ uniformAddrNat bits.length :=
+    uctRegTop_le_uniformAddrNat _
   have hlists : BitsFrom σ (uniformAddrNat bits.length)
       (encodeList (encodeList encodeLiteral)
         (φ.clauses.map (fun c => c.lits)) ++ ([] : Bits)) := by

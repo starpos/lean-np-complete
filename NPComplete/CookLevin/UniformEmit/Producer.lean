@@ -146,7 +146,7 @@ lemma uniformEmitIterBody_eval_of_rel
 
 Every cell above `M + tmpJ` survives a clause emission untouched.  The writer
 only appends below the cursor cell, the parsers only advance low control
-registers, and the closing scratch reset only touches registers below 25.
+registers, and the closing scratch reset only touches registers below `uctRegTop`.
 This is what lets the input tail's zero cells and any region above the
 workspace be carried through the outer loop as a separate invariant. -/
 
@@ -158,11 +158,8 @@ lemma uniformEmitScratchRegs_mem_lt_start (r : ℕ) (hr : r ∈ uniformEmitScrat
   simp only [uniformStartNat, relocateControlGap]
   omega
 
-lemma uniformMNat_ge_25 (N : ℕ) : 25 ≤ uniformMNat N := by
-  have h := uniformAddrNat_ge_start N
-  simp [uniformAddrNat, uniformAddrOffset, uniformMNat, uniformStartNat,
-    uniformSlackNat, relocateControlGap] at h ⊢
-  omega
+lemma uctRegTop_le_uniformMNat (N : ℕ) : uctRegTop ≤ uniformMNat N :=
+  uctRegTop_le_uniformStartNat.trans (Nat.le_add_right _ _)
 
 /-- Assemble the outer body's post-state from a clause-emitter postcondition:
 the emitted state passes through the closing scratch reset, keeps the saved
@@ -238,24 +235,20 @@ lemma uniformEmitIterBody_result_of_post
   refine ⟨uniformEmitScratchResetProg.eval τ₀, ?_, hrelE, hsaved, ?_⟩
   · rw [uniformEmitIterBody, eval_seq, eval_seq, hcore]
   · intro r hr
-    have hr25 : 25 ≤ r := (uniformMNat_ge_25 N).trans (by omega)
+    have hMs : uniformStartNat ≤ uniformMNat N := Nat.le_add_right _ _
+    have htop := uctRegTop_le_uniformStartNat
+    have hlt := uctEmitRegs_lt_uctRegTop
     have hrnot : r ∉ uniformEmitScratchResetReserved := by
       intro hmem
       have hmem' : r ∈ uniformEmitScratchRegs ∨ r = uctPosPolReg ∨ r = uctNegPolReg ∨
-          25 ≤ r ∧ r < uniformStartNat := by
+          uctRegTop ≤ r ∧ r < uniformStartNat := by
         simpa [uniformEmitScratchResetReserved] using hmem
-      have hbase : 116 ≤ uniformMNat N := by
-        simp [uniformMNat, uniformStartNat, uniformSlackNat, relocateControlGap]
-        omega
       rcases hmem' with hm | heq | heq | hgap
-      · exact absurd (uniformEmitScratchRegs_mem_lt_start r hm)
-          (by simp only [uniformStartNat, relocateControlGap]; omega)
-      · simp [uctPosPolReg] at heq
+      · have := uniformEmitScratchRegs_mem_lt_start r hm
         omega
-      · simp [uctNegPolReg] at heq
-        omega
-      · simp [uniformStartNat, relocateControlGap] at hgap
-        omega
+      · omega
+      · omega
+      · omega
     calc
       (uniformEmitScratchResetProg.eval τ₀) r = τ₀ r :=
         uniformEmitScratchResetProg_frame τ₀ hrnot

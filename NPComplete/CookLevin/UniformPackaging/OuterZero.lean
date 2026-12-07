@@ -286,13 +286,14 @@ lemma uniformProducerResetStore_cellsZeroFrom (φ : CNF) :
   set σx := uniformEmitAuxInitProg.eval σst
   set σf := uniformFreshFromMaxProg.eval σx
   have hR0 : (bitInputStore bits) 0 = N := rfl
-  have hC25 := uniformAddrNat_ge_25 N
+  have hCtop := uctRegTop_le_uniformAddrNat N
+  have hC25 : 25 ≤ uniformAddrNat N := uctRegTop_le_uniformAddrNat N
   obtain ⟨hb0, hbase0, hcursor0, hpol0, hvar0, hdone0, houter0, hrem0, hmax0, hlen0,
     hfresh0, hcount0, htmp0, hseen0⟩ := uniformControlInitProg_after_cursor bits
   have hinit : CellsZeroFrom n (bitInputStore bits) := by
     intro i hi
     exact bitInputStore_eq_zero_of_ge_inputEnd bits i
-      (by have hge := uniformAddrNat_ge_25 N; omega)
+      (by have hge : 25 ≤ uniformAddrNat N := uctRegTop_le_uniformAddrNat N; omega)
   have hreloc : CellsZeroFrom n σR := by
     refine cellsZeroFrom_of_frame ?_ hinit
     exact fun r hr => uniformRelocateProg_frame_ge (bitInputStore bits) N n hR0

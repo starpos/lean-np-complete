@@ -51,11 +51,11 @@ lemma uniform_rewind_eval (φ : CNF) (σ : Store)
   set N := (encodeCNF φ).length
   have heq := secondPassRewindProgramAt_eq uctCursorReg uctInputBaseReg uctOuterReg
     uctDoneReg uctSavedBoundReg N σ hN (by decide) (by decide) (by decide)
-  have haddr := uniformAddrNat_ge_25 N
+  have haddr := uctRegTop_le_uniformAddrNat N
+  have hlt := uctDecodeRegs_lt_uctRegTop
   have hbelow :
       uctCursorReg < uniformAddrNat N ∧ uctInputBaseReg < uniformAddrNat N ∧
         uctOuterReg < uniformAddrNat N ∧ uctDoneReg < uniformAddrNat N := by
-    simp [uctCursorReg, uctInputBaseReg, uctOuterReg, uctDoneReg]
     omega
   have hbits' : BitsFrom σ (uniformAddrNat N) (encodeList encodeClause φ.clauses) := by
     simpa [encodeCNF, N] using hbits
@@ -121,12 +121,12 @@ lemma uniform_startup_cnfEmissionState (φ : CNF) (σ : Store)
   have hsInit : WriterInit M uctCurJ start σi :=
     writerInit_mk M uctCurJ start σi h0I hcurI (by simp [start, uniformStartNat,
       relocateControlGap]) (uniform_layout_start_lt_M N)
-  have hMge : 100 ≤ M := by
-    simp [M, uniformMNat, uniformStartNat, uniformSlackNat, relocateControlGap]
-  have hneCtl (r : ℕ) (hr : r ≤ 24) : r ≠ M + uctCurJ := by
-    simp [uctCurJ]; omega
-  have hltStart (r : ℕ) (hr : r ≤ 24) : r < start := by
-    simp [start, uniformStartNat, relocateControlGap]; omega
+  have hMtop : uctRegTop ≤ M :=
+    uctRegTop_le_uniformStartNat.trans (Nat.le_add_right _ _)
+  have hneCtl (r : ℕ) (hr : r < uctRegTop) : r ≠ M + uctCurJ := by
+    omega
+  have hltStart (r : ℕ) (hr : r < uctRegTop) : r < start :=
+    hr.trans_le uctRegTop_le_uniformStartNat
   have hnumI : σi uctFreshReg = numVars :=
     (ctlAssign_eval_diff uctCurJ uniformStartE σr uctFreshReg
       (by rw [h0r]; exact hneCtl _ (by decide))).trans hnumR
@@ -253,7 +253,7 @@ lemma uniform_decode_bitsFrom (φ : CNF) :
       (uniformRelocateProg.eval (bitInputStore bits)))
   have hs := uniformControlInitProg_after_cursor bits
   have hbits0 := uniformControlInitProg_bitsFrom bits
-  have haddr := uniformAddrNat_ge_25 bits.length
+  have haddr := uctRegTop_le_uniformAddrNat bits.length
   have hrem0 : σ0 uctRemainingReg = 0 := by
     simpa [σ0] using
       uniformControlInitProg_zero uctRemainingReg _ (by simp [uctControlRegs])
@@ -280,6 +280,6 @@ lemma uniform_decode_bitsFrom (φ : CNF) :
     (uniformAddrNat bits.length) 0 0 0 0 σ0
     (by simpa using encodeCNF_length_ge_clauseCount φ) haddr hs.2.2.1
     hrem0 hmax0 hfresh0 hcount0 hseen0 hs.1 (encodeCNF_scan_bounds φ) hlists
-    _ (by have := uniformAddrNat_ge_25 bits.length; omega)
+    _ (by have := uctRegTop_le_uniformAddrNat bits.length; omega)
 
 end NPComplete.CookLevin

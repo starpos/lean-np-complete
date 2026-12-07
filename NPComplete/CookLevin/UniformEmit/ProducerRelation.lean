@@ -49,7 +49,7 @@ lemma uniform_producer_pre_startup_decode_cells (φ : CNF) :
     (φ.clauses.map (fun c => c.lits)) ([] : Bits) (uniformAddrNat (encodeCNF φ).length)
     0 0 0 0 σ0
     (by simpa using encodeCNF_length_ge_clauseCount φ)
-    (uniformAddrNat_ge_25 _) hs.2.2.1
+    (uctRegTop_le_uniformAddrNat _) hs.2.2.1
     (hz _ (by simp [uctControlRegs])) (hz _ (by simp [uctControlRegs]))
     (hz _ (by simp [uctControlRegs])) (hz _ (by simp [uctControlRegs]))
     (hz _ (by simp [uctControlRegs])) hs.1 (encodeCNF_scan_bounds φ)
@@ -127,13 +127,14 @@ lemma uniform_producer_pre_startup (φ : CNF) :
   have hbitsa : BitsFrom σa (uniformAddrNat N) bits := by
     refine bitsFrom_of_eq_on ?_ (uniform_decode_bitsFrom φ)
     intro i hi
-    have had : 25 ≤ uniformAddrNat N + i := by
-      have := uniformAddrNat_ge_25 N; omega
+    have had : uctRegTop ≤ uniformAddrNat N + i := by
+      have := uctRegTop_le_uniformAddrNat N; omega
+    have hlt := uctDecodeRegs_lt_uctRegTop
+    have hltE := uctEmitRegs_lt_uctRegTop
     have hd := uniformPostDecodeStatsProg_frame σd (r := uniformAddrNat N + i)
-      (by simp [uctTmpReg]; omega) (by simp [uctMaxReg]; omega)
-      (by simp [uctFreshReg]; omega)
+      (by omega) (by omega) (by omega)
     have ha := uniform_producer_pre_startup_arena_frame σp (r := uniformAddrNat N + i)
-      (by omega) (by simp [uctSavedBoundReg]; omega)
+      (by omega) (by omega)
     exact ha.trans hd
   have h0a : σa 0 = uniformMNat N := by
     have hsN : σs uctSavedBoundReg = N := (uniformSaveBoundProg_eval σp).1.trans h0p
@@ -291,14 +292,17 @@ lemma uniform_startup_bitsFrom_flatten (φ : CNF) (σ : Store)
   have hrw : σr (addr + i) = σ (addr + i) :=
     hrew.2.2.2 (addr + i)
       (by
-        have := uniformAddrNat_ge_25 N
-        simp [uctCursorReg, addr]; omega)
+        have := uctRegTop_le_uniformAddrNat N
+        have := uctDecodeRegs_lt_uctRegTop
+        simp only [addr]; omega)
       (by
-        have := uniformAddrNat_ge_25 N
-        simp [uctOuterReg, addr]; omega)
+        have := uctRegTop_le_uniformAddrNat N
+        have := uctDecodeRegs_lt_uctRegTop
+        simp only [addr]; omega)
       (by
-        have := uniformAddrNat_ge_25 N
-        simp [uctDoneReg, addr]; omega)
+        have := uctRegTop_le_uniformAddrNat N
+        have := uctDecodeRegs_lt_uctRegTop
+        simp only [addr]; omega)
   exact hhead.trans (hctl.trans hrw)
 
 /-- Capacity of the uniform producer at the clause-emission start, phrased with the
@@ -422,11 +426,12 @@ lemma uniform_producer_startup_aux_state (φ : CNF) :
       hpre.2.2.2.1 hpre.2.2.2.2.1 hpre.2.2.2.2.2.2
     refine bitsFrom_of_eq_on ?_ hstB
     intro i hi
-    have hge : 25 ≤ uniformAddrNat N + φ.clauses.length + 1 + i := by
-      have := uniformAddrNat_ge_25 N; omega
-    exact (uniformFreshFromMaxProg_frame σx (by simp [uctFreshReg]; omega)).trans
-      (uniformEmitAuxInitProg_frame σst (by simp [uctPosPolReg]; omega)
-        (by simp [uctNegPolReg]; omega))
+    have hge : uctRegTop ≤ uniformAddrNat N + φ.clauses.length + 1 + i := by
+      have := uctRegTop_le_uniformAddrNat N; omega
+    have hlt := uctDecodeRegs_lt_uctRegTop
+    have hltE := uctEmitRegs_lt_uctRegTop
+    exact (uniformFreshFromMaxProg_frame σx (by omega)).trans
+      (uniformEmitAuxInitProg_frame σst (by omega) (by omega))
 
 lemma uniform_producer_cnfEmitRel (φ : CNF) :
     let bits := encodeCNF φ

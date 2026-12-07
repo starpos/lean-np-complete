@@ -217,7 +217,7 @@ lemma programBoundedIn_uniform_second_pass_startup_of_pre_startup
       (uniform_layout_start_lt_M N)
   have hnumI : σi uctFreshReg = (toThreeCNF φ).numVars := by
     have hr := hrew.2.2.2 uctFreshReg (by decide) (by decide) (by decide)
-    have hM25 : 25 ≤ uniformMNat N := uniformMNat_ge_25 N
+    have hM25 : 25 ≤ uniformMNat N := uctRegTop_le_uniformMNat N
     have hi := ctlAssign_eval_diff uctCurJ uniformStartE σr uctFreshReg (by
       rw [h0r]
       simp only [uctFreshReg, uctCurJ]
@@ -225,7 +225,7 @@ lemma programBoundedIn_uniform_second_pass_startup_of_pre_startup
     exact hi.trans (hr.trans hpre.fresh)
   have hcountI : σi uctCountReg = (toThreeCNF φ).clauses.length := by
     have hr := hrew.2.2.2 uctCountReg (by decide) (by decide) (by decide)
-    have hM25 : 25 ≤ uniformMNat N := uniformMNat_ge_25 N
+    have hM25 : 25 ≤ uniformMNat N := uctRegTop_le_uniformMNat N
     have hi := ctlAssign_eval_diff uctCurJ uniformStartE σr uctCountReg (by
       rw [h0r]
       simp only [uctCountReg, uctCurJ]

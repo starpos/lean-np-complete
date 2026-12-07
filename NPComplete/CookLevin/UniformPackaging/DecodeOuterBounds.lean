@@ -398,7 +398,7 @@ lemma programBoundedIn_decodeCNFProgramAtSeen_of_input_global_bounds
     1 ≤ B ∧ 25 ≤ B ∧ 25 ≤ uniformAddrNat N + N ∧
       uniformAddrNat N + N + N + 1 + N * (N + 1) + 1 + N ≤ B := by
   have h25 := uniformEmitDispatchEnvelope_ge_25 N
-  have hC := uniformAddrNat_ge_25 N
+  have hC : 25 ≤ uniformAddrNat N := uctRegTop_le_uniformAddrNat N
   refine ⟨by omega, by omega, by omega, ?_⟩
   simp [uniformEmitDispatchEnvelope, writerAppendRawSixBound,
     writerAppendRawThreeBound, writerAppendRawStepBound, uniformEmitSyntaxEnvelope,
@@ -478,7 +478,8 @@ lemma programBoundedIn_decodeCNFProgramAtSeen_of_input_init_zero
       ((uniformCursorInitProg uctCursorReg uctInputBaseReg).eval
         (uniformRelocateProg.eval (bitInputStore bits)))) :
     CellsZeroFrom (uniformAddrNat bits.length + bits.length) σ0 := by
-  have hC := uniformAddrNat_ge_25 bits.length
+  have hCtop := uctRegTop_le_uniformAddrNat bits.length
+  have hC : 25 ≤ uniformAddrNat bits.length := uctRegTop_le_uniformAddrNat bits.length
   have hzeroI : CellsZeroFrom (uniformAddrNat bits.length + bits.length) (bitInputStore bits) :=
     fun i hi => bitInputStore_eq_zero_of_ge_inputEnd bits i (by omega)
   have hzeroR : CellsZeroFrom (uniformAddrNat bits.length + bits.length)
@@ -688,7 +689,8 @@ lemma programBoundedIn_decodeCNFProgramAtSeen_of_input
     simpa using encodeCNF_scan_bounds φ
   have houterLe : (φ.clauses.map (fun c => c.lits)).length + 1 ≤ (encodeCNF φ).length := by
     simpa using encodeCNF_length_ge_clauseCount φ
-  have hC25 := uniformAddrNat_ge_25 (encodeCNF φ).length
+  have hC25 : 25 ≤ uniformAddrNat (encodeCNF φ).length :=
+    uctRegTop_le_uniformAddrNat (encodeCNF φ).length
   obtain ⟨σpre, hpre⟩ : ∃ σpre : Store, σpre = (Program.assign uctOuterReg (.const 0)).eval
       ((Program.assign uctDoneReg (.const 0)).eval σ0) := ⟨_, rfl⟩
   obtain ⟨hσpre, hpreBound, hσpreBound⟩ :=

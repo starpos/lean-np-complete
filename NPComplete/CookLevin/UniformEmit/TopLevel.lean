@@ -36,6 +36,13 @@ def uctCarryValReg : ℕ := 20
 def uctOutBaseReg : ℕ := 21
 def uctOutLenReg : ℕ := 22
 def uctSavedBoundReg : ℕ := 23
+
+lemma uctEmitRegs_lt_uctRegTop :
+    uctPol2Reg < uctRegTop ∧ uctVar2Reg < uctRegTop ∧ uctPol3Reg < uctRegTop ∧
+    uctVar3Reg < uctRegTop ∧ uctPosPolReg < uctRegTop ∧ uctNegPolReg < uctRegTop ∧
+    uctCarryPolReg < uctRegTop ∧ uctCarryValReg < uctRegTop ∧ uctOutBaseReg < uctRegTop ∧
+    uctOutLenReg < uctRegTop ∧ uctSavedBoundReg < uctRegTop := by
+  decide
 def uctCurJ : ℕ := 1
 def uctTmpJ : ℕ := 2
 
@@ -115,7 +122,7 @@ register lands in the gap, so this reservation absorbs scratch-list growth witho
 changing the frame below. -/
 def uniformEmitScratchResetReserved : Set ℕ :=
   {x | x ∈ uniformEmitScratchRegs ∨ x = uctPosPolReg ∨ x = uctNegPolReg ∨
-    x ∈ Set.Ico 25 uniformStartNat}
+    x ∈ Set.Ico uctRegTop uniformStartNat}
 
 instance (x : ℕ) : Decidable (x ∈ uniformEmitScratchResetReserved) := by
   unfold uniformEmitScratchResetReserved
@@ -125,9 +132,9 @@ lemma uniformEmitScratchResetProg_avoids_reserved :
     uniformEmitScratchResetProg.Avoids (· ∉ uniformEmitScratchResetReserved) := by
   have hcert : uniformEmitScratchResetProg.Avoids
       (fun x : ℕ => x ∉ uniformEmitScratchRegs ∧ x ≠ uctPosPolReg ∧ x ≠ uctNegPolReg ∧
-        ¬ (25 ≤ x ∧ x < uniformStartNat)) := by decide +kernel
+        ¬ (uctRegTop ≤ x ∧ x < uniformStartNat)) := by decide +kernel
   have hpred : (fun x : ℕ => x ∉ uniformEmitScratchRegs ∧ x ≠ uctPosPolReg ∧
-      x ≠ uctNegPolReg ∧ ¬ (25 ≤ x ∧ x < uniformStartNat)) =
+      x ≠ uctNegPolReg ∧ ¬ (uctRegTop ≤ x ∧ x < uniformStartNat)) =
       (· ∉ uniformEmitScratchResetReserved) := by
     funext x
     simp [uniformEmitScratchResetReserved, Set.mem_Ico]

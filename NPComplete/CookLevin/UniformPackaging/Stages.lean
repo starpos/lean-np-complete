@@ -80,7 +80,7 @@ namespace UniformProducerRole
 end UniformProducerRole
 
 /-- The placement used by the standard instantiation. -/
-@[stage_layout] def uniformStdReg : UniformProducerRole → Fin 25
+@[stage_layout] def uniformStdReg : UniformProducerRole → Fin uctRegTop
   | .bound => ⟨uctBoundReg, by decide⟩
   | .cursor => ⟨uctCursorReg, by decide⟩
   | .pol => ⟨uctPolReg, by decide⟩
@@ -110,9 +110,9 @@ end UniformProducerRole
 @[stage_layout] lemma uniformStdReg_injective : Function.Injective uniformStdReg :=
   RegLayout.pairwise_ne_injective UniformProducerRole.mem_list (by decide)
 
-@[stage_layout] def uniformStdLayout : RegLayout UniformProducerRole := ⟨25, ⟨uniformStdReg, uniformStdReg_injective⟩⟩
+@[stage_layout] def uniformStdLayout : RegLayout UniformProducerRole := ⟨uctRegTop, ⟨uniformStdReg, uniformStdReg_injective⟩⟩
 
-@[stage_layout] lemma uniformStdLayout_top : uniformStdLayout.top = 25 := rfl
+@[stage_layout] lemma uniformStdLayout_top : uniformStdLayout.top = uctRegTop := rfl
 
 @[stage_layout] lemma uniformStdLayout_reg_bound : uniformStdLayout.reg .bound = uctBoundReg := rfl
 @[stage_layout] lemma uniformStdLayout_reg_cursor : uniformStdLayout.reg .cursor = uctCursorReg := rfl
@@ -165,12 +165,12 @@ canonical polarity pair, and the free gap below the input window. -/
       uniformEmitScratchResetReserved := by
   have himg : ((uniformEmitScratchResetFoot uniformStdLayout).regs.image
       uniformStdLayout.reg : Finset ℕ) =
-      (uniformEmitScratchRegs.toFinset ∪ {uctPosPolReg, uctNegPolReg}).filter (· < 25) := by
+      (uniformEmitScratchRegs.toFinset ∪ {uctPosPolReg, uctNegPolReg}).filter (· < uctRegTop) := by
     decide
   ext r
   have hregs : (∃ role ∈ (uniformEmitScratchResetFoot uniformStdLayout).regs,
       uniformStdLayout.reg role = r) ↔
-      (r ∈ uniformEmitScratchRegs ∨ r = uctPosPolReg ∨ r = uctNegPolReg) ∧ r < 25 := by
+      (r ∈ uniformEmitScratchRegs ∨ r = uctPosPolReg ∨ r = uctNegPolReg) ∧ r < uctRegTop := by
     rw [← Finset.mem_image, himg]
     simp [Finset.mem_filter, List.mem_toFinset, Finset.mem_insert]
     intro _
@@ -180,12 +180,12 @@ canonical polarity pair, and the free gap below the input window. -/
         (fun h' => h'.elim Or.inl (fun e => Or.inr (Or.inl e)))⟩
   rw [RegLayout.Foot.mem_denote, hregs]
   have hgap : r ∈ (uniformEmitScratchResetFoot uniformStdLayout).mem ↔
-      25 ≤ r ∧ r < uniformStartNat := by
+      uctRegTop ≤ r ∧ r < uniformStartNat := by
     simp [uniformEmitScratchResetFoot, uniformStdLayout_top, Set.mem_Ico]
   rw [hgap]
   have hmem_iff : r ∈ uniformEmitScratchResetReserved ↔
       (r ∈ uniformEmitScratchRegs ∨ r = uctPosPolReg ∨ r = uctNegPolReg) ∨
-        (25 ≤ r ∧ r < uniformStartNat) := by
+        (uctRegTop ≤ r ∧ r < uniformStartNat) := by
     simp [uniformEmitScratchResetReserved, or_assoc]
   rw [hmem_iff]
   have hlt : r ∈ uniformEmitScratchRegs → r < uniformStartNat :=
@@ -196,7 +196,7 @@ canonical polarity pair, and the free gap below the input window. -/
     · exact Or.inr hg
   · rintro (ha | hg)
     · rcases ha with hm | heq | heq
-      · by_cases h : r < 25
+      · by_cases h : r < uctRegTop
         · exact Or.inl ⟨Or.inl hm, h⟩
         · exact Or.inr ⟨by omega, hlt hm⟩
       · subst heq
@@ -226,20 +226,15 @@ gap up to the writer ceiling), so an extra scratch register stays inside the con
 /-- The reserved region is exactly the low cells at or below `M + uctTmpJ`. -/
 @[stage_boundary] lemma uniformEmitIterBodyFoot_denote (N : ℕ) :
     (uniformEmitIterBodyFoot uniformStdLayout N).denote = Set.Iic (uniformMNat N + uctTmpJ) := by
-  have hceil : 25 ≤ uniformMNat N + uctTmpJ := by
-    simp [uniformMNat, uniformStartNat, uniformSlackNat, relocateControlGap, uctTmpJ]
-    omega
-  have hex : ∀ r, r < 25 → ∃ role, uniformStdLayout.reg role = r := by
+  have hceil : uctRegTop ≤ uniformMNat N + uctTmpJ :=
+    (uctRegTop_le_uniformMNat N).trans (Nat.le_add_right _ _)
+  have hsurj : ∀ r : Fin uctRegTop, ∃ role ∈ UniformProducerRole.list,
+      uniformStdReg role = r := by
+    decide
+  have hex : ∀ r, r < uctRegTop → ∃ role, uniformStdLayout.reg role = r := by
     intro r hr
-    interval_cases r
-    all_goals first
-      | exact ⟨.bound, rfl⟩ | exact ⟨.cursor, rfl⟩ | exact ⟨.pol, rfl⟩ | exact ⟨.var, rfl⟩
-      | exact ⟨.done, rfl⟩ | exact ⟨.outer, rfl⟩ | exact ⟨.remaining, rfl⟩ | exact ⟨.max, rfl⟩
-      | exact ⟨.length, rfl⟩ | exact ⟨.fresh, rfl⟩ | exact ⟨.count, rfl⟩ | exact ⟨.tmp, rfl⟩
-      | exact ⟨.inputBase, rfl⟩ | exact ⟨.pol2, rfl⟩ | exact ⟨.var2, rfl⟩ | exact ⟨.pol3, rfl⟩
-      | exact ⟨.var3, rfl⟩ | exact ⟨.posPol, rfl⟩ | exact ⟨.negPol, rfl⟩
-      | exact ⟨.carryPol, rfl⟩ | exact ⟨.carryVal, rfl⟩ | exact ⟨.outBase, rfl⟩
-      | exact ⟨.outLen, rfl⟩ | exact ⟨.savedBound, rfl⟩ | exact ⟨.seen, rfl⟩
+    obtain ⟨role, _, he⟩ := hsurj ⟨r, hr⟩
+    exact ⟨role, congrArg Fin.val he⟩
   ext r
   simp only [uniformEmitIterBodyFoot, RegLayout.Foot.mem_denote, Set.mem_Ico, Set.mem_Iic]
   constructor
@@ -250,7 +245,7 @@ gap up to the writer ceiling), so an extra scratch register stays inside the con
       omega
     · omega
   · intro h
-    by_cases hr : r < 25
+    by_cases hr : r < uctRegTop
     · obtain ⟨role, he⟩ := hex r hr
       refine Or.inl ⟨role, ?_, he⟩
       cases role <;> simp [uniformEmitIterBodyRegs]
