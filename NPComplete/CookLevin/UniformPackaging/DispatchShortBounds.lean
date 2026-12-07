@@ -155,16 +155,12 @@ lemma uniform_emit_scratch_reset_state (N : ℕ) (clauses : List Clause) (tail p
     simp only [uniformEmitLongValueEnvelope, uniformEmitTightEnvelope, uniformMNat,
       uniformStartNat, uniformSlackNat, relocateControlGap, uctCurJ]
     omega
-  have hK25 : 25 ≤ uniformEmitLongValueEnvelope N := by
-    simp only [uniformEmitLongValueEnvelope, uniformEmitTightEnvelope, uniformMNat,
-      uniformStartNat, uniformSlackNat, relocateControlGap, uctCurJ]
-    omega
   exact ⟨uniformEmitScratchResetProg_cnfEmitRel _ _ _ N N base clauses tail pref addr σ
     hrel, by
       rcases uniformEmitScratchResetProg_persistent_values σ with ⟨_, _, _, _, _, hsaved⟩
       exact hsaved.trans hb,
     storeValuesLe_uniformEmitScratchResetProg _ σ hK1
-      (fun i => (hσ i).trans (uniformEmitTightEnvelope_le_long_value_envelope N)) hK25⟩
+      (fun i => (hσ i).trans (uniformEmitTightEnvelope_le_long_value_envelope N))⟩
 
 /-! The state right after the length decode: a preparation state whose parser
     cells are pinned by the input window, and whose store stays inside the long
@@ -270,7 +266,7 @@ lemma uniform_emit_dispatch_base_facts (N base outer addr : ℕ)
     (hprep : EmitClausePrepState (uniformMNat N) uctCurJ uctTmpJ uniformStartNat
       uctCursorReg uctPolReg uctVarReg uctDoneReg uctLengthReg uctOuterReg
       uctFreshReg uctPosPolReg uctNegPolReg N base outer addr ls rest pref σr σdec)
-    {K : ℕ} (hK25 : 25 ≤ K) (hMK : uniformMNat N + uctTmpJ ≤ K) :
+    {K : ℕ} (hKtop : uctRegTop ≤ K) (hMK : uniformMNat N + uctTmpJ ≤ K) :
     σdec 0 = uniformMNat N ∧
     σdec (uniformMNat N + uctCurJ) ≠ 0 ∧
     (uniformMNat N + uctCurJ ≤ K ∧ uniformMNat N + uctTmpJ ≤ K ∧ uctCurJ ≤ K ∧
@@ -293,19 +289,17 @@ lemma uniform_emit_dispatch_base_facts (N base outer addr : ℕ)
       uctPol3Reg ≤ K ∧ uctVar3Reg ≤ K ∧ uctPosPolReg ≤ K ∧ uctNegPolReg ≤ K ∧
       uctCarryPolReg ≤ K ∧ uctCarryValReg ≤ K ∧ uctFreshReg ≤ K ∧
       uctSavedBoundReg ≤ K) := by
-    simp only [uctCursorReg, uctPolReg, uctVarReg, uctDoneReg, uctLengthReg,
-      uctRemainingReg, uctPol2Reg, uctVar2Reg, uctPol3Reg, uctVar3Reg,
-      uctPosPolReg, uctNegPolReg, uctCarryPolReg, uctCarryValReg, uctFreshReg,
-      uctSavedBoundReg]
+    have hlt := uctDecodeRegs_lt_uctRegTop
+    have hltE := uctEmitRegs_lt_uctRegTop
     exact ⟨by omega, by omega, by omega, by omega, by omega, by omega, by omega,
       by omega, by omega, by omega, by omega, by omega, by omega, by omega,
       by omega, by omega⟩
   exact ⟨hprep.writer.root, hq0, hstatic, hidx⟩
 
-lemma uniform_emit_dispatch_writer_cell_ne (N r : ℕ) (hr : r ≤ 24) :
+lemma uniform_emit_dispatch_writer_cell_ne (N r : ℕ) (hr : r < uctRegTop) :
     r ≠ uniformMNat N + uctCurJ ∧ r ≠ uniformMNat N + uctTmpJ := by
-  simp only [uniformMNat, uniformStartNat, uniformSlackNat, relocateControlGap,
-    uctCurJ, uctTmpJ]
+  have hM := uctRegTop_le_uniformMNat N
+  simp only [uctCurJ, uctTmpJ]
   omega
 
 /-! Shared envelopes and register facts for the short dispatch branches. -/
@@ -346,16 +340,15 @@ lemma uniformEmitDispatchPrologue_of_prep
       uctFreshReg uctPosPolReg uctNegPolReg N base outer addr ls rest pref σr σdec)
     (hstore : StoreValuesLe (uniformEmitLongValueEnvelope N) σdec) :
     UniformEmitDispatchPrologue N σdec := by
-  have hK25 : 25 ≤ uniformEmitLongValueEnvelope N := by
-    simp only [uniformEmitLongValueEnvelope, uniformEmitTightEnvelope]
-    omega
+  have hKtop : uctRegTop ≤ uniformEmitLongValueEnvelope N :=
+    uctRegTop_le_uniformEmitLongValueEnvelope N
   have hMK : uniformMNat N + uctTmpJ ≤ uniformEmitLongValueEnvelope N := by
     have habove := uniform_layout_inputAbove N
     have hend := uniform_split_tail_input_end_le_tight N
     have htl := uniformEmitTightEnvelope_le_long_value_envelope N
     omega
   obtain ⟨hroot, hq0, hstatic, hidx⟩ :=
-    uniform_emit_dispatch_base_facts N base outer addr ls rest pref σr σdec hprep hK25 hMK
+    uniform_emit_dispatch_base_facts N base outer addr ls rest pref σr σdec hprep hKtop hMK
   have hKS : uniformEmitLongValueEnvelope N ≤ uniformEmitSyntaxEnvelope N :=
     uniformEmitLongValueEnvelope_le_syntax_envelope N
   have hSD : uniformEmitSyntaxEnvelope N ≤ uniformEmitDispatchEnvelope N :=
@@ -443,10 +436,8 @@ lemma programBoundedIn_uniform_emit_dispatch_one_branch
       omega
     omega
   have hK1 : 1 ≤ uniformEmitLongValueEnvelope N := by
-    have hK25 : 25 ≤ uniformEmitLongValueEnvelope N := by
-      simp only [uniformEmitLongValueEnvelope, uniformEmitTightEnvelope, uniformMNat,
-        uniformStartNat, uniformSlackNat, relocateControlGap, uctCurJ]
-      omega
+    have hKtop := uctRegTop_le_uniformEmitLongValueEnvelope N
+    have hpos := uctRegTop_pos
     omega
   have hidxLong : uctCursorReg ≤ uniformEmitLongValueEnvelope N ∧
       uctPolReg ≤ uniformEmitLongValueEnvelope N ∧ uctVarReg ≤ uniformEmitLongValueEnvelope N ∧
@@ -653,12 +644,12 @@ lemma programBoundedIn_uniform_emit_dispatch_zero_branch
     saved bound, the root cell and the live writer cursor cell. -/
 lemma programBoundedIn_uniform_emit_dispatch_three_branch_decode_step
     (N K B polReg varReg : ℕ) (τ : Store)
-    (hlow : polReg ≤ 24 ∧ varReg ≤ 24)
+    (hlow : polReg < uctRegTop ∧ varReg < uctRegTop)
     (hdist : uctCursorReg ≠ polReg ∧ uctCursorReg ≠ varReg ∧ uctCursorReg ≠ uctDoneReg ∧
       varReg ≠ uctDoneReg ∧ uctSavedBoundReg ≠ uctCursorReg ∧ uctSavedBoundReg ≠ polReg ∧
       uctSavedBoundReg ≠ varReg ∧ uctSavedBoundReg ≠ uctDoneReg)
     (hzero : uctCursorReg ≠ 0 ∧ polReg ≠ 0 ∧ varReg ≠ 0 ∧ uctDoneReg ≠ 0)
-    (hK25 : 25 ≤ K) (hσ : StoreValuesLe K τ) (hsaved : τ uctSavedBoundReg = N)
+    (hKtop : uctRegTop ≤ K) (hσ : StoreValuesLe K τ) (hsaved : τ uctSavedBoundReg = N)
     (hcursor : τ uctCursorReg + 1 + N ≤ B) (hKB : K ≤ B)
     (hq : τ (uniformMNat N + uctCurJ) ≠ 0) :
     ProgramBoundedIn B τ
@@ -676,7 +667,8 @@ lemma programBoundedIn_uniform_emit_dispatch_three_branch_decode_step
         uctSavedBoundReg).eval τ (uniformMNat N + uctCurJ) ≠ 0 := by
   have hidx : uctCursorReg ≤ K ∧ polReg ≤ K ∧ varReg ≤ K ∧ uctDoneReg ≤ K ∧
       uctSavedBoundReg ≤ K := by
-    simp only [uctCursorReg, uctDoneReg, uctSavedBoundReg]
+    have hlt := uctDecodeRegs_lt_uctRegTop
+    have hltE := uctEmitRegs_lt_uctRegTop
     omega
   have hsyn := programBoundedIn_decodeLiteralValueProgramAt_syntax_bounds K B uctCursorReg
     polReg varReg uctDoneReg uctSavedBoundReg τ hidx hdist hzero hσ
@@ -728,17 +720,15 @@ lemma programBoundedIn_uniform_emit_dispatch_two_branch_decodes
       writerAppendRawStepBound, uniformEmitLongValueEnvelope, uniformEmitTightEnvelope,
       uniformMNat, uniformStartNat, uniformSlackNat]
     omega
-  have hK25 : 25 ≤ uniformEmitLongValueEnvelope N := by
-    simp only [uniformEmitLongValueEnvelope, uniformEmitTightEnvelope, uniformMNat,
-      uniformStartNat, uniformSlackNat, relocateControlGap, uctCurJ]
-    omega
+  have hKtop : uctRegTop ≤ uniformEmitLongValueEnvelope N :=
+    uctRegTop_le_uniformEmitLongValueEnvelope N
   have hc := hstore uctCursorReg
   have hd1 := programBoundedIn_uniform_emit_dispatch_three_branch_decode_step N
     (uniformEmitLongValueEnvelope N) (uniformEmitSyntaxEnvelope N) uctPolReg uctVarReg σ
-    (by decide) (by decide) (by decide) hK25 hstore hsaved (by omega) hKS hq
+    (by decide) (by decide) (by decide) hKtop hstore hsaved (by omega) hKS hq
   have hd2 := programBoundedIn_uniform_emit_dispatch_three_branch_decode_step N
     (uniformEmitSyntaxEnvelope N) (uniformEmitSyntaxEnvelope N) uctPol2Reg uctVar2Reg _
-    (by decide) (by decide) (by decide) (hK25.trans hKS) hd1.2.1 hd1.2.2.2.2.1 (by omega)
+    (by decide) (by decide) (by decide) (hKtop.trans hKS) hd1.2.1 hd1.2.2.2.2.1 (by omega)
     le_rfl hd1.2.2.2.2.2
   refine ⟨⟨programBoundedIn_of_le hSD hd1.1, programBoundedIn_of_le hSD hd2.1⟩, ?_⟩
   simp only [eval_seq]
@@ -858,21 +848,19 @@ lemma programBoundedIn_uniform_emit_dispatch_three_branch_decodes
       writerAppendRawStepBound, uniformEmitLongValueEnvelope, uniformEmitTightEnvelope,
       uniformMNat, uniformStartNat, uniformSlackNat]
     omega
-  have hK25 : 25 ≤ uniformEmitLongValueEnvelope N := by
-    simp only [uniformEmitLongValueEnvelope, uniformEmitTightEnvelope, uniformMNat,
-      uniformStartNat, uniformSlackNat, relocateControlGap, uctCurJ]
-    omega
+  have hKtop : uctRegTop ≤ uniformEmitLongValueEnvelope N :=
+    uctRegTop_le_uniformEmitLongValueEnvelope N
   have hc := hstore uctCursorReg
   have hd1 := programBoundedIn_uniform_emit_dispatch_three_branch_decode_step N
     (uniformEmitLongValueEnvelope N) (uniformEmitSyntaxEnvelope N) uctPolReg uctVarReg σ
-    (by decide) (by decide) (by decide) hK25 hstore hsaved (by omega) hKS hq
+    (by decide) (by decide) (by decide) hKtop hstore hsaved (by omega) hKS hq
   have hd2 := programBoundedIn_uniform_emit_dispatch_three_branch_decode_step N
     (uniformEmitSyntaxEnvelope N) (uniformEmitSyntaxEnvelope N) uctPol2Reg uctVar2Reg _
-    (by decide) (by decide) (by decide) (hK25.trans hKS) hd1.2.1 hd1.2.2.2.2.1 (by omega)
+    (by decide) (by decide) (by decide) (hKtop.trans hKS) hd1.2.1 hd1.2.2.2.2.1 (by omega)
     le_rfl hd1.2.2.2.2.2
   have hd3 := programBoundedIn_uniform_emit_dispatch_three_branch_decode_step N
     (uniformEmitSyntaxEnvelope N) (uniformEmitSyntaxEnvelope N) uctPol3Reg uctVar3Reg _
-    (by decide) (by decide) (by decide) (hK25.trans hKS) hd2.2.1 hd2.2.2.2.2.1 (by omega)
+    (by decide) (by decide) (by decide) (hKtop.trans hKS) hd2.2.1 hd2.2.2.2.2.1 (by omega)
     le_rfl hd2.2.2.2.2.2
   refine ⟨⟨programBoundedIn_of_le hSD hd1.1, programBoundedIn_of_le hSD hd2.1,
     programBoundedIn_of_le hSD hd3.1⟩, ?_⟩

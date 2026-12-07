@@ -154,6 +154,17 @@ lemma uniform_producer_input_end_window (φ : CNF) :
   rw [hflat]
   omega
 
+lemma uctRegTop_le_uniformEmitTightEnvelope (N : ℕ) :
+    uctRegTop ≤ uniformEmitTightEnvelope N := by
+  have h := uctRegTop_le_uniformMNat N
+  simp only [uniformEmitTightEnvelope]
+  omega
+
+lemma uctRegTop_le_uniformEmitLongValueEnvelope (N : ℕ) :
+    uctRegTop ≤ uniformEmitLongValueEnvelope N :=
+  (uctRegTop_le_uniformEmitTightEnvelope N).trans
+    (uniformEmitTightEnvelope_le_long_value_envelope N)
+
 lemma uniformEmitTightEnvelope_le_syntax_envelope (N : ℕ) :
     uniformEmitTightEnvelope N ≤ uniformEmitSyntaxEnvelope N := by
   exact (uniformEmitTightEnvelope_le_long_value_envelope N).trans

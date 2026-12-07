@@ -324,10 +324,11 @@ lemma OuterEmitAccounting.clause_input_cells_le_one
       omega
     · simp [uniformStartNat, relocateControlGap] at hgap
       omega
-  have hshift : 25 ≤ shift := by
+  have hshift : uctRegTop ≤ shift := by
     have hs0 : uniformStartNat ≤ addr := hrel.start_at_input
-    simp only [uniformStartNat, relocateControlGap] at hs0 ⊢
+    have htop := uctRegTop_le_uniformStartNat
     omega
+  have hlt := uctDecodeRegs_lt_uctRegTop
   have hbitsR : BitsFrom (uniformEmitScratchResetProg.eval σ) shift bits := by
     apply bitsFrom_of_eq_on (hb := hbits)
     intro j hj
@@ -370,9 +371,9 @@ lemma OuterEmitAccounting.clause_input_cells_le_one
         (uniformEmitScratchResetProg.eval σ)) shift bits := by
     apply bitsFrom_of_eq_on (hb := hbitsR)
     intro j hj
-    have h1 : shift + j ≠ uctCursorReg := by norm_num [uctCursorReg]; omega
-    have h2 : shift + j ≠ uctLengthReg := by norm_num [uctLengthReg]; omega
-    have h3 : shift + j ≠ uctDoneReg := by norm_num [uctDoneReg]; omega
+    have h1 : shift + j ≠ uctCursorReg := by omega
+    have h2 : shift + j ≠ uctLengthReg := by omega
+    have h3 : shift + j ≠ uctDoneReg := by omega
     exact decodeNatProgramAt_frame uctCursorReg uctLengthReg uctDoneReg uctSavedBoundReg
       (shift + j) (uniformEmitScratchResetProg.eval σ) h1 h2 h3
   intro i hi hupper
@@ -429,49 +430,47 @@ lemma uniformEmitIterBody_gap_values_le
       uctCarryPolReg uctCarryValReg uctFreshReg uctOuterReg N N base
       (c :: cs) tail pref addr σ)
     (hb : σ uctSavedBoundReg = N) (hK1 : 1 ≤ K) (hσ : StoreValuesLe K σ) :
-    ∀ g, 25 ≤ g → g < uniformStartNat → τ g ≤ K := by
-  intro g hg25 hgtop
+    ∀ g, uctRegTop ≤ g → g < uniformStartNat → τ g ≤ K := by
+  intro g hgtop' hgtop
   rw [← hτ]
   have heq : uniformEmitIterBody.eval σ =
       uniformEmitScratchResetProg.eval
         (uniformEmitIterCoreBody.eval (uniformEmitScratchResetProg.eval σ)) := by
     simp [uniformEmitIterBody, eval_seq]
   rw [heq]
-  have h1 : ValuesLeOn K (Set.Ico 25 uniformStartNat) (uniformEmitScratchResetProg.eval σ) :=
-    valuesLeOn_uniformEmitScratchResetProg K σ (Set.Ico 25 uniformStartNat) hK1
+  have h1 : ValuesLeOn K (Set.Ico uctRegTop uniformStartNat) (uniformEmitScratchResetProg.eval σ) :=
+    valuesLeOn_uniformEmitScratchResetProg K σ (Set.Ico uctRegTop uniformStartNat) hK1
       (valuesLeOn_of_storeValuesLe hσ)
   have hrelr := uniformEmitScratchResetProg_cnfEmitRel
     (uniformMNat N) uctCurJ uctTmpJ N N base (c :: cs) tail pref addr σ hrel
   have hbr : uniformEmitScratchResetProg.eval σ uctSavedBoundReg = N :=
     (uniformEmitScratchResetProg_frame σ (r := uctSavedBoundReg) (by decide)).trans hb
-  have hcore : ∀ a, 25 ≤ a → a < uniformStartNat →
+  have hcore : ∀ a, uctRegTop ≤ a → a < uniformStartNat →
       uniformEmitIterCoreBody.eval (uniformEmitScratchResetProg.eval σ) a =
         uniformEmitScratchResetProg.eval σ a := by
-    intro a ha25 hatop
+    intro a hatop' hatop
     have hnot : ¬ LongClauseLowWriteSet uctCursorReg uctPolReg uctVarReg uctDoneReg
         uctRemainingReg uctPol2Reg uctVar2Reg uctPol3Reg uctVar3Reg uctCarryPolReg
         uctCarryValReg uctPosPolReg uctFreshReg uctLengthReg uctOuterReg uctNegPolReg a := by
+      have hlt := uctDecodeRegs_lt_uctRegTop
+      have hltE := uctEmitRegs_lt_uctRegTop
       intro h
-      simp [LongClauseLowWriteSet, uctCursorReg, uctPolReg, uctVarReg, uctDoneReg,
-        uctRemainingReg, uctPol2Reg, uctVar2Reg, uctPol3Reg, uctVar3Reg, uctCarryPolReg,
-        uctCarryValReg, uctPosPolReg, uctFreshReg, uctLengthReg, uctOuterReg,
-        uctNegPolReg] at h
-      rcases h with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
-      all_goals omega
+      simp only [LongClauseLowWriteSet] at h
+      omega
     exact uniformEmitIterCoreBody_low_frame_of_rel N c cs tail pref addr base
       (uniformEmitScratchResetProg.eval σ) hrelr hbr a hatop hnot
-  have h2 : ValuesLeOn K (Set.Ico 25 uniformStartNat)
+  have h2 : ValuesLeOn K (Set.Ico uctRegTop uniformStartNat)
       (uniformEmitIterCoreBody.eval (uniformEmitScratchResetProg.eval σ)) := by
     intro a ha
     rw [hcore a ha.1 ha.2]
     exact h1 a ha
-  have hfin : ValuesLeOn K (Set.Ico 25 uniformStartNat)
+  have hfin : ValuesLeOn K (Set.Ico uctRegTop uniformStartNat)
       (uniformEmitScratchResetProg.eval
         (uniformEmitIterCoreBody.eval (uniformEmitScratchResetProg.eval σ))) :=
     valuesLeOn_uniformEmitScratchResetProg K
       (uniformEmitIterCoreBody.eval (uniformEmitScratchResetProg.eval σ))
-      (Set.Ico 25 uniformStartNat) hK1 h2
-  exact valuesLeOn_le hfin (Set.mem_Ico.mpr ⟨hg25, hgtop⟩)
+      (Set.Ico uctRegTop uniformStartNat) hK1 h2
+  exact valuesLeOn_le hfin (Set.mem_Ico.mpr ⟨hgtop', hgtop⟩)
 
 /-- Under the relation, accounting, store-bound, and frame hypotheses, one
 outer-loop body step preserves the tight store-value bound. -/

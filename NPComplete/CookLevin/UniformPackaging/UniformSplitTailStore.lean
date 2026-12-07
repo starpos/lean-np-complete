@@ -37,10 +37,8 @@ lemma programBoundedIn_uniform_emit_decode_of_rel
       (decodeNatProgramAt uctCursorReg uctLengthReg uctDoneReg uctSavedBoundReg) := by
   let K := uniformEmitTightEnvelope N
   let B := uniformEmitSyntaxEnvelope N
-  have hK25 : 25 ≤ K := by
-    simp [K, uniformEmitTightEnvelope, uniformMNat, uniformStartNat,
-      uniformSlackNat, relocateControlGap]
-  have hK1 : 1 ≤ K := by omega
+  have hKtop : uctRegTop ≤ K := uctRegTop_le_uniformEmitTightEnvelope N
+  have hK1 : 1 ≤ K := by have := uctRegTop_pos; omega
   have hN : N ≤ K := by
     simp [K, uniformEmitTightEnvelope, uniformMNat, uniformStartNat,
       uniformSlackNat, relocateControlGap]
@@ -53,7 +51,6 @@ lemma programBoundedIn_uniform_emit_decode_of_rel
   have hσB : StoreValuesLe B σ := fun i => (hσ i).trans hKB
   have hσr : StoreValuesLe B (uniformEmitScratchResetProg.eval σ) := by
     exact storeValuesLe_uniformEmitScratchResetProg B σ (by omega) hσB
-      (hK25.trans hKB)
   have hbr : (uniformEmitScratchResetProg.eval σ) uctSavedBoundReg = N := by
     rcases uniformEmitScratchResetProg_persistent_values σ with
       ⟨_, _, _, _, _, hsaved⟩

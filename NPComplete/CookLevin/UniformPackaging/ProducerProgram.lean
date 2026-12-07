@@ -363,7 +363,7 @@ lemma programBoundedIn_decodeClauseWithLengthProgramAt_of_invariants
 lemma programBoundedIn_decodeClauseWithLengthProgramAt_of_input_prefix
     (B N addr : ℕ) (ls : List NPComplete.SAT.Literal)
     (tail : Bits) (τ : Store)
-    (hB1 : 1 ≤ B) (hB25 : 25 ≤ B) (ha : 25 ≤ addr)
+    (hB1 : 1 ≤ B) (hBtop : uctRegTop ≤ B) (ha : uctRegTop ≤ addr)
     (hσ : StoreValuesLe B τ)
     (hcursor : τ uctCursorReg = addr) (hbound : τ uctBoundReg = N)
     (hls : ls.length + 1 ≤ N)
@@ -376,13 +376,14 @@ lemma programBoundedIn_decodeClauseWithLengthProgramAt_of_input_prefix
           uctLengthReg uctBoundReg) ∧
       StoreValuesLe B σ1 ∧ σ1 uctRemainingReg = ls.length ∧
       σ1 uctCursorReg + ls.length * (σ1 uctBoundReg + 1) + 1 + σ1 uctBoundReg ≤ B := by
+  have hlt := uctDecodeRegs_lt_uctRegTop
   have hprefix : ProgramBoundedIn B τ
       (decodeClauseWithLengthPrefixAt uctCursorReg uctDoneReg uctRemainingReg
         uctLengthReg uctBoundReg) := by
     apply programBoundedIn_decodeClauseWithLengthPrefixAt_of_bounds B uctCursorReg uctDoneReg
       uctRemainingReg uctLengthReg uctBoundReg τ
-      ⟨by simp [uctCursorReg]; omega, by simp [uctDoneReg]; omega,
-        by simp [uctRemainingReg]; omega, by simp [uctLengthReg]; omega,
+      ⟨by omega, by omega,
+        by omega, by omega,
         by simp [uctBoundReg]⟩
       ⟨by decide, by decide, by decide, by decide, by decide, by decide⟩
     rw [hcursor, hbound]
@@ -394,7 +395,7 @@ lemma programBoundedIn_decodeClauseWithLengthProgramAt_of_input_prefix
       uctLengthReg uctBoundReg N τ hbound (by decide) (by decide)
     have hrem := decodeClauseWithLengthPrefix_remaining_eval uctCursorReg uctDoneReg
       uctRemainingReg uctLengthReg N addr ls tail τ (by decide) (by decide) (by decide)
-      (by simp [uctCursorReg, uctDoneReg, uctLengthReg]; omega) hcursor hls hbits
+      (by omega) hcursor hls hbits
     rw [heq]
     exact hrem
   · have hcur := decodeClauseWithLengthPrefixAt_cursor_le uctCursorReg uctDoneReg
@@ -411,7 +412,7 @@ lemma programBoundedIn_decodeClauseWithLengthProgramAt_of_input_prefix
 /-- Every intermediate store of the clause-step loop stays in the envelope, given the
     coarse cursor budget after the length prefix. -/
 lemma programBoundedIn_decodeClauseWithLengthProgramAt_of_input_loop_store
-    (B n : ℕ) (σ1 : Store) (hB1 : 1 ≤ B) (hB25 : 25 ≤ B)
+    (B n : ℕ) (σ1 : Store) (hB1 : 1 ≤ B) (hBtop : uctRegTop ≤ B)
     (hσ1 : StoreValuesLe B σ1) (hrem : σ1 uctRemainingReg = n)
     (hcoarse : σ1 uctCursorReg + n * (σ1 uctBoundReg + 1) + 1 + σ1 uctBoundReg ≤ B) :
     ∀ q ≤ σ1 uctRemainingReg,
@@ -419,11 +420,12 @@ lemma programBoundedIn_decodeClauseWithLengthProgramAt_of_input_loop_store
         (decodeClauseStepAt uctCursorReg uctPolReg uctVarReg uctDoneReg uctRemainingReg
           uctMaxReg uctBoundReg) q σ1) := by
   intro q hq
+  have hlt := uctDecodeRegs_lt_uctRegTop
   exact storeValuesLe_decodeClauseStepAt_loop_of_bounds B uctCursorReg uctPolReg uctVarReg
     uctDoneReg uctRemainingReg uctMaxReg uctBoundReg q n σ1 hB1
-    ⟨by simp [uctCursorReg]; omega, by simp [uctPolReg]; omega,
-      by simp [uctVarReg]; omega, by simp [uctDoneReg]; omega,
-      by simp [uctRemainingReg]; omega, by simp [uctMaxReg]; omega,
+    ⟨by omega, by omega,
+      by omega, by omega,
+      by omega, by omega,
       by simp [uctBoundReg]⟩
     ⟨by decide, by decide, by decide, by decide, by decide, by decide, by decide, by decide⟩
     ⟨by decide, by decide, by decide, by decide⟩ hσ1 hcoarse
@@ -456,7 +458,7 @@ lemma programBoundedIn_decodeClauseWithLengthProgramAt_of_input_loop_budget
     length, from the semantic decoder specification. -/
 lemma programBoundedIn_decodeClauseWithLengthProgramAt_of_input_eval_facts
     (N addr m : ℕ) (ls : List NPComplete.SAT.Literal) (tail : Bits) (τ : Store)
-    (ha : 25 ≤ addr)
+    (ha : uctRegTop ≤ addr)
     (hcursor : τ uctCursorReg = addr) (hmax : τ uctMaxReg = m)
     (hbound : τ uctBoundReg = N)
     (hls : ls.length + 1 ≤ N)
@@ -470,14 +472,14 @@ lemma programBoundedIn_decodeClauseWithLengthProgramAt_of_input_eval_facts
       (decodeClauseWithLengthProgramAt uctCursorReg uctPolReg uctVarReg uctDoneReg
         uctRemainingReg uctMaxReg uctLengthReg uctBoundReg).eval τ uctCountReg =
           τ uctCountReg := by
+  have hlt := uctDecodeRegs_lt_uctRegTop
   have hsem := decodeClauseWithLengthProgramDynamic_eval uctCursorReg uctPolReg uctVarReg
     uctDoneReg uctRemainingReg uctMaxReg uctLengthReg N addr m ls tail τ
     (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
     (by decide) (by decide) (by decide)
     (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
     (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-    (by simp [uctCursorReg, uctPolReg, uctVarReg, uctDoneReg, uctRemainingReg,
-      uctMaxReg, uctLengthReg]; omega)
+    (by omega)
     hcursor hmax hls hvarbound hbits
   have heq := decodeClauseWithLengthProgramAt_eq_dynamic uctCursorReg uctPolReg uctVarReg
     uctDoneReg uctRemainingReg uctMaxReg uctLengthReg uctBoundReg N τ hbound
@@ -492,7 +494,7 @@ lemma programBoundedIn_decodeClauseWithLengthProgramAt_of_input_eval_facts
 lemma programBoundedIn_decodeClauseWithLengthProgramAt_of_input
     (B N addr m : ℕ) (ls : List NPComplete.SAT.Literal)
     (tail : Bits) (τ : Store)
-    (hB1 : 1 ≤ B) (hB25 : 25 ≤ B) (ha : 25 ≤ addr)
+    (hB1 : 1 ≤ B) (hBtop : uctRegTop ≤ B) (ha : uctRegTop ≤ addr)
     (hσ : StoreValuesLe B τ)
     (hcursor : τ uctCursorReg = addr) (hmax : τ uctMaxReg = m)
     (hbound : τ uctBoundReg = N)
@@ -509,21 +511,22 @@ lemma programBoundedIn_decodeClauseWithLengthProgramAt_of_input
       π uctFreshReg = τ uctFreshReg ∧ π uctCountReg = τ uctCountReg := by
   obtain ⟨σ1, hσ1, hprefix, hσ1store, hσ1rem, hσ1coarse⟩ :=
     programBoundedIn_decodeClauseWithLengthProgramAt_of_input_prefix B N addr ls tail τ
-      hB1 hB25 ha hσ hcursor hbound hls hbits hcoarse
+      hB1 hBtop ha hσ hcursor hbound hls hbits hcoarse
   subst hσ1
+  have hlt := uctDecodeRegs_lt_uctRegTop
   have hparser := programBoundedIn_decodeClauseWithLengthProgramAt_of_invariants B
     uctCursorReg uctPolReg uctVarReg uctDoneReg uctRemainingReg uctMaxReg uctLengthReg
     uctBoundReg τ
-    ⟨by simp [uctCursorReg]; omega, by simp [uctPolReg]; omega,
-      by simp [uctVarReg]; omega, by simp [uctDoneReg]; omega,
-      by simp [uctRemainingReg]; omega, by simp [uctMaxReg]; omega,
-      by simp [uctLengthReg]; omega, by simp [uctBoundReg]⟩
+    ⟨by omega, by omega,
+      by omega, by omega,
+      by omega, by omega,
+      by omega, by simp [uctBoundReg]⟩
     ⟨by decide, by decide, by decide, by decide, by decide, by decide, by decide, by decide,
       by decide⟩ hprefix
     (programBoundedIn_decodeClauseWithLengthProgramAt_of_input_loop_budget B ls.length _
       hσ1rem hσ1coarse)
     (programBoundedIn_decodeClauseWithLengthProgramAt_of_input_loop_store B ls.length _
-      hB1 hB25 hσ1store hσ1rem hσ1coarse)
+      hB1 hBtop hσ1store hσ1rem hσ1coarse)
   obtain ⟨hlen, hfresh, hcount⟩ :=
     programBoundedIn_decodeClauseWithLengthProgramAt_of_input_eval_facts N addr m ls tail τ
       ha hcursor hmax hbound hls hvarbound hbits

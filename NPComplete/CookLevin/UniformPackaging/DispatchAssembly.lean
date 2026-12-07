@@ -93,17 +93,15 @@ lemma uniform_emit_dispatch_raw_bounds_of_branches
     three := hthree
     long := hlong }
 
-lemma uniformEmitDispatchEnvelope_ge_25 (N : ℕ) :
-    25 ≤ uniformEmitDispatchEnvelope N := by
-  simp only [uniformEmitDispatchEnvelope, writerAppendRawSixBound,
-    writerAppendRawThreeBound, writerAppendRawStepBound]
-  omega
-
 lemma uniformEmitDispatchEnvelope_ge_uniformStartNat (N : ℕ) :
     uniformStartNat ≤ uniformEmitDispatchEnvelope N := by
   simp only [uniformStartNat, relocateControlGap, uniformEmitDispatchEnvelope,
     writerAppendRawSixBound, writerAppendRawThreeBound, writerAppendRawStepBound]
   omega
+
+lemma uctRegTop_le_uniformEmitDispatchEnvelope (N : ℕ) :
+    uctRegTop ≤ uniformEmitDispatchEnvelope N :=
+  uctRegTop_le_uniformStartNat.trans (uniformEmitDispatchEnvelope_ge_uniformStartNat N)
 
 lemma programBoundedIn_uniformEmitResetProg_of_dispatch_envelope
     (N : ℕ) (σ : Store) :

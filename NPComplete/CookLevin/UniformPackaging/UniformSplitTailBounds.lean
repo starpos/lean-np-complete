@@ -339,7 +339,7 @@ lemma programBoundedIn_splitTailEmitLongClauseSetupAt_raw_bounds
 lemma programBoundedIn_uniform_long_clause_setup_at_raw
     (N K B : ℕ) (σ : Store)
     (hstatic : uniformMNat N + uctCurJ ≤ K ∧ uniformMNat N + uctTmpJ ≤ K)
-    (hregs : 24 ≤ K)
+    (hregs : uctRegTop ≤ K)
     (hσ : StoreValuesLe K σ)
     (hM : σ 0 = uniformMNat N)
     (hb : σ uctSavedBoundReg = N)
@@ -368,17 +368,16 @@ lemma programBoundedIn_uniform_long_clause_setup_at_raw
         uctDoneReg uctRemainingReg uctPol2Reg uctVar2Reg uctPol3Reg uctVar3Reg
         uctCarryPolReg uctCarryValReg uctPosPolReg uctFreshReg uctSavedBoundReg).eval σ
         (uniformMNat N + uctCurJ) ≠ 0 := by
-  have hctrl : ∀ r : ℕ, r ≤ 24 → (r ≠ uniformMNat N + uctCurJ) := by
-    intro r _hr
-    simp only [uniformMNat, uniformStartNat, uniformSlackNat, relocateControlGap, uctCurJ]
+  have hlt := uctDecodeRegs_lt_uctRegTop
+  have hltE := uctEmitRegs_lt_uctRegTop
+  have hctrl : ∀ r : ℕ, r < uctRegTop → (r ≠ uniformMNat N + uctCurJ) := by
+    intro r hr
+    have := uctRegTop_le_uniformMNat N
     omega
   have hidx : uctCursorReg ≤ K ∧ uctPolReg ≤ K ∧ uctVarReg ≤ K ∧ uctDoneReg ≤ K ∧
       uctRemainingReg ≤ K ∧ uctPol2Reg ≤ K ∧ uctVar2Reg ≤ K ∧ uctPol3Reg ≤ K ∧
       uctVar3Reg ≤ K ∧ uctCarryPolReg ≤ K ∧ uctCarryValReg ≤ K ∧ uctPosPolReg ≤ K ∧
       uctFreshReg ≤ K ∧ uctSavedBoundReg ≤ K := by
-    simp only [uctCursorReg, uctPolReg, uctVarReg, uctDoneReg, uctRemainingReg,
-      uctPol2Reg, uctVar2Reg, uctPol3Reg, uctVar3Reg, uctCarryPolReg, uctCarryValReg,
-      uctPosPolReg, uctFreshReg, uctSavedBoundReg]
     omega
   exact programBoundedIn_splitTailEmitLongClauseSetupAt_raw_bounds K B (uniformMNat N)
     uctCurJ uctTmpJ uctCursorReg uctPolReg uctVarReg uctDoneReg uctRemainingReg
@@ -387,13 +386,13 @@ lemma programBoundedIn_uniform_long_clause_setup_at_raw
     (by exact uniform_cur_j_bounds.1) (by exact uniform_cur_j_bounds.2)
     ⟨hstatic.1, hstatic.2, by omega, by omega⟩ hidx
     (by decide) (by decide) (by decide) (by decide)
-    ⟨Ne.symm (hctrl uctCursorReg (by decide)), Ne.symm (hctrl uctPol2Reg (by decide)),
-      Ne.symm (hctrl uctVar2Reg (by decide)), Ne.symm (hctrl uctDoneReg (by decide))⟩
-    ⟨Ne.symm (hctrl uctCursorReg (by decide)), Ne.symm (hctrl uctPol3Reg (by decide)),
-      Ne.symm (hctrl uctVar3Reg (by decide)), Ne.symm (hctrl uctDoneReg (by decide))⟩
+    ⟨Ne.symm (hctrl uctCursorReg (by omega)), Ne.symm (hctrl uctPol2Reg (by omega)),
+      Ne.symm (hctrl uctVar2Reg (by omega)), Ne.symm (hctrl uctDoneReg (by omega))⟩
+    ⟨Ne.symm (hctrl uctCursorReg (by omega)), Ne.symm (hctrl uctPol3Reg (by omega)),
+      Ne.symm (hctrl uctVar3Reg (by omega)), Ne.symm (hctrl uctDoneReg (by omega))⟩
     (by decide) (by decide) (by decide) (by decide)
-    (hctrl uctCarryPolReg (by decide)) (hctrl uctCarryValReg (by decide))
-    (hctrl uctFreshReg (by decide)) (hctrl uctRemainingReg (by decide))
+    (hctrl uctCarryPolReg (by omega)) (hctrl uctCarryValReg (by omega))
+    (hctrl uctFreshReg (by omega)) (hctrl uctRemainingReg (by omega))
     hσ hM hq0
     (by rw [hb]; exact hcursor1)
     (by rw [hb]; exact hcursor2)
@@ -441,8 +440,7 @@ lemma uniform_splitTailEmitLongClauseSetupAt_syntax
   exact programBoundedIn_uniform_long_clause_setup_at_raw N (uniformEmitLongValueEnvelope N)
     (uniformEmitSyntaxEnvelope N) σ
     ⟨hlt.2.2.1.trans htl, hlt.2.2.2.trans htl⟩
-    (by simp only [uniformEmitLongValueEnvelope, uniformEmitTightEnvelope, uniformMNat,
-      uniformStartNat, uniformSlackNat]; omega)
+    (uctRegTop_le_uniformEmitLongValueEnvelope N)
      hσ hM hb hq0 (by omega) hcursor2 (by simp [uniformEmitSyntaxEnvelope])
 
 lemma decodeLiteralValueProgramAt_var_le

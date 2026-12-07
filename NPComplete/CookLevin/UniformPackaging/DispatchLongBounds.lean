@@ -230,14 +230,12 @@ lemma uniform_emit_dispatch_long_prep_state_writer
       uniformMNat N + uctCurJ ≠ uctCarryPolReg ∧
       uniformMNat N + uctCurJ ≠ uctCarryValReg ∧
       uniformMNat N + uctCurJ ≠ uctPosPolReg := by
-    have h1 := (uniform_emit_dispatch_writer_cell_ne N uctRemainingReg
-      (by simp only [uctRemainingReg]; omega)).1
-    have h2 := (uniform_emit_dispatch_writer_cell_ne N uctCarryPolReg
-      (by simp only [uctCarryPolReg]; omega)).1
-    have h3 := (uniform_emit_dispatch_writer_cell_ne N uctCarryValReg
-      (by simp only [uctCarryValReg]; omega)).1
-    have h4 := (uniform_emit_dispatch_writer_cell_ne N uctPosPolReg
-      (by simp only [uctPosPolReg]; omega)).1
+    have hlt := uctDecodeRegs_lt_uctRegTop
+    have hltE := uctEmitRegs_lt_uctRegTop
+    have h1 := (uniform_emit_dispatch_writer_cell_ne N uctRemainingReg (by omega)).1
+    have h2 := (uniform_emit_dispatch_writer_cell_ne N uctCarryPolReg (by omega)).1
+    have h3 := (uniform_emit_dispatch_writer_cell_ne N uctCarryValReg (by omega)).1
+    have h4 := (uniform_emit_dispatch_writer_cell_ne N uctPosPolReg (by omega)).1
     exact ⟨Ne.symm h1, Ne.symm h2, Ne.symm h3, Ne.symm h4⟩
   have hbelow : uctRemainingReg < uniformStartNat ∧ uctCarryPolReg < uniformStartNat ∧
       uctCarryValReg < uniformStartNat ∧ uctPosPolReg < uniformStartNat := by
@@ -277,13 +275,10 @@ lemma uniform_emit_dispatch_long_prep_state_bits
     (hframe : ∀ r, r ≠ uctRemainingReg → r ≠ uctCarryPolReg → r ≠ uctCarryValReg →
       r ≠ uctPosPolReg → σprep r = σdec r) :
     BitsFrom σprep (addr + ls.length + 1) (splitTailInputBits ls rest) := by
-  have hMbig : 24 ≤ uniformMNat N + uctTmpJ := by
-    simp only [uniformMNat, uniformStartNat, uniformSlackNat, relocateControlGap, uctTmpJ]
-    omega
-  have hregs : uctRemainingReg ≤ 24 ∧ uctCarryPolReg ≤ 24 ∧ uctCarryValReg ≤ 24 ∧
-      uctPosPolReg ≤ 24 := by
-    simp only [uctRemainingReg, uctCarryPolReg, uctCarryValReg, uctPosPolReg]
-    omega
+  have hlt := uctDecodeRegs_lt_uctRegTop
+  have hltE := uctEmitRegs_lt_uctRegTop
+  have htop := uctRegTop_le_uniformStartNat
+  have hstart := hprep.start_at_input
   have habove := hprep.input_above
   intro i hi
   have hcell := hframe (addr + ls.length + 1 + i) (by omega) (by omega) (by omega)
@@ -1152,9 +1147,8 @@ lemma uniform_emit_long_clause_setup_at_short_state_decode_first
       uctDoneReg uctRemainingReg uctPol2Reg uctVar2Reg uctPol3Reg uctVar3Reg
       uctCarryPolReg uctCarryValReg uctPosPolReg uctFreshReg :=
     uniform_longClauseRegisterSafety.to_split_tail_safety
-  have haddrBig : 25 ≤ addr := by
-    simp only [uniformStartNat, relocateControlGap] at hstartAtInput
-    omega
+  have haddrBig : uctRegTop ≤ addr :=
+    uctRegTop_le_uniformStartNat.trans hstartAtInput
   have hframe : ∀ r, r ≠ uctCursorReg → r ≠ uctPol2Reg → r ≠ uctVar2Reg →
       r ≠ uctDoneReg → τ r = σ r := by
     intro r h1 h2 h3 h4
@@ -1187,8 +1181,9 @@ lemma uniform_emit_long_clause_setup_at_short_state_decode_first
     exact h.trans hb.le
   have hcells : ∀ i, addr ≤ i → i < addr + 2 + 2 * N → τ i ≤ 1 := by
     intro i hlo hhi
-    rw [hframe i (by simp only [uctCursorReg]; omega) (by simp only [uctPol2Reg]; omega)
-      (by simp only [uctVar2Reg]; omega) (by simp only [uctDoneReg]; omega)]
+    have hlt := uctDecodeRegs_lt_uctRegTop
+    have hltE := uctEmitRegs_lt_uctRegTop
+    rw [hframe i (by omega) (by omega) (by omega) (by omega)]
     exact hcell01 i hlo hhi
   have hpol : τ uctPol2Reg ≤ 1 := by
     have heq := decodeLiteralValueProgramAt_pol_eq uctCursorReg uctPol2Reg uctVar2Reg
@@ -1405,8 +1400,10 @@ lemma uniformEmitSyntaxEnvelope_uniformEmitDispatchEnvelope_bounds
       uctFreshReg ≤ uniformEmitSyntaxEnvelope N ∧
       uctSavedBoundReg ≤ uniformEmitSyntaxEnvelope N) ∧
     uctRemainingReg ≤ uniformEmitDispatchEnvelope N := by
-  have henv : 24 ≤ uniformEmitSyntaxEnvelope N ∧
-      uniformMNat N + uctCurJ ≤ uniformEmitSyntaxEnvelope N ∧
+  have hKtopS : uctRegTop ≤ uniformEmitSyntaxEnvelope N :=
+    (uctRegTop_le_uniformEmitLongValueEnvelope N).trans
+      (uniformEmitLongValueEnvelope_le_syntax_envelope N)
+  have henv : uniformMNat N + uctCurJ ≤ uniformEmitSyntaxEnvelope N ∧
       uniformMNat N + uctTmpJ ≤ uniformEmitSyntaxEnvelope N ∧
       uctCurJ ≤ uniformEmitSyntaxEnvelope N ∧ uctTmpJ ≤ uniformEmitSyntaxEnvelope N ∧
       writerAppendRawThreeBound (uniformEmitSyntaxEnvelope N) + 1 ≤
@@ -1421,7 +1418,7 @@ lemma uniformEmitSyntaxEnvelope_uniformEmitDispatchEnvelope_bounds
       uniformStartNat, uniformSlackNat, uctCurJ, uctTmpJ, writerAppendRawThreeBound,
       writerAppendRawSixBound, writerAppendRawStepBound, relocateControlGap] at hKD ⊢
     omega
-  obtain ⟨h24, hMcur, hMtmp, hcurJK, htmpJK, hbudget, hB2, hB1⟩ := henv
+  obtain ⟨hMcur, hMtmp, hcurJK, htmpJK, hbudget, hB2, hB1⟩ := henv
   have hregs : uctCursorReg ≤ uniformEmitSyntaxEnvelope N ∧
       uctPolReg ≤ uniformEmitSyntaxEnvelope N ∧ uctVarReg ≤ uniformEmitSyntaxEnvelope N ∧
       uctDoneReg ≤ uniformEmitSyntaxEnvelope N ∧
@@ -1436,12 +1433,9 @@ lemma uniformEmitSyntaxEnvelope_uniformEmitDispatchEnvelope_bounds
       uctFreshReg ≤ uniformEmitSyntaxEnvelope N ∧
       uctSavedBoundReg ≤ uniformEmitSyntaxEnvelope N ∧
       uctRemainingReg ≤ uniformEmitDispatchEnvelope N := by
-    simp only [uctCursorReg, uctPolReg, uctVarReg, uctDoneReg, uctRemainingReg,
-      uctPol2Reg, uctVar2Reg, uctPol3Reg, uctVar3Reg, uctCarryPolReg, uctCarryValReg,
-      uctPosPolReg, uctFreshReg, uctSavedBoundReg, uniformEmitSyntaxEnvelope,
-      uniformEmitDispatchEnvelope, uniformEmitLongValueEnvelope, uniformEmitTightEnvelope,
-      uniformMNat, uniformStartNat, uniformSlackNat, uctCurJ, writerAppendRawThreeBound,
-      writerAppendRawSixBound, writerAppendRawStepBound, relocateControlGap] at h24 hB2 ⊢
+    have hlt := uctDecodeRegs_lt_uctRegTop
+    have hltE := uctEmitRegs_lt_uctRegTop
+    have hSD := uniformEmitSyntaxEnvelope_le_dispatch_envelope N
     omega
   obtain ⟨hcK, hpK, hvK, hdK, hremK, hp2K, hv2K, hp3K, hv3K, hcpK, hcvK, hposK,
     hfreshK, hboundK, hremD⟩ := hregs
@@ -1457,7 +1451,7 @@ lemma programBoundedIn_uniform_split_tail_emit_prog_at_of_remaining_zero_branch_
       uctRemainingReg ≤ K ∧ uctPol2Reg ≤ K ∧ uctVar2Reg ≤ K ∧ uctPol3Reg ≤ K ∧
       uctVar3Reg ≤ K ∧ uctCarryPolReg ≤ K ∧ uctCarryValReg ≤ K ∧ uctPosPolReg ≤ K ∧
       uctFreshReg ≤ K ∧ uctSavedBoundReg ≤ K)
-    (hctrl : ∀ r : ℕ, r ≤ 24 → M + uctCurJ ≠ r ∧ M + uctTmpJ ≠ r)
+    (hctrl : ∀ r : ℕ, r < uctRegTop → M + uctCurJ ≠ r ∧ M + uctTmpJ ≠ r)
     (hstore : StoreValuesLe K σ) (hM : σ 0 = M)
     (hq0 : σ (M + uctCurJ) ≠ 0)
     (hcursor : σ uctCursorReg + 1 + σ uctSavedBoundReg ≤ K)
@@ -1553,7 +1547,7 @@ lemma programBoundedIn_uniform_splitTailEmitProgAt_of_remaining_zero
   obtain ⟨hstatic, hbudgets, hidx, hremD⟩ :=
     uniformEmitSyntaxEnvelope_uniformEmitDispatchEnvelope_bounds N
   obtain ⟨hbudget, hB2, hB1⟩ := hbudgets
-  have hctrl : ∀ r : ℕ, r ≤ 24 → uniformMNat N + uctCurJ ≠ r ∧
+  have hctrl : ∀ r : ℕ, r < uctRegTop → uniformMNat N + uctCurJ ≠ r ∧
       uniformMNat N + uctTmpJ ≠ r := by
     intro r hr
     exact ⟨(uniform_emit_dispatch_writer_cell_ne N r hr).1.symm,
@@ -1726,16 +1720,15 @@ lemma programBoundedIn_uniform_emit_dispatch_long_branch_short
     hstoreP, hframeP, hstartP, haboveP⟩ :=
     uniform_emit_dispatch_long_prep_state N base outer addr ls rest pref σr σdec hprep hstore
       hsaved
-  have haddrBig : 25 ≤ addr + ls.length + 1 := by
-    simp only [uniformStartNat, relocateControlGap] at hstartP
+  have haddrBig : uctRegTop ≤ addr + ls.length + 1 := by
+    have := uctRegTop_le_uniformStartNat
     omega
+  have hlt := uctDecodeRegs_lt_uctRegTop
+  have hltE := uctEmitRegs_lt_uctRegTop
   have hcellP : ∀ i, addr + ls.length + 1 ≤ i →
       i < addr + ls.length + 1 + 2 + 2 * N → σprep i ≤ 1 := by
     intro i hlo hhi
-    rw [hframeP i (by have := haddrBig; simp only [uctRemainingReg]; omega)
-      (by have := haddrBig; simp only [uctCarryPolReg]; omega)
-      (by have := haddrBig; simp only [uctCarryValReg]; omega)
-      (by have := haddrBig; simp only [uctPosPolReg]; omega)]
+    rw [hframeP i (by omega) (by omega) (by omega) (by omega)]
     exact hcell01 i hlo hhi
   obtain ⟨hcurS, hremS, hbS⟩ :=
     uniform_emit_long_clause_setup_at_short_state N base ls pref (addr + ls.length + 1) σprep

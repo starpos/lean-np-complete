@@ -49,9 +49,9 @@ lemma uniform_producer_decode_prefix_bounded
     uctRemainingReg uctMaxReg uctLengthReg uctFreshReg uctCountReg uctTmpReg
     uctBoundReg uctSeenReg
   let σd := decoder.eval σ0
-  have hB25 : 25 ≤ B :=
-    (uniformEmitDispatchEnvelope_ge_25 N).trans (by simpa [N, bits] using hB)
-  have hB1 : 1 ≤ B := by omega
+  have hBtop : uctRegTop ≤ B :=
+    (uctRegTop_le_uniformEmitDispatchEnvelope N).trans (by simpa [N, bits] using hB)
+  have hB1 : 1 ≤ B := by have := uctRegTop_pos; omega
   have hN : N ≤ B := by
     exact (uniform_emit_n_le_long_value_envelope N).trans
       (uniformEmitLongValueEnvelope_le_dispatch_envelope N |>.trans
@@ -78,12 +78,12 @@ lemma uniform_producer_decode_prefix_bounded
     · exact hB
   have hcursor : ProgramBoundedIn B σR
       (uniformCursorInitProg uctCursorReg uctInputBaseReg) :=
-    programBoundedIn_uniformCursorInitProg_of_bounds B σR hB25 haddrE
+    programBoundedIn_uniformCursorInitProg_of_bounds B σR hBtop haddrE
   have hσC : StoreValuesLe B σC := by
     exact program_eval_storeValuesLe σR _ hB1 hσR hcursor
       (scanFree_uniformCursorInitProg _ _)
   have hcontrol : ProgramBoundedIn B σC uniformControlInitProg :=
-    programBoundedIn_uniformControlInitProg B σC hB25
+    programBoundedIn_uniformControlInitProg B σC hBtop
   have hσ0 : StoreValuesLe B σ0 := by
     exact program_eval_storeValuesLe σC _ hB1 hσC hcontrol scanFree_uniformControlInitProg
   have hdecode : ProgramBoundedIn B σ0 decoder := by
@@ -106,26 +106,19 @@ lemma programBoundedIn_uniform_second_pass_rewind_of_pre_startup
   let τc := (Program.assign uctCursorReg (.reg uctInputBaseReg)).eval σ
   let τd := (Program.assign uctDoneReg (.const 0)).eval τc
   let τo := (Program.assign uctOuterReg (.const 0)).eval τd
-  have hB25 : 25 ≤ B :=
-    (uniformEmitDispatchEnvelope_ge_25 N).trans (by simpa [N] using hB)
+  have hBtop : uctRegTop ≤ B :=
+    (uctRegTop_le_uniformEmitDispatchEnvelope N).trans (by simpa [N] using hB)
   have hN : N ≤ B :=
     (uniform_emit_n_le_long_value_envelope N).trans
       (uniformEmitLongValueEnvelope_le_dispatch_envelope N |>.trans (by simpa [N] using hB))
   have hKtoB : K ≤ B :=
     (uniformEmitTightEnvelope_le_long_value_envelope N).trans
       (uniformEmitLongValueEnvelope_le_dispatch_envelope N |>.trans (by simpa [N] using hB))
-  have hcursorIdx : uctCursorReg ≤ B := by
-    have : 1 ≤ B := by omega
-    simpa [uctCursorReg] using this
-  have hinputIdx : uctInputBaseReg ≤ B := by
-    have : 12 ≤ B := by omega
-    simpa [uctInputBaseReg] using this
-  have hdoneIdx : uctDoneReg ≤ B := by
-    have : 4 ≤ B := by omega
-    simpa [uctDoneReg] using this
-  have houterIdx : uctOuterReg ≤ B := by
-    have : 5 ≤ B := by omega
-    simpa [uctOuterReg] using this
+  have hlt := uctDecodeRegs_lt_uctRegTop
+  have hcursorIdx : uctCursorReg ≤ B := by omega
+  have hinputIdx : uctInputBaseReg ≤ B := by omega
+  have hdoneIdx : uctDoneReg ≤ B := by omega
+  have houterIdx : uctOuterReg ≤ B := by omega
   unfold secondPassRewindProgramAt
   simp only [ProgramBoundedIn, ExprBoundedIn]
   refine ⟨⟨hcursorIdx, hinputIdx⟩, ?_⟩
@@ -147,8 +140,8 @@ lemma programBoundedIn_uniform_second_pass_rewind_of_pre_startup
   have ho : τo uctOuterReg = 0 := by
     simp [τo, τd, τc, eval_assign, Expr.eval]
   have hsavedIdx : uctSavedBoundReg ≤ B := by
-    have : 23 ≤ B := by omega
-    simpa [uctSavedBoundReg] using this
+    have := uctEmitRegs_lt_uctRegTop
+    omega
   exact programBoundedIn_decodeNatProgramAt_of_bounds uctCursorReg uctOuterReg
     uctDoneReg uctSavedBoundReg B τo (by decide) (by decide) (by decide)
     ⟨hcursorIdx, houterIdx, hdoneIdx, hsavedIdx⟩
@@ -168,8 +161,8 @@ lemma programBoundedIn_uniform_second_pass_startup_of_pre_startup
         uctSavedBoundReg uctCurJ uctTmpJ uniformStartE uctFreshReg uctCountReg) := by
   let N := (encodeCNF φ).length
   let K := uniformEmitTightEnvelope N
-  have hB25 : 25 ≤ B :=
-    (uniformEmitDispatchEnvelope_ge_25 N).trans (by simpa [N] using hB)
+  have hBtop : uctRegTop ≤ B :=
+    (uctRegTop_le_uniformEmitDispatchEnvelope N).trans (by simpa [N] using hB)
   have hKtoB : K ≤ B :=
     (uniformEmitTightEnvelope_le_long_value_envelope N).trans
       (uniformEmitLongValueEnvelope_le_dispatch_envelope N |>.trans (by simpa [N] using hB))
@@ -190,7 +183,7 @@ lemma programBoundedIn_uniform_second_pass_startup_of_pre_startup
     unfold ctlAssign
     have haddrCtl : ExprBoundedIn B σr (ctlAddr uctCurJ) := by
       simp only [ctlAddr, ExprBoundedIn, Expr.eval]
-      exact ⟨by omega, by simp [uctCurJ]; omega, by rw [h0r]; exact hMcur⟩
+      exact ⟨by omega, by omega, by rw [h0r]; exact hMcur⟩
     have hstartE : ExprBoundedIn B σr uniformStartE := by
       simp [uniformStartE, ExprBoundedIn]
       have hstartB : uniformStartNat ≤ B := by
@@ -217,18 +210,20 @@ lemma programBoundedIn_uniform_second_pass_startup_of_pre_startup
       (uniform_layout_start_lt_M N)
   have hnumI : σi uctFreshReg = (toThreeCNF φ).numVars := by
     have hr := hrew.2.2.2 uctFreshReg (by decide) (by decide) (by decide)
-    have hM25 : 25 ≤ uniformMNat N := uctRegTop_le_uniformMNat N
+    have hMtop : uctRegTop ≤ uniformMNat N := uctRegTop_le_uniformMNat N
+    have hlt := uctDecodeRegs_lt_uctRegTop
     have hi := ctlAssign_eval_diff uctCurJ uniformStartE σr uctFreshReg (by
       rw [h0r]
-      simp only [uctFreshReg, uctCurJ]
+      simp only [uctCurJ]
       omega)
     exact hi.trans (hr.trans hpre.fresh)
   have hcountI : σi uctCountReg = (toThreeCNF φ).clauses.length := by
     have hr := hrew.2.2.2 uctCountReg (by decide) (by decide) (by decide)
-    have hM25 : 25 ≤ uniformMNat N := uctRegTop_le_uniformMNat N
+    have hMtop : uctRegTop ≤ uniformMNat N := uctRegTop_le_uniformMNat N
+    have hlt := uctDecodeRegs_lt_uctRegTop
     have hi := ctlAssign_eval_diff uctCurJ uniformStartE σr uctCountReg (by
       rw [h0r]
-      simp only [uctCountReg, uctCurJ]
+      simp only [uctCurJ]
       omega)
     exact hi.trans (hr.trans hpre.count)
   have hheaderTight := programBoundedIn_uniform_writer_append_header_tight φ σi
@@ -406,16 +401,18 @@ lemma programBoundedIn_uniformProducerSetupProg_after_decode
               (uniformEmitAuxInitProg.seq
                 (uniformFreshFromMaxProg.seq (uniformEmitResetProg.seq Program.skip))))))) := by
   set N := (encodeCNF φ).length
-  have hB25 : 25 ≤ B := (uniformEmitDispatchEnvelope_ge_25 N).trans (by simpa [N] using hB)
+  have hBtop : uctRegTop ≤ B :=
+    (uctRegTop_le_uniformEmitDispatchEnvelope N).trans (by simpa [N] using hB)
   let σp := uniformPostDecodeStatsProg.eval σd
   let σs := uniformSaveBoundProg.eval σp
   let σa := uniformSetArenaProg.eval σs
   obtain ⟨hmaxBound, hsumBound, hpreFacts⟩ := hstats
   have hpostBound : ProgramBoundedIn B σd uniformPostDecodeStatsProg :=
-    programBoundedIn_uniformPostDecodeStatsProg_of_bounds B σd hB25
+    programBoundedIn_uniformPostDecodeStatsProg_of_bounds B σd hBtop
       hmaxBound hsumBound
   have hsaveBound : ProgramBoundedIn B σp uniformSaveBoundProg :=
-    programBoundedIn_uniformSaveBoundProg B σp (by simp [uctSavedBoundReg]; omega)
+    programBoundedIn_uniformSaveBoundProg B σp
+      (by have := uctEmitRegs_lt_uctRegTop; omega)
   have hσp0 : σp 0 = N := by
     have hf := uniformPostDecodeStatsProg_frame σd (r := 0)
       (by decide) (by decide) (by decide)
@@ -435,12 +432,12 @@ lemma programBoundedIn_uniformProducerSetupProg_after_decode
   let σst := pStart.eval σa
   let σx := uniformEmitAuxInitProg.eval σst
   have haux : ProgramBoundedIn B σst uniformEmitAuxInitProg :=
-    programBoundedIn_uniformEmitAuxInitProg B σst hB25
+    programBoundedIn_uniformEmitAuxInitProg B σst hBtop
   let σf := uniformFreshFromMaxProg.eval σx
   have hfresh : ProgramBoundedIn B σx uniformFreshFromMaxProg :=
-    programBoundedIn_uniformFreshFromMaxProg B σx hB25
+    programBoundedIn_uniformFreshFromMaxProg B σx hBtop
   have hreset : ProgramBoundedIn B σf uniformEmitResetProg :=
-    programBoundedIn_uniformEmitResetProg B σf hB25
+    programBoundedIn_uniformEmitResetProg B σf hBtop
   exact programBoundedIn_uniform_producer_setup_tail B σd pStart hpostBound
     (by simpa [σp] using hsaveBound)
     (by simpa [σp, σs] using hsetBound)
@@ -515,8 +512,9 @@ lemma programBoundedIn_uniform_producer_outer_loop
   have hrel := uniformProducerResetStore_cnfEmitRel_reset φ
   have hb := uniformProducerResetStore_savedBound φ
   have houterB : uctOuterReg ≤ B := by
-    have hB := uniformEmitDispatchEnvelope_ge_25 N
-    simp [B, uctOuterReg] at hB ⊢
+    have hB := uctRegTop_le_uniformEmitDispatchEnvelope N
+    have hlt := uctDecodeRegs_lt_uctRegTop
+    have hBN : uniformEmitDispatchEnvelope N ≤ B := by simp [B]
     omega
   have hacc := OuterEmitAccounting.producer_init φ
   have hprefix := uniform_emit_loop_prefix_accounting_tight φ [] φ.clauses

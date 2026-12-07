@@ -31,24 +31,25 @@ lemma programBoundedIn_uniformSaveBoundProg (B : ℕ) (σ : Store)
     uctSavedBoundReg] using And.intro hB (show 0 ≤ B by omega)
 
 lemma programBoundedIn_uniformFreshFromMaxProg (B : ℕ) (σ : Store)
-    (hB : 25 ≤ B) :
+    (hB : uctRegTop ≤ B) :
     ProgramBoundedIn B σ uniformFreshFromMaxProg := by
-  simp [uniformFreshFromMaxProg, ProgramBoundedIn, ExprBoundedIn,
-    uctFreshReg, uctMaxReg]
+  have hlt := uctDecodeRegs_lt_uctRegTop
+  simp [uniformFreshFromMaxProg, ProgramBoundedIn, ExprBoundedIn]
   omega
 
 lemma programBoundedIn_uniformEmitAuxInitProg (B : ℕ) (σ : Store)
-    (hB : 25 ≤ B) :
+    (hB : uctRegTop ≤ B) :
     ProgramBoundedIn B σ uniformEmitAuxInitProg := by
-  simp [uniformEmitAuxInitProg, ProgramBoundedIn, ExprBoundedIn,
-    uctPosPolReg, uctNegPolReg]
+  have hlt := uctEmitRegs_lt_uctRegTop
+  simp [uniformEmitAuxInitProg, ProgramBoundedIn, ExprBoundedIn]
   omega
 
 lemma programBoundedIn_uniformEmitResetProg (B : ℕ) (σ : Store)
-    (hB : 25 ≤ B) :
+    (hB : uctRegTop ≤ B) :
     ProgramBoundedIn B σ uniformEmitResetProg := by
+  have hlt := uctDecodeRegs_lt_uctRegTop
   simp [uniformEmitResetProg, emitClauseResetProg, ProgramBoundedIn,
-    ExprBoundedIn, uctLengthReg, uctDoneReg]
+    ExprBoundedIn]
   omega
 
 lemma programBoundedIn_uniformEmitScratchResetProg (B : ℕ) (σ : Store)
@@ -92,43 +93,41 @@ lemma valuesLeOn_uniformEmitScratchResetProg (B : ℕ) (σ : Store) (S : Set ℕ
   simp only [uniformEmitScratchResetProg, eval_seq, eval_assign, Expr.eval]
   repeat' first | apply valuesLeOn_writeReg | assumption
 
-set_option linter.unusedVariables false in
-/-- The `25 ≤ B` premise is kept for statement compatibility; the local value-bound
-core needs no index bound, so the wrapper holds on `S = Set.univ` alone. -/
+/-- The local value-bound core needs no index bound, so the wrapper holds on
+`S = Set.univ` alone. -/
 lemma storeValuesLe_uniformEmitScratchResetProg (B : ℕ) (σ : Store)
-    (hB1 : 1 ≤ B) (hσ : StoreValuesLe B σ) (hB25 : 25 ≤ B) :
+    (hB1 : 1 ≤ B) (hσ : StoreValuesLe B σ) :
     StoreValuesLe B (uniformEmitScratchResetProg.eval σ) :=
   fun i => valuesLeOn_uniformEmitScratchResetProg B σ Set.univ hB1
     (valuesLeOn_of_storeValuesLe hσ) i (Set.mem_univ i)
 
 lemma programBoundedIn_uniformControlInitProg (B : ℕ) (σ : Store)
-    (hB : 25 ≤ B) :
+    (hB : uctRegTop ≤ B) :
     ProgramBoundedIn B σ uniformControlInitProg := by
+  have hlt := uctDecodeRegs_lt_uctRegTop
   simp [uniformControlInitProg, zeroRegsProg, ProgramBoundedIn,
-    ExprBoundedIn, uctControlRegs, uctPolReg, uctVarReg, uctDoneReg,
-    uctOuterReg, uctRemainingReg, uctMaxReg, uctLengthReg, uctFreshReg,
-    uctCountReg, uctTmpReg, uctSeenReg]
+    ExprBoundedIn, uctControlRegs]
   omega
 
 lemma storeValuesLe_uniformFreshFromMaxProg (B : ℕ) (σ : Store)
-    (hB1 : 1 ≤ B) (hσ : StoreValuesLe B σ) (hB25 : 25 ≤ B) :
+    (hB1 : 1 ≤ B) (hσ : StoreValuesLe B σ) (hBtop : uctRegTop ≤ B) :
     StoreValuesLe B (uniformFreshFromMaxProg.eval σ) := by
   exact program_eval_storeValuesLe σ uniformFreshFromMaxProg hB1 hσ
-    (programBoundedIn_uniformFreshFromMaxProg B σ hB25)
+    (programBoundedIn_uniformFreshFromMaxProg B σ hBtop)
     scanFree_uniformFreshFromMaxProg
 
 lemma storeValuesLe_uniformEmitAuxInitProg (B : ℕ) (σ : Store)
-    (hB1 : 1 ≤ B) (hσ : StoreValuesLe B σ) (hB25 : 25 ≤ B) :
+    (hB1 : 1 ≤ B) (hσ : StoreValuesLe B σ) (hBtop : uctRegTop ≤ B) :
     StoreValuesLe B (uniformEmitAuxInitProg.eval σ) := by
   exact program_eval_storeValuesLe σ uniformEmitAuxInitProg hB1 hσ
-    (programBoundedIn_uniformEmitAuxInitProg B σ hB25)
+    (programBoundedIn_uniformEmitAuxInitProg B σ hBtop)
     scanFree_uniformEmitAuxInitProg
 
 lemma storeValuesLe_uniformEmitResetProg (B : ℕ) (σ : Store)
-    (hB1 : 1 ≤ B) (hσ : StoreValuesLe B σ) (hB25 : 25 ≤ B) :
+    (hB1 : 1 ≤ B) (hσ : StoreValuesLe B σ) (hBtop : uctRegTop ≤ B) :
     StoreValuesLe B (uniformEmitResetProg.eval σ) := by
   exact program_eval_storeValuesLe σ uniformEmitResetProg hB1 hσ
-    (programBoundedIn_uniformEmitResetProg B σ hB25)
+    (programBoundedIn_uniformEmitResetProg B σ hBtop)
     scanFree_uniformEmitResetProg
 
 lemma programBoundedIn_emitNatProg_of_writerState

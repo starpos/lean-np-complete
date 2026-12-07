@@ -287,13 +287,14 @@ lemma uniformProducerResetStore_cellsZeroFrom (φ : CNF) :
   set σf := uniformFreshFromMaxProg.eval σx
   have hR0 : (bitInputStore bits) 0 = N := rfl
   have hCtop := uctRegTop_le_uniformAddrNat N
-  have hC25 : 25 ≤ uniformAddrNat N := uctRegTop_le_uniformAddrNat N
+  have hlt := uctDecodeRegs_lt_uctRegTop
+  have hltE := uctEmitRegs_lt_uctRegTop
   obtain ⟨hb0, hbase0, hcursor0, hpol0, hvar0, hdone0, houter0, hrem0, hmax0, hlen0,
     hfresh0, hcount0, htmp0, hseen0⟩ := uniformControlInitProg_after_cursor bits
   have hinit : CellsZeroFrom n (bitInputStore bits) := by
     intro i hi
     exact bitInputStore_eq_zero_of_ge_inputEnd bits i
-      (by have hge : 25 ≤ uniformAddrNat N := uctRegTop_le_uniformAddrNat N; omega)
+      (by omega)
   have hreloc : CellsZeroFrom n σR := by
     refine cellsZeroFrom_of_frame ?_ hinit
     exact fun r hr => uniformRelocateProg_frame_ge (bitInputStore bits) N n hR0
@@ -302,8 +303,8 @@ lemma uniformProducerResetStore_cellsZeroFrom (φ : CNF) :
     refine cellsZeroFrom_of_frame ?_ hreloc
     intro r hr
     exact uniformCursorInitProg_frame uctCursorReg uctInputBaseReg r σR
-      (by simp [uctCursorReg]; omega)
-      (by simp [uctInputBaseReg]; omega)
+      (by omega)
+      (by omega)
   have hctl : CellsZeroFrom n σ0 := by
     refine cellsZeroFrom_of_frame ?_ hcur
     intro r hr
@@ -322,18 +323,18 @@ lemma uniformProducerResetStore_cellsZeroFrom (φ : CNF) :
     exact decodeCNFProgramAtSeen_uct_frame_ge N
       (φ.clauses.map (fun c => c.lits)) ([] : Bits) C 0 0 0 0 σ0
       (by simpa using encodeCNF_length_ge_clauseCount φ)
-      hC25 hcursor0 hrem0 hmax0 hfresh0 hcount0 hseen0 hb0
+      hCtop hcursor0 hrem0 hmax0 hfresh0 hcount0 hseen0 hb0
       (encodeCNF_scan_bounds φ) hbits0
       r (by omega)
   have hpost : CellsZeroFrom n σp := by
     refine cellsZeroFrom_of_frame ?_ hdec
     intro r hr
-    exact uniformPostDecodeStatsProg_frame σd (by simp [uctTmpReg]; omega)
-      (by simp [uctMaxReg]; omega) (by simp [uctFreshReg]; omega)
+    exact uniformPostDecodeStatsProg_frame σd (by omega)
+      (by omega) (by omega)
   have hsave : CellsZeroFrom n σs := by
     refine cellsZeroFrom_of_frame ?_ hpost
     intro r hr
-    exact (uniformSaveBoundProg_eval σp).2 r (by simp [uctSavedBoundReg]; omega)
+    exact (uniformSaveBoundProg_eval σp).2 r (by omega)
   have harena : CellsZeroFrom n σa := by
     refine cellsZeroFrom_of_frame ?_ hsave
     intro r hr
@@ -352,16 +353,16 @@ lemma uniformProducerResetStore_cellsZeroFrom (φ : CNF) :
   have haux : CellsZeroFrom n σx := by
     refine cellsZeroFrom_of_frame ?_ hstart
     intro r hr
-    exact uniformEmitAuxInitProg_frame σst (by simp [uctPosPolReg]; omega)
-      (by simp [uctNegPolReg]; omega)
+    exact uniformEmitAuxInitProg_frame σst (by omega)
+      (by omega)
   have hfresh : CellsZeroFrom n σf := by
     refine cellsZeroFrom_of_frame ?_ haux
     intro r hr
-    exact uniformFreshFromMaxProg_frame σx (by simp [uctFreshReg]; omega)
+    exact uniformFreshFromMaxProg_frame σx (by omega)
   refine cellsZeroFrom_of_frame ?_ hfresh
   intro r hr
-  exact uniformEmitResetProg_frame σf (by simp [uctLengthReg]; omega)
-    (by simp [uctDoneReg]; omega)
+  exact uniformEmitResetProg_frame σf (by omega)
+    (by omega)
 
 /-- The producer's outer loop: every prefix state carries the semantic
     relation for the remaining clauses, the accounting template for the

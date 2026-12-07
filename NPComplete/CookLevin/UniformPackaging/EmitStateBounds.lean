@@ -293,7 +293,7 @@ lemma uniformEmitScratchResetReserved_lowWriteSet_or_gap (r : ℕ)
     LongClauseLowWriteSet uctCursorReg uctPolReg uctVarReg uctDoneReg
       uctRemainingReg uctPol2Reg uctVar2Reg uctPol3Reg uctVar3Reg uctCarryPolReg
       uctCarryValReg uctPosPolReg uctFreshReg uctLengthReg uctOuterReg uctNegPolReg r
-      ∨ 25 ≤ r := by
+      ∨ uctRegTop ≤ r := by
   simp [uniformEmitScratchResetReserved] at hW
   rcases hW with hm | rfl | rfl | hm
   · simp [uniformEmitScratchRegs] at hm
@@ -542,7 +542,7 @@ lemma uniformEmitIterBody_store_tight_of_frame
     (hwriterCursor : τ (uniformMNat N + uctCurJ) ≤ K)
     (hframeLow : ∀ r, r < uniformStartNat →
       ¬ UniformEmitIterBodyLowFrameExcluded r → τ r = σ r)
-    (hgap : ∀ g, 25 ≤ g → g < uniformStartNat → τ g ≤ K)
+    (hgap : ∀ g, uctRegTop ≤ g → g < uniformStartNat → τ g ≤ K)
     (htmp : τ (uniformMNat N + uctTmpJ) ≤ K)
     (hafter : ∀ r, τ (uniformMNat N + uctCurJ) ≤ r →
       r ≠ uniformMNat N + uctCurJ → r ≠ uniformMNat N + uctTmpJ → τ r = σ r) :

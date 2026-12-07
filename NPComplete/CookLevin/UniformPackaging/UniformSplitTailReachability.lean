@@ -778,10 +778,7 @@ lemma storeValuesLe_uniformEmitScratchResetProg_tight
   have hB1 : 1 ≤ uniformEmitTightEnvelope N := by
     simp [uniformEmitTightEnvelope, uniformMNat, uniformStartNat, uniformSlackNat,
       relocateControlGap]
-  have hB25 : 25 ≤ uniformEmitTightEnvelope N := by
-    simp [uniformEmitTightEnvelope, uniformMNat, uniformStartNat, uniformSlackNat,
-      relocateControlGap]
-  exact storeValuesLe_uniformEmitScratchResetProg (uniformEmitTightEnvelope N) σ hB1 hσ hB25
+  exact storeValuesLe_uniformEmitScratchResetProg (uniformEmitTightEnvelope N) σ hB1 hσ
 
 lemma programBoundedIn_uniformEmitIterBody_of_dispatch_raw
     (B : ℕ) (σ : Store) (hB : uniformStartNat ≤ B)

@@ -120,7 +120,8 @@ lemma uniformSatToThreeCNFProg_cost_le_costEnvelope (φ : CNF) :
   let N := (encodeCNF φ).length
   let B := uniformEmitDispatchEnvelope N
   have hB1 : 1 ≤ B := by
-    have h25 : 25 ≤ B := uniformEmitDispatchEnvelope_ge_25 N
+    have hBtop : uctRegTop ≤ B := uctRegTop_le_uniformEmitDispatchEnvelope N
+    have hpos := uctRegTop_pos
     omega
   have hN : N ≤ B := by
     exact (uniform_emit_n_le_long_value_envelope N).trans
@@ -201,7 +202,8 @@ lemma uniformSatToThreeCNFProg_compiledOperandBound (φ : CNF) :
   let bits := encodeCNF φ
   let B := uniformEmitDispatchEnvelope bits.length
   have hB1 : 1 ≤ B := by
-    have h25 := uniformEmitDispatchEnvelope_ge_25 bits.length
+    have hBtop := uctRegTop_le_uniformEmitDispatchEnvelope bits.length
+    have hpos := uctRegTop_pos
     omega
   have hN : bits.length ≤ B := by
     exact (uniform_emit_n_le_long_value_envelope bits.length).trans

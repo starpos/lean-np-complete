@@ -463,13 +463,10 @@ lemma programBoundedIn_uniform_writer_append_header_tight (φ : CNF) (σi : Stor
   set start := uniformStartNat
   set numVars := (toThreeCNF φ).numVars
   set clauseCount := (toThreeCNF φ).clauses.length
-  have hK25 : 25 ≤ K := by
-    change 25 ≤ uniformEmitTightEnvelope N
-    have hM : 25 ≤ uniformMNat N := uctRegTop_le_uniformMNat N
-    simp [uniformEmitTightEnvelope]
-  have hM25 : 25 ≤ M := by
-    change 25 ≤ uniformMNat N
-    exact uctRegTop_le_uniformMNat N
+  have hKtop : uctRegTop ≤ K := uctRegTop_le_uniformEmitTightEnvelope N
+  have hlt := uctDecodeRegs_lt_uctRegTop
+  have hltE := uctEmitRegs_lt_uctRegTop
+  have hMtop : uctRegTop ≤ M := uctRegTop_le_uniformMNat N
   have hC : uniformAddrNat N + N ≤ K := by
     change uniformAddrNat N + N ≤ uniformEmitTightEnvelope N
     exact uniform_split_tail_input_end_le_tight N
@@ -502,10 +499,11 @@ lemma programBoundedIn_uniform_writer_append_header_tight (φ : CNF) (σi : Stor
     exact hroom1
   have hp1 := programBoundedIn_writerAppendNatProg_of_state K M uctCurJ uctTmpJ
     start [] (.reg uctFreshReg) σi hstartI' uniform_cur_j_bounds.1 uniform_cur_j_bounds.2
-    (by simp [uctCurJ]; omega) (by simp [uctTmpJ]; omega)
+    (by have := uniform_emit_writer_layout_le_tight N; simpa [K] using this.1)
+    (by have := uniform_emit_writer_layout_le_tight N; simpa [K] using this.2.1)
     (by have := uniform_emit_writer_layout_le_tight N; simpa [K, M] using this.2.2.1)
     (by have := uniform_emit_writer_layout_le_tight N; simpa [K, M] using this.2.2.2)
-    (by simp only [ExprBoundedIn, uctFreshReg]; omega) hroom1'
+    (by simp only [ExprBoundedIn]; omega) hroom1'
   let σh1 := (writerAppendNatProg uctCurJ uctTmpJ (.reg uctFreshReg)).eval σi
   have hs1 : WriterState σh1 M uctCurJ start (encodeNat numVars) := by
     simpa [σh1, Expr.eval, hnumI'] using writerAppendNatProg_eval M uctCurJ uctTmpJ start []
@@ -530,10 +528,11 @@ lemma programBoundedIn_uniform_writer_append_header_tight (φ : CNF) (σi : Stor
     exact hroom2
   have hp2 := programBoundedIn_writerAppendNatProg_of_state K M uctCurJ uctTmpJ
     start (encodeNat numVars) (.reg uctCountReg) σh1 hs1 uniform_cur_j_bounds.1
-    uniform_cur_j_bounds.2 (by simp [uctCurJ]; omega) (by simp [uctTmpJ]; omega)
+    uniform_cur_j_bounds.2 (by have := uniform_emit_writer_layout_le_tight N; simpa [K] using this.1)
+    (by have := uniform_emit_writer_layout_le_tight N; simpa [K] using this.2.1)
     (by have := uniform_emit_writer_layout_le_tight N; simpa [K, M] using this.2.2.1)
     (by have := uniform_emit_writer_layout_le_tight N; simpa [K, M] using this.2.2.2)
-    (by simp only [ExprBoundedIn, uctCountReg]; omega) hroom2'
+    (by simp only [ExprBoundedIn]; omega) hroom2'
   have hheader : ProgramBoundedIn K σi
       (writerAppendHeaderProg uctCurJ uctTmpJ uctFreshReg uctCountReg) := by
     simpa [writerAppendHeaderProg, σh1, eval_seq] using ⟨hp1, hp2⟩
@@ -555,10 +554,9 @@ lemma uniformProducerResetStore_tight_init (φ : CNF) :
     change 1 ≤ uniformEmitTightEnvelope N
     simp [uniformEmitTightEnvelope, uniformMNat, uniformStartNat, uniformSlackNat,
       relocateControlGap]
-  have hK25 : 25 ≤ K := by
-    change 25 ≤ uniformEmitTightEnvelope N
-    have hM : 25 ≤ uniformMNat N := uctRegTop_le_uniformMNat N
-    simp [uniformEmitTightEnvelope]
+  have hKtop : uctRegTop ≤ K := uctRegTop_le_uniformEmitTightEnvelope N
+  have hlt := uctDecodeRegs_lt_uctRegTop
+  have hltE := uctEmitRegs_lt_uctRegTop
   have hC : uniformAddrNat N + N ≤ K := by
     change uniformAddrNat N + N ≤ uniformEmitTightEnvelope N
     exact uniform_split_tail_input_end_le_tight N
@@ -589,7 +587,7 @@ lemma uniformProducerResetStore_tight_init (φ : CNF) :
       simpa [Expr.eval] using hσ1 uctInputBaseReg
     simpa [uniformCursorInitProg, eval_seq] using storeValuesLe_assign hσ1 hcursorExpr
   exact program_eval_storeValuesLe _ uniformControlInitProg hK1 hσC
-    (programBoundedIn_uniformControlInitProg K _ hK25) scanFree_uniformControlInitProg
+    (programBoundedIn_uniformControlInitProg K _ hKtop) scanFree_uniformControlInitProg
 
 /-- The decoder pass computes the variable maximum, fresh base, clause count and seen flag
 statistics, and fixes every register outside its working set. -/
@@ -670,10 +668,9 @@ lemma uniformProducerResetStore_tight_decoded_store (φ : CNF) (σ0 σd : Store)
     StoreValuesLe (uniformEmitTightEnvelope (encodeCNF φ).length) σd := by
   set N := (encodeCNF φ).length
   set K := uniformEmitTightEnvelope N
-  have hK25 : 25 ≤ K := by
-    change 25 ≤ uniformEmitTightEnvelope N
-    have hM : 25 ≤ uniformMNat N := uctRegTop_le_uniformMNat N
-    simp [uniformEmitTightEnvelope]
+  have hKtop : uctRegTop ≤ K := uctRegTop_le_uniformEmitTightEnvelope N
+  have hlt := uctDecodeRegs_lt_uctRegTop
+  have hltE := uctEmitRegs_lt_uctRegTop
   have hC : uniformAddrNat N + N ≤ K := uniform_split_tail_input_end_le_tight N
   have hN : N ≤ K := by omega
   have hnum : (toThreeCNF φ).numVars ≤ K := by
@@ -771,10 +768,9 @@ lemma uniformProducerResetStore_tight_arena_store (φ : CNF) (σd σa : Store)
   set K := uniformEmitTightEnvelope N
   set σp := uniformPostDecodeStatsProg.eval σd
   set σs := uniformSaveBoundProg.eval σp
-  have hK25 : 25 ≤ K := by
-    change 25 ≤ uniformEmitTightEnvelope N
-    have hM : 25 ≤ uniformMNat N := uctRegTop_le_uniformMNat N
-    simp [uniformEmitTightEnvelope]
+  have hKtop : uctRegTop ≤ K := uctRegTop_le_uniformEmitTightEnvelope N
+  have hlt := uctDecodeRegs_lt_uctRegTop
+  have hltE := uctEmitRegs_lt_uctRegTop
   have hC : uniformAddrNat N + N ≤ K := uniform_split_tail_input_end_le_tight N
   have hN : N ≤ K := by omega
   have hnum : (toThreeCNF φ).numVars ≤ K := by
@@ -854,15 +850,14 @@ lemma uniformProducerResetStore_tight_startup (φ : CNF) (σa : Store)
     change 1 ≤ uniformEmitTightEnvelope N
     simp [uniformEmitTightEnvelope, uniformMNat, uniformStartNat, uniformSlackNat,
       relocateControlGap]
-  have hK25 : 25 ≤ K := by
-    change 25 ≤ uniformEmitTightEnvelope N
-    have hM : 25 ≤ uniformMNat N := uctRegTop_le_uniformMNat N
-    simp [uniformEmitTightEnvelope]
+  have hKtop : uctRegTop ≤ K := uctRegTop_le_uniformEmitTightEnvelope N
+  have hlt := uctDecodeRegs_lt_uctRegTop
+  have hltE := uctEmitRegs_lt_uctRegTop
   have hCstart : uniformStartNat ≤ K := by
     have h := uniformAddrNat_ge_start N
     have hC : uniformAddrNat N + N ≤ K := uniform_split_tail_input_end_le_tight N
     omega
-  have hM25 : 25 ≤ uniformMNat N := uctRegTop_le_uniformMNat N
+  have hMtop : uctRegTop ≤ uniformMNat N := uctRegTop_le_uniformMNat N
   have hrew := uniform_rewind_eval φ σa hpre.savedBound hpre.inputBase hpre.inputBits
   set σr := (secondPassRewindProgramAt uctCursorReg uctInputBaseReg uctOuterReg
     uctDoneReg uctSavedBoundReg).eval σa
@@ -884,13 +879,13 @@ lemma uniformProducerResetStore_tight_startup (φ : CNF) (σa : Store)
     have hr : σr uctFreshReg = σa uctFreshReg :=
       hrew.2.2.2 uctFreshReg (by decide) (by decide) (by decide)
     have hi := ctlAssign_eval_diff uctCurJ uniformStartE σr uctFreshReg
-      (by simp only [h0r, uctFreshReg, uctCurJ]; omega)
+      (by simp only [h0r, uctCurJ]; omega)
     exact hi.trans (hr.trans hpre.fresh)
   have hcountI : σi uctCountReg = (toThreeCNF φ).clauses.length := by
     have hr : σr uctCountReg = σa uctCountReg :=
       hrew.2.2.2 uctCountReg (by decide) (by decide) (by decide)
     have hi := ctlAssign_eval_diff uctCurJ uniformStartE σr uctCountReg
-      (by simp only [h0r, uctCountReg, uctCurJ]; omega)
+      (by simp only [h0r, uctCurJ]; omega)
     exact hi.trans (hr.trans hpre.count)
   have hheader := programBoundedIn_uniform_writer_append_header_tight φ σi hstartI hnumI hcountI
   have hσst : StoreValuesLe K
@@ -905,7 +900,7 @@ lemma uniformProducerResetStore_tight_startup (φ : CNF) (σa : Store)
       (scanFree_writerAppendHeaderProg _ _ _ _)
   exact storeValuesLe_uniformEmitResetProg K _ hK1
     (storeValuesLe_uniformFreshFromMaxProg K _ hK1
-      (storeValuesLe_uniformEmitAuxInitProg K _ hK1 hσst hK25) hK25) hK25
+      (storeValuesLe_uniformEmitAuxInitProg K _ hK1 hσst hKtop) hKtop) hKtop
 
 lemma uniformProducerResetStore_tight (φ : CNF) :
     StoreValuesLe (uniformEmitTightEnvelope (encodeCNF φ).length)

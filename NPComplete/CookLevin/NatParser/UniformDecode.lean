@@ -649,6 +649,9 @@ lemma uctDecodeRegs_lt_uctRegTop :
     uctInputBaseReg < uctRegTop ∧ uctSeenReg < uctRegTop := by
   decide
 
+lemma uctRegTop_pos : 0 < uctRegTop :=
+  uctDecodeRegs_lt_uctRegTop.1
+
 /-- Working controls that must not keep leftover relocate bits.  Cursor, bound,
     and input base are set by relocate/cursor-init and are excluded. -/
 def uctControlRegs : List ℕ :=
