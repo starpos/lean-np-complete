@@ -209,6 +209,45 @@ discharges the two hypotheses at `σ := (loadWordsProg ...).eval
 (bitInputStore bits)` via `loadWordsProg_untouched_ctl_zero` and
 `program_eval_storeValuesLe`. -/
 
+/-- Every offset in `[14, 24]` is the register of one of the setup-written
+    parameter cells, so a case split by role covers the whole interval. -/
+lemma generator_param_cells_cover (j : ℕ) (hlo : 14 ≤ j) (hhi : j ≤ 24) :
+    j = emTblJ ∨ j = persistWReg ∨ j = persistTReg ∨ j = initFreeLenReg ∨
+      j = initPrefLenReg ∨ j = initPrefBaseReg ∨ j = transKindBaseReg ∨
+      j = transArg1BaseReg ∨ j = transArg2BaseReg ∨ j = acceptOutBaseReg ∨
+      j = generatorTableBaseReg := by
+  unfold emTblJ persistWReg persistTReg initFreeLenReg initPrefLenReg initPrefBaseReg
+    transKindBaseReg transArg1BaseReg transArg2BaseReg acceptOutBaseReg
+    generatorTableBaseReg
+  omega
+
+/-- The parameter cells `M+14 .. M+24` of the post-setup store hold values
+    `≤ envK`, whichever role each offset plays. -/
+lemma post_setup_param_cells_le (p time : Polynomial ℕ) (d : TableauDescriptor)
+    (prefIdx allowedIdx outIdx : List ℕ) (σ : Store) (N : ℕ) (h0 : σ 0 = N)
+    (j : ℕ) (hlo : 14 ≤ j) (hhi : j ≤ 24) :
+    ((Program.assign 0 (setupME p time d allowedIdx)).eval
+      ((generatorSetupProg p time d allowedIdx outIdx).eval σ))
+      (setupM p time d allowedIdx N + j) ≤
+      Polynomial.eval N (envK p time d prefIdx allowedIdx outIdx) := by
+  have hpins := post_setup_pins p time d allowedIdx outIdx σ N h0
+  simp only at hpins
+  obtain ⟨_, _, hemt, htblreg, hW, hT, hfree, hpreflen, hprefbase, hkind, harg1, harg2, hout⟩ :=
+    hpins
+  rcases generator_param_cells_cover j hlo hhi with h | h | h | h | h | h | h | h | h | h | h <;>
+    subst h
+  · rw [hemt]; exact envK_ge_tableBase p time d prefIdx allowedIdx outIdx N
+  · rw [hW]; exact envK_ge_window p time d prefIdx allowedIdx outIdx N
+  · rw [hT]; exact envK_ge_time p time d prefIdx allowedIdx outIdx N
+  · rw [hfree]; exact envK_ge_freeLen p time d prefIdx allowedIdx outIdx N
+  · rw [hpreflen]; exact envK_ge_prefLen p time d prefIdx allowedIdx outIdx N
+  · rw [hprefbase]; exact envK_ge_prefBase p time d prefIdx allowedIdx outIdx N
+  · rw [hkind]; exact envK_ge_kindBase p time d prefIdx allowedIdx outIdx N
+  · rw [harg1]; exact envK_ge_arg1Base p time d prefIdx allowedIdx outIdx N
+  · rw [harg2]; exact envK_ge_arg2Base p time d prefIdx allowedIdx outIdx N
+  · rw [hout]; exact envK_ge_outBase p time d prefIdx allowedIdx outIdx N
+  · rw [htblreg]; exact envK_ge_tableBase p time d prefIdx allowedIdx outIdx N
+
 /-- The control and parameter cells `M+2 .. M+24` all hold values `≤ envK` on
     the store `generatorSetupProg` then `.assign 0 (setupME p)` produce from
     any entry `σ` with `σ 0 = N`, given the twelve untouched cells (`M+2 ..
@@ -225,67 +264,13 @@ lemma post_setup_tightCells (p time : Polynomial ℕ) (d : TableauDescriptor)
       (setupM p time d allowedIdx N)
       ((Program.assign 0 (setupME p time d allowedIdx)).eval
         ((generatorSetupProg p time d allowedIdx outIdx).eval σ)) := by
-  have hpins := post_setup_pins p time d allowedIdx outIdx σ N h0
-  simp only at hpins
-  obtain ⟨_, hwp, hemt, htblreg, hW, hT, hfree, hpreflen, hprefbase, hkind, harg1, harg2, hout⟩ :=
-    hpins
-  have huntouched : ∀ j, 2 ≤ j → j ≤ 13 →
-      (Program.assign 0 (setupME p time d allowedIdx)).eval
-        ((generatorSetupProg p time d allowedIdx outIdx).eval σ)
-        (setupM p time d allowedIdx N + j) ≤
-        Polynomial.eval N (envK p time d prefIdx allowedIdx outIdx) := by
-    intro j hj2 hj13
-    rw [handoff_frame_ne p time d allowedIdx outIdx σ N (setupM p time d allowedIdx N + j) h0
+  intro j hj2 hj24
+  by_cases hj : j ≤ 13
+  · rw [handoff_frame_ne p time d allowedIdx outIdx σ N (setupM p time d allowedIdx N + j) h0
       (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) (by omega)
       (by omega) (by omega) (by omega) (by omega) (by omega)]
-    exact hUntouched j hj2 hj13
-  intro j hj2 hj24
-  interval_cases j
-  · exact huntouched 2 (by omega) (by omega)
-  · exact huntouched 3 (by omega) (by omega)
-  · exact huntouched 4 (by omega) (by omega)
-  · exact huntouched 5 (by omega) (by omega)
-  · exact huntouched 6 (by omega) (by omega)
-  · exact huntouched 7 (by omega) (by omega)
-  · exact huntouched 8 (by omega) (by omega)
-  · exact huntouched 9 (by omega) (by omega)
-  · exact huntouched 10 (by omega) (by omega)
-  · exact huntouched 11 (by omega) (by omega)
-  · exact huntouched 12 (by omega) (by omega)
-  · exact huntouched 13 (by omega) (by omega)
-  · rw [show setupM p time d allowedIdx N + (14 : ℕ)
-      = setupM p time d allowedIdx N + emTblJ from rfl, hemt]
-    exact envK_ge_tableBase p time d prefIdx allowedIdx outIdx N
-  · rw [show setupM p time d allowedIdx N + (15 : ℕ)
-      = setupM p time d allowedIdx N + persistWReg from rfl, hW]
-    exact envK_ge_window p time d prefIdx allowedIdx outIdx N
-  · rw [show setupM p time d allowedIdx N + (16 : ℕ)
-      = setupM p time d allowedIdx N + persistTReg from rfl, hT]
-    exact envK_ge_time p time d prefIdx allowedIdx outIdx N
-  · rw [show setupM p time d allowedIdx N + (17 : ℕ)
-      = setupM p time d allowedIdx N + initFreeLenReg from rfl, hfree]
-    exact envK_ge_freeLen p time d prefIdx allowedIdx outIdx N
-  · rw [show setupM p time d allowedIdx N + (18 : ℕ)
-      = setupM p time d allowedIdx N + initPrefLenReg from rfl, hpreflen]
-    exact envK_ge_prefLen p time d prefIdx allowedIdx outIdx N
-  · rw [show setupM p time d allowedIdx N + (19 : ℕ)
-      = setupM p time d allowedIdx N + initPrefBaseReg from rfl, hprefbase]
-    exact envK_ge_prefBase p time d prefIdx allowedIdx outIdx N
-  · rw [show setupM p time d allowedIdx N + (20 : ℕ)
-      = setupM p time d allowedIdx N + transKindBaseReg from rfl, hkind]
-    exact envK_ge_kindBase p time d prefIdx allowedIdx outIdx N
-  · rw [show setupM p time d allowedIdx N + (21 : ℕ)
-      = setupM p time d allowedIdx N + transArg1BaseReg from rfl, harg1]
-    exact envK_ge_arg1Base p time d prefIdx allowedIdx outIdx N
-  · rw [show setupM p time d allowedIdx N + (22 : ℕ)
-      = setupM p time d allowedIdx N + transArg2BaseReg from rfl, harg2]
-    exact envK_ge_arg2Base p time d prefIdx allowedIdx outIdx N
-  · rw [show setupM p time d allowedIdx N + (23 : ℕ)
-      = setupM p time d allowedIdx N + acceptOutBaseReg from rfl, hout]
-    exact envK_ge_outBase p time d prefIdx allowedIdx outIdx N
-  · rw [show setupM p time d allowedIdx N + (24 : ℕ)
-      = setupM p time d allowedIdx N + generatorTableBaseReg from rfl, htblreg]
-    exact envK_ge_tableBase p time d prefIdx allowedIdx outIdx N
+    exact hUntouched j hj2 hj
+  · exact post_setup_param_cells_le p time d prefIdx allowedIdx outIdx σ N h0 j (by omega) hj24
 
 /-- Every cell of the post-setup store holds a value `≤ envB`, given the
     entry store `σ` already does (`hσB`): the twelve written cells hold
@@ -299,12 +284,9 @@ lemma post_setup_storeValuesLe (p time : Polynomial ℕ) (d : TableauDescriptor)
       ((Program.assign 0 (setupME p time d allowedIdx)).eval
         ((generatorSetupProg p time d allowedIdx outIdx).eval σ)) := by
   have hKB := envB_ge_envK p time d prefIdx allowedIdx outIdx N
-  have hK1 : (1 : ℕ) ≤ Polynomial.eval N (envK p time d prefIdx allowedIdx outIdx) :=
-    envK_ge_one p time d prefIdx allowedIdx outIdx N
   have hpins := post_setup_pins p time d allowedIdx outIdx σ N h0
   simp only at hpins
-  obtain ⟨h0', hwp, hemt, htblreg, hW, hT, hfree, hpreflen, hprefbase, hkind, harg1, harg2, hout⟩ :=
-    hpins
+  obtain ⟨h0', hwp, -⟩ := hpins
   intro r
   by_cases hr0 : r = 0
   · subst hr0; rw [h0']
@@ -313,70 +295,19 @@ lemma post_setup_storeValuesLe (p time : Polynomial ℕ) (d : TableauDescriptor)
   by_cases hr1 : r = setupM p time d allowedIdx N + wpJ
   · subst hr1; rw [hwp]
     have := envK_ge_tableBase p time d prefIdx allowedIdx outIdx N; omega
-  by_cases hr14 : r = setupM p time d allowedIdx N + 14
-  · subst hr14
-    rw [show setupM p time d allowedIdx N + (14 : ℕ)
-      = setupM p time d allowedIdx N + emTblJ from rfl, hemt]
-    have := envK_ge_tableBase p time d prefIdx allowedIdx outIdx N; omega
-  by_cases hr15 : r = setupM p time d allowedIdx N + 15
-  · subst hr15
-    rw [show setupM p time d allowedIdx N + (15 : ℕ)
-      = setupM p time d allowedIdx N + persistWReg from rfl, hW]
-    have := envK_ge_window p time d prefIdx allowedIdx outIdx N; omega
-  by_cases hr16 : r = setupM p time d allowedIdx N + 16
-  · subst hr16
-    rw [show setupM p time d allowedIdx N + (16 : ℕ)
-      = setupM p time d allowedIdx N + persistTReg from rfl, hT]
-    have := envK_ge_time p time d prefIdx allowedIdx outIdx N; omega
-  by_cases hr17 : r = setupM p time d allowedIdx N + 17
-  · subst hr17
-    rw [show setupM p time d allowedIdx N + (17 : ℕ)
-      = setupM p time d allowedIdx N + initFreeLenReg from rfl,
-      hfree]
-    have := envK_ge_freeLen p time d prefIdx allowedIdx outIdx N; omega
-  by_cases hr18 : r = setupM p time d allowedIdx N + 18
-  · subst hr18
-    rw [show setupM p time d allowedIdx N + (18 : ℕ)
-      = setupM p time d allowedIdx N + initPrefLenReg from rfl,
-      hpreflen]
-    have := envK_ge_prefLen p time d prefIdx allowedIdx outIdx N; omega
-  by_cases hr19 : r = setupM p time d allowedIdx N + 19
-  · subst hr19
-    rw [show setupM p time d allowedIdx N + (19 : ℕ)
-      = setupM p time d allowedIdx N + initPrefBaseReg from rfl,
-      hprefbase]
-    have := envK_ge_prefBase p time d prefIdx allowedIdx outIdx N; omega
-  by_cases hr20 : r = setupM p time d allowedIdx N + 20
-  · subst hr20
-    rw [show setupM p time d allowedIdx N + (20 : ℕ)
-      = setupM p time d allowedIdx N + transKindBaseReg from rfl,
-      hkind]
-    have := envK_ge_kindBase p time d prefIdx allowedIdx outIdx N; omega
-  by_cases hr21 : r = setupM p time d allowedIdx N + 21
-  · subst hr21
-    rw [show setupM p time d allowedIdx N + (21 : ℕ)
-      = setupM p time d allowedIdx N + transArg1BaseReg from rfl,
-      harg1]
-    have := envK_ge_arg1Base p time d prefIdx allowedIdx outIdx N; omega
-  by_cases hr22 : r = setupM p time d allowedIdx N + 22
-  · subst hr22
-    rw [show setupM p time d allowedIdx N + (22 : ℕ)
-      = setupM p time d allowedIdx N + transArg2BaseReg from rfl,
-      harg2]
-    have := envK_ge_arg2Base p time d prefIdx allowedIdx outIdx N; omega
-  by_cases hr23 : r = setupM p time d allowedIdx N + 23
-  · subst hr23
-    rw [show setupM p time d allowedIdx N + (23 : ℕ)
-      = setupM p time d allowedIdx N + acceptOutBaseReg from rfl,
-      hout]
-    have := envK_ge_outBase p time d prefIdx allowedIdx outIdx N; omega
-  by_cases hr24 : r = setupM p time d allowedIdx N + 24
-  · subst hr24
-    rw [show setupM p time d allowedIdx N + (24 : ℕ) =
-      setupM p time d allowedIdx N + generatorTableBaseReg from rfl, htblreg]
-    have := envK_ge_tableBase p time d prefIdx allowedIdx outIdx N; omega
-  · rw [handoff_frame_ne p time d allowedIdx outIdx σ N r h0 hr0
-      hr1 hr14 hr15 hr16 hr17 hr18 hr19 hr20 hr21 hr22 hr23 hr24]
+  by_cases hcell : ∃ j, 14 ≤ j ∧ j ≤ 24 ∧ r = setupM p time d allowedIdx N + j
+  · obtain ⟨j, hj1, hj2, rfl⟩ := hcell
+    have := post_setup_param_cells_le p time d prefIdx allowedIdx outIdx σ N h0 j hj1 hj2
+    omega
+  · have hne : ∀ j, 14 ≤ j → j ≤ 24 → r ≠ setupM p time d allowedIdx N + j :=
+      fun j hj1 hj2 h => hcell ⟨j, hj1, hj2, h⟩
+    rw [handoff_frame_ne p time d allowedIdx outIdx σ N r h0 hr0
+      hr1 (hne 14 (by norm_num) (by norm_num)) (hne 15 (by norm_num) (by norm_num))
+      (hne 16 (by norm_num) (by norm_num)) (hne 17 (by norm_num) (by norm_num))
+      (hne 18 (by norm_num) (by norm_num)) (hne 19 (by norm_num) (by norm_num))
+      (hne 20 (by norm_num) (by norm_num)) (hne 21 (by norm_num) (by norm_num))
+      (hne 22 (by norm_num) (by norm_num)) (hne 23 (by norm_num) (by norm_num))
+      (hne 24 (by norm_num) (by norm_num))]
     exact hσB r
 
 /-! ## Stage 1 and stage 2 are unconditionally bounded at `envB`

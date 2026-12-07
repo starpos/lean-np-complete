@@ -29,8 +29,10 @@ structure TransParamPlacement
   w_min : 15 ≤ wReg
   w_t : wReg < tReg
   t_kb : tReg < kbReg
-  kb_a1 : kbReg < a1Reg
-  a1_a2 : a1Reg < a2Reg
+  t_a1 : tReg < a1Reg
+  kb_ne_a1 : kbReg ≠ a1Reg
+  kb_lt_a2 : kbReg < a2Reg
+  a1_lt_a2 : a1Reg < a2Reg
   a2_le : a2Reg ≤ Jmax
 
 structure TransParamTablePlacement
@@ -47,12 +49,18 @@ def transArg1BaseReg : ℕ := 21
 def transArg2BaseReg : ℕ := 22
 def transParamCellJmax : ℕ := 22
 
+lemma trans_param_fixed_placement_of_le (Jmax : ℕ)
+    (hJ : transArg2BaseReg ≤ Jmax) :
+    TransParamPlacement Jmax transWReg transTReg
+      transKindBaseReg transArg1BaseReg transArg2BaseReg := by
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, hJ⟩ <;>
+    simp only [transWReg, transTReg, transKindBaseReg, transArg1BaseReg,
+      transArg2BaseReg, ctlJmax] at hJ ⊢ <;> omega
+
 lemma trans_param_fixed_placement :
     TransParamPlacement transParamCellJmax transWReg transTReg
-      transKindBaseReg transArg1BaseReg transArg2BaseReg := by
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;>
-    simp [transParamCellJmax, transWReg, transTReg, transKindBaseReg,
-      transArg1BaseReg, transArg2BaseReg, ctlJmax]
+      transKindBaseReg transArg1BaseReg transArg2BaseReg :=
+  trans_param_fixed_placement_of_le _ (by simp [transParamCellJmax, transArg2BaseReg])
 
 lemma trans_param_placement_satisfiable :
     ∃ Jmax wReg tReg kbReg a1Reg a2Reg,
@@ -68,9 +76,8 @@ lemma trans_param_full_placement_satisfiable (M lenk len1 len2 : ℕ) :
         kindBase lenk arg1Base len1 arg2Base len2 := by
   refine ⟨26 + lenk + len1 + len2, M + 24, M + 25 + lenk,
     M + 26 + lenk + len1, ?_, ?_⟩
-  · refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;>
-      simp [transWReg, transTReg, transKindBaseReg, transArg1BaseReg,
-        transArg2BaseReg, ctlJmax] <;> omega
+  · exact trans_param_fixed_placement_of_le _
+      (by simp [transArg2BaseReg]; omega)
   · refine ⟨?_, ?_, ?_, ?_⟩
     · simp [transArg2BaseReg]
     · omega
@@ -87,8 +94,9 @@ lemma trans_param_bases_above_ctl
   have hw := hplace.w_min
   have hwt := hplace.w_t
   have htk := hplace.t_kb
-  have hka := hplace.kb_a1
-  have haa := hplace.a1_a2
+  have hta1 := hplace.t_a1
+  have hka2 := hplace.kb_lt_a2
+  have haa := hplace.a1_lt_a2
   have hb := htable.params_kind
   have hk := htable.kind_arg1
   have h1 := htable.arg1_arg2
@@ -160,8 +168,9 @@ lemma trans_param_pins0_ok
   have hw := hplace.w_min
   have hwt := hplace.w_t
   have htk := hplace.t_kb
-  have hka := hplace.kb_a1
-  have haa := hplace.a1_a2
+  have hta1 := hplace.t_a1
+  have hka2 := hplace.kb_lt_a2
+  have haa := hplace.a1_lt_a2
   have hle := hplace.a2_le
   unfold ctlJmax at hiJctl
   rcases hq with rfl | rfl | rfl | rfl | rfl
@@ -319,8 +328,9 @@ lemma trans_param_reg_frame
   have hw := hplace.w_min
   have hwt := hplace.w_t
   have htk := hplace.t_kb
-  have hka := hplace.kb_a1
-  have haa := hplace.a1_a2
+  have hta1 := hplace.t_a1
+  have hka2 := hplace.kb_lt_a2
+  have haa := hplace.a1_lt_a2
   have hle := hplace.a2_le
   have hj1 : 1 ≤ j := by rcases hj with rfl | rfl | rfl | rfl | rfl <;> omega
   have hjle : j ≤ Jmax := by rcases hj with rfl | rfl | rfl | rfl | rfl <;> omega
@@ -979,8 +989,9 @@ lemma trans_param_bases_above_scratch
   have hw := hplace.w_min
   have hwt := hplace.w_t
   have htk := hplace.t_kb
-  have hka := hplace.kb_a1
-  have haa := hplace.a1_a2
+  have hta1 := hplace.t_a1
+  have hka2 := hplace.kb_lt_a2
+  have haa := hplace.a1_lt_a2
   have hb := htable.params_kind
   have hk := htable.kind_arg1
   have h1 := htable.arg1_arg2

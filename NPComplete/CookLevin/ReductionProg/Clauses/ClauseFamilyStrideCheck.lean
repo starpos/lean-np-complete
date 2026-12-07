@@ -204,16 +204,18 @@ lemma trans_param_cells_agree :
     transWReg = persistWReg ∧ transTReg = persistTReg ∧
       transWReg = uniquenessWReg ∧ transTReg = uniquenessTReg ∧
       transWReg = initWReg ∧ transTReg = initTReg ∧
-      transKindBaseReg = 20 ∧ transArg1BaseReg = 21 ∧ transArg2BaseReg = 22 :=
-  ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+      transKindBaseReg ≠ transArg1BaseReg ∧ transKindBaseReg ≠ transArg2BaseReg ∧
+      transArg1BaseReg ≠ transArg2BaseReg :=
+  ⟨rfl, rfl, rfl, rfl, rfl, rfl, by decide, by decide, by decide⟩
 
 lemma persist_param_placement_of_trans
     (Jmax wReg tReg kbReg a1Reg a2Reg : ℕ)
     (h : TransParamPlacement Jmax wReg tReg kbReg a1Reg a2Reg) :
     PersistParamPlacement Jmax wReg tReg := by
   have htk := h.t_kb
-  have hka := h.kb_a1
-  have haa := h.a1_a2
+  have hta1 := h.t_a1
+  have hka2 := h.kb_lt_a2
+  have haa := h.a1_lt_a2
   have hle := h.a2_le
   exact persist_param_placement_of_ordered_wt Jmax wReg tReg h.ctl_le h.w_min h.w_t
     (by omega)
@@ -226,13 +228,11 @@ lemma uniqueness_param_placement_of_trans
     (persist_param_placement_of_trans Jmax wReg tReg kbReg a1Reg a2Reg h)
 
 lemma trans_param_placement_of_persist (Jmax : ℕ)
-    (h : PersistParamPlacement Jmax transWReg transTReg)
+    (_h : PersistParamPlacement Jmax transWReg transTReg)
     (ha2 : transArg2BaseReg ≤ Jmax) :
     TransParamPlacement Jmax transWReg transTReg transKindBaseReg
-      transArg1BaseReg transArg2BaseReg := by
-  refine ⟨h.ctl_le, h.w_min, ?_, ?_, ?_, ?_, ha2⟩ <;>
-    simp [transWReg, transTReg, transKindBaseReg, transArg1BaseReg,
-      transArg2BaseReg]
+      transArg1BaseReg transArg2BaseReg :=
+  trans_param_fixed_placement_of_le Jmax ha2
 
 lemma trans_param_placement_of_uniqueness (Jmax : ℕ)
     (h : UniquenessParamPlacement Jmax transWReg transTReg)
@@ -473,9 +473,9 @@ def transParamCheckStore : Store := fun r =>
   if r = 1 then 40
   else if r = 15 then 2
   else if r = 16 then 3
-  else if r = 20 then 24
-  else if r = 21 then 26
-  else if r = 22 then 28
+  else if r = transKindBaseReg then 24
+  else if r = transArg1BaseReg then 26
+  else if r = transArg2BaseReg then 28
   else if r = 23 then 1
   else if r = 25 then 1
   else if r = 27 then 1
@@ -492,33 +492,37 @@ lemma trans_param_check_frozen :
     rcases hq with rfl | rfl | rfl | rfl | rfl <;>
       norm_num [transParamCheckStore, transWReg, transTReg, transKindBaseReg,
         transArg1BaseReg, transArg2BaseReg]
-  · refine ⟨by norm_num [transParamCheckStore, transCheckDesc], fun k hk => ?_⟩
+  · refine ⟨by norm_num [transParamCheckStore, transKindBaseReg, transArg1BaseReg,
+      transArg2BaseReg, transCheckDesc], fun k hk => ?_⟩
     simp only [transCheckDesc, List.map_cons, List.map_nil, List.length_cons,
       List.length_nil] at hk
     have hk0 : k = 0 := by omega
     subst k
-    norm_num [transParamCheckStore, transCheckDesc, transKind]
-  · refine ⟨by norm_num [transParamCheckStore, transCheckDesc], fun k hk => ?_⟩
+    norm_num [transParamCheckStore, transKindBaseReg, transArg1BaseReg,
+      transArg2BaseReg, transCheckDesc, transKind]
+  · refine ⟨by norm_num [transParamCheckStore, transKindBaseReg, transArg1BaseReg,
+      transArg2BaseReg, transCheckDesc], fun k hk => ?_⟩
     simp only [transCheckDesc, List.map_cons, List.map_nil, List.length_cons,
       List.length_nil] at hk
     have hk0 : k = 0 := by omega
     subst k
-    norm_num [transParamCheckStore, transCheckDesc, transArg1]
-  · refine ⟨by norm_num [transParamCheckStore, transCheckDesc], fun k hk => ?_⟩
+    norm_num [transParamCheckStore, transKindBaseReg, transArg1BaseReg,
+      transArg2BaseReg, transCheckDesc, transArg1]
+  · refine ⟨by norm_num [transParamCheckStore, transKindBaseReg, transArg1BaseReg,
+      transArg2BaseReg, transCheckDesc], fun k hk => ?_⟩
     simp only [transCheckDesc, List.map_cons, List.map_nil, List.length_cons,
       List.length_nil] at hk
     have hk0 : k = 0 := by omega
     subst k
-    norm_num [transParamCheckStore, transCheckDesc, transArg2]
+    norm_num [transParamCheckStore, transKindBaseReg, transArg1BaseReg,
+      transArg2BaseReg, transCheckDesc, transArg2]
 
 lemma trans_writer_param_concrete_rows :
     ∃ prog : Program, RowsWritten (prog.eval transParamCheckStore) 40
       (descTransClauses (denseLayout 2 2 2) transCheckDesc 2 3) := by
   have hplace : TransParamPlacement 30 transWReg transTReg transKindBaseReg
-      transArg1BaseReg transArg2BaseReg := by
-    refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;>
-      norm_num [transWReg, transTReg, transKindBaseReg, transArg1BaseReg,
-        transArg2BaseReg, ctlJmax]
+      transArg1BaseReg transArg2BaseReg :=
+    trans_param_fixed_placement_of_le 30 (by norm_num [transArg2BaseReg])
   have htable : TransParamTablePlacement 0 30 transArg2BaseReg 24
       (transCheckDesc.table.map transKind).length 26
       (transCheckDesc.table.map transArg1).length 28
@@ -529,8 +533,10 @@ lemma trans_writer_param_concrete_rows :
     transWReg transTReg transKindBaseReg transArg1BaseReg transArg2BaseReg
     hplace htable
   exact ⟨_, (hw transParamCheckStore 40 trans_param_check_frozen
-    (by norm_num [transParamCheckStore])
-    (by norm_num [transParamCheckStore, wpJ]) (by norm_num)).2.2.2.1⟩
+    (by norm_num [transParamCheckStore, transKindBaseReg, transArg1BaseReg,
+      transArg2BaseReg])
+    (by norm_num [transParamCheckStore, transKindBaseReg, transArg1BaseReg,
+      transArg2BaseReg, wpJ]) (by norm_num)).2.2.2.1⟩
 
 lemma transFamilyProgParam_serves_any_parameters
     (M Jmax nS mS nC mC : ℕ) (d : TableauDescriptor)
@@ -584,10 +590,8 @@ lemma transFamilyProgParam_serves_distinct_parameters (nS mS nC mC : ℕ) :
           (transCheckDesc.table.map transKind) (transCheckDesc.table.map transArg1)
           (transCheckDesc.table.map transArg2)) := by
   have hplace : TransParamPlacement 40 transWReg transTReg transKindBaseReg
-      transArg1BaseReg transArg2BaseReg := by
-    refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;>
-      norm_num [transWReg, transTReg, transKindBaseReg, transArg1BaseReg,
-        transArg2BaseReg, ctlJmax]
+      transArg1BaseReg transArg2BaseReg :=
+    trans_param_fixed_placement_of_le 40 (by norm_num [transArg2BaseReg])
   have htable₁ : TransParamTablePlacement 0 40 transArg2BaseReg 24
       (transCheckDesc.table.map transKind).length 26
       (transCheckDesc.table.map transArg1).length 28
@@ -702,30 +706,26 @@ The concatenation also needs one store with no overlap across all five groups:
 two groups may agree on shared cells while assigning different values to a cell
 named by only one of them.
 
-The ordered allocation below makes the global separation explicit.  Its strict
-inequalities show that the control block, emitter registers, and run-time
-parameter cells occupy disjoint positions. -/
+The allocation below makes the global separation explicit.  The control
+block, emitter registers, and the window and time cells are strictly ordered,
+and the three transition-table base cells are distinct and lie between the
+last init cell and the accept cell. -/
 
-/-- The generator's control region, in order and without overlap: the writers'
-control block, the emitter's registers, then one cell per run-time parameter. -/
-lemma param_cell_map_is_ordered :
+/-- The generator's control region: the writers' control block, the emitter's
+registers, the window and time cells, the init cells, then the transition base
+cells (pairwise distinct) and the accept cell above all of them. -/
+lemma param_cell_map_is_disjoint :
     ctlJmax < emCurJ ∧ emTblJ < persistWReg ∧ persistWReg < persistTReg ∧
       persistTReg < initFreeLenReg ∧ initFreeLenReg < initPrefLenReg ∧
-      initPrefLenReg < initPrefBaseReg ∧ initPrefBaseReg < transKindBaseReg ∧
-      transKindBaseReg < transArg1BaseReg ∧ transArg1BaseReg < transArg2BaseReg ∧
-      transArg2BaseReg < acceptOutBaseReg := by
-  have e1 : ctlJmax = 7 := rfl
-  have e2 : emCurJ = 8 := rfl
-  have e3 : emTblJ = 14 := rfl
-  have e4 : persistWReg = 15 := rfl
-  have e5 : persistTReg = 16 := rfl
-  have e6 : initFreeLenReg = 17 := rfl
-  have e7 : initPrefLenReg = 18 := rfl
-  have e8 : initPrefBaseReg = 19 := rfl
-  have e9 : transKindBaseReg = 20 := rfl
-  have e10 : transArg1BaseReg = 21 := rfl
-  have e11 : transArg2BaseReg = 22 := rfl
-  have e12 : acceptOutBaseReg = 23 := rfl
+      initPrefLenReg < initPrefBaseReg ∧
+      (initPrefBaseReg < transKindBaseReg ∧ initPrefBaseReg < transArg1BaseReg ∧
+        initPrefBaseReg < transArg2BaseReg) ∧
+      (transKindBaseReg ≠ transArg1BaseReg ∧ transKindBaseReg ≠ transArg2BaseReg ∧
+        transArg1BaseReg ≠ transArg2BaseReg) ∧
+      (transKindBaseReg < acceptOutBaseReg ∧ transArg1BaseReg < acceptOutBaseReg ∧
+        transArg2BaseReg < acceptOutBaseReg) := by
+  unfold ctlJmax emCurJ emTblJ persistWReg persistTReg initFreeLenReg initPrefLenReg
+    initPrefBaseReg transKindBaseReg transArg1BaseReg transArg2BaseReg acceptOutBaseReg
   omega
 
 /-- All five groups stage the window and the time bound at the same two cells,

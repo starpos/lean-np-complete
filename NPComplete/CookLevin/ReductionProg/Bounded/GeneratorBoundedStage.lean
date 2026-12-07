@@ -149,13 +149,20 @@ lemma clauseWriterBounded_loadTransParamsProg
     (harg1 : kindBase + d.table.length + 2 = arg1Base)
     (harg2 : arg1Base + d.table.length + 2 = arg2Base)
     (hMB : M + 24 ≤ B) (hKB : K + 1 ≤ B) (hKS : K ≤ S)
-    (hkindBaseK : kindBase ≤ K) (harg1BaseK : arg1Base ≤ K) (harg2BaseK : arg2Base ≤ K) :
+    (hkindBaseK : kindBase ≤ K) (_harg1BaseK : arg1Base ≤ K) (harg2BaseK : arg2Base ≤ K) :
     ClauseWriterBounded (loadTransParamsProg d) M Jmax wpJ K S B 0 Frozen := by
-  have rkb : transKindBaseReg = 20 := rfl
-  have ra1 : transArg1BaseReg = 21 := rfl
+  have hP := trans_param_fixed_placement
+  have hmap := param_cell_map_is_disjoint
   have ra2 : transArg2BaseReg = 22 := rfl
   have rpb : initPrefBaseReg = 19 := rfl
   have rpl : initPrefLenReg = 18 := rfl
+  have hw := hP.w_t
+  have htk := hP.t_kb
+  have hta1 := hP.t_a1
+  have hk1 := hP.kb_ne_a1
+  have hk2 := hP.kb_lt_a2
+  have h12 := hP.a1_lt_a2
+  obtain ⟨-, -, -, -, -, -, ⟨hpk, hp1, -⟩, -, -⟩ := hmap
   intro τ wp hF h0 hwp hsep hslack hst ht
   obtain ⟨hpref, hplen⟩ := hpins τ hF
   set e1 : Expr := .add (.add (ctlCell initPrefBaseReg) (ctlCell initPrefLenReg)) (.const 2)
@@ -683,11 +690,7 @@ lemma fixed_generator_param_placements (Jmax : ℕ) (hJ : 24 ≤ Jmax) :
       by norm_num [initWReg, initTReg], by norm_num [initTReg, initFreeLenReg],
       by norm_num [initFreeLenReg, initPrefLenReg],
       by norm_num [initPrefLenReg, initPrefBaseReg], by norm_num [initPrefBaseReg]; omega⟩
-  · exact ⟨by unfold ctlJmax; omega, by norm_num [transWReg],
-      by norm_num [transWReg, transTReg], by norm_num [transTReg, transKindBaseReg],
-      by norm_num [transKindBaseReg, transArg1BaseReg],
-      by norm_num [transArg1BaseReg, transArg2BaseReg],
-      by norm_num [transArg2BaseReg]; omega⟩
+  · exact trans_param_fixed_placement_of_le Jmax (by norm_num [transArg2BaseReg]; omega)
   · exact ⟨by unfold ctlJmax; omega, by norm_num [persistWReg],
       by norm_num [persistWReg]; omega, by norm_num [persistTReg],
       by norm_num [persistTReg]; omega, by norm_num [persistWReg, persistTReg]⟩

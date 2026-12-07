@@ -271,14 +271,14 @@ lemma load_trans_params_io (M Jmax W T freeLen prefLen prefBase kindBase
     exact hpins (initPrefBaseReg, prefBase) (by simp [p0, initParamPins0])
   have hplen : τ (M + initPrefLenReg) = prefLen := by
     exact hpins (initPrefLenReg, prefLen) (by simp [p0, initParamPins0])
-  have hk1 : transKindBaseReg < transArg1BaseReg := by
-    norm_num [transKindBaseReg, transArg1BaseReg]
-  have h12 : transArg1BaseReg < transArg2BaseReg := by
-    norm_num [transArg1BaseReg, transArg2BaseReg]
-  have hwk : transWReg < transKindBaseReg := by
-    norm_num [transWReg, transKindBaseReg]
-  have htk : transTReg < transKindBaseReg := by
-    norm_num [transTReg, transKindBaseReg]
+  have hP := trans_param_fixed_placement_of_le Jmax hregs
+  obtain ⟨-, -, -, -, -, -, ⟨hpk, hp1, -⟩, -, -⟩ := param_cell_map_is_disjoint
+  have hk1 := hP.kb_ne_a1
+  have hk2 := hP.kb_lt_a2
+  have h12 := hP.a1_lt_a2
+  have hwt := hP.w_t
+  have htk := hP.t_kb
+  have hta1 := hP.t_a1
   set τ1 := (ctlAssign transKindBaseReg
     (.add (.add (ctlCell initPrefBaseReg) (ctlCell initPrefLenReg)) (.const 2))).eval τ
   have hτ1f (r : ℕ) (hr : r ≠ M + transKindBaseReg) : τ1 r = τ r := by
@@ -809,12 +809,8 @@ lemma trans_stage_io_param (M Jmax W T prefLen prefBase kindBase arg1Base
     simp [transArg2BaseReg] at hk ⊢
     omega
   have hp : TransParamPlacement J2 transWReg transTReg transKindBaseReg
-      transArg1BaseReg transArg2BaseReg := by
-    exact ⟨by have := hJ2reg; simp [ctlJmax, transArg2BaseReg] at *; omega,
-      by simp [transWReg], by simp [transWReg, transTReg],
-      by simp [transTReg, transKindBaseReg],
-      by simp [transKindBaseReg, transArg1BaseReg],
-      by simp [transArg1BaseReg, transArg2BaseReg], hJ2reg⟩
+      transArg1BaseReg transArg2BaseReg :=
+    trans_param_fixed_placement_of_le J2 hJ2reg
   have ht : TransParamTablePlacement M J2 transArg2BaseReg kindBase
       (d.table.map transKind).length arg1Base (d.table.map transArg1).length
       arg2Base (d.table.map transArg2).length := by
