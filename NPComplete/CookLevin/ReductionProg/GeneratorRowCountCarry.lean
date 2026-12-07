@@ -57,7 +57,7 @@ lemma clauseWriterIO_add_cell_of_frame (prog : Program) (M J j v : ℕ)
 
 /-! ## A structural frame for an interior control cell
 
-`CtlFree` cannot frame `M + 25` once a family is run at a wider extent.  The
+`CtlFree` cannot frame the row-count cell once a family is run at a wider extent.  The
 following relation records the extra fact needed by the writer transport: a
 program leaves one fixed cell alone while keeping register zero and the write
 pointer in the writer region.  Its constructors cover the control DSL used by
@@ -104,12 +104,11 @@ lemma cellSafe_forN (M J r wpJ : ℕ) (e : Expr) (body : Program)
       exact ⟨hr'.trans hr, hzero', hptr''⟩
 
 lemma cellSafe_row_count_frame (M J : ℕ) (p : Program)
-    (h : CellSafe M J 25 1 p) :
+    (h : CellSafe M J rowCountReg wpJ p) :
     ∀ (τ : Store) (wp : ℕ), τ 0 = M → τ (M + wpJ) = wp →
       M + J < wp → (p.eval τ) (M + rowCountReg) = τ (M + rowCountReg) := by
   intro τ wp h0 hw hsep
-  have hptr : τ (M + 1) = wp := by simpa [wpJ] using hw
-  exact (h τ h0 (by rw [hptr]; exact hsep)).1
+  exact (h τ h0 (by rw [hw]; exact hsep)).1
 
 lemma cellSafe_skip (M J r wpJ : ℕ) : CellSafe M J r wpJ .skip := by
   intro σ h0 hptr
@@ -316,7 +315,7 @@ lemma cellSafe_loopProg (M J r wpJ iJ : ℕ) (cntE : Expr) (body : Program)
 /-! ## Initial-stage frame
 
 The initial family reads the staged prefix but writes only its clause rows and the
-control cells below offset `25`.  The following specializations assemble the
+control cells below `rowCountReg`.  The following specializations assemble the
 structural frame from the primitive lemmas above; no literal expression values
 are needed for this part of the argument.
 -/
@@ -350,54 +349,58 @@ lemma cellSafe_loop_block
     (writeAtLeastOneProg wpJ iJ cntE varE)
     (loopProg iJ cntE _) hwrite houter
 
+lemma wpJ_le_rowCountReg : wpJ ≤ rowCountReg := by
+  decide
+
 lemma cellSafe_initStateProgParam (M J n m wReg : ℕ) (d : TableauDescriptor)
-    (hJ : 25 ≤ J) :
-    CellSafe M J 25 1 (initStateProgParam n m wReg d) := by
+    (hJ : rowCountReg ≤ J) :
+    CellSafe M J rowCountReg wpJ (initStateProgParam n m wReg d) := by
   unfold initStateProgParam
   split
-  · exact cellSafe_writeClauseProg M J 25 1 _ (by omega) (by norm_num [wpJ])
-      (by omega) (by norm_num [wpJ, rowCountReg])
-  · exact cellSafe_writeClauseProg M J 25 1 _ (by omega) (by norm_num [wpJ])
-      (by omega) (by norm_num [wpJ, rowCountReg])
+  · exact cellSafe_writeClauseProg M J rowCountReg wpJ _ hJ (by norm_num [wpJ])
+      (wpJ_le_rowCountReg.trans hJ) (by norm_num [wpJ, rowCountReg])
+  · exact cellSafe_writeClauseProg M J rowCountReg wpJ _ hJ (by norm_num [wpJ])
+      (wpJ_le_rowCountReg.trans hJ) (by norm_num [wpJ, rowCountReg])
 
-lemma cellSafe_initHeadProgParam (M J n m wReg tReg : ℕ) (hJ : 25 ≤ J) :
-    CellSafe M J 25 1 (initHeadProgParam n m wReg tReg) := by
-  exact cellSafe_writeClauseProg M J 25 1 _ (by omega) (by norm_num [wpJ])
-    (by omega) (by norm_num [wpJ, rowCountReg])
+lemma cellSafe_initHeadProgParam (M J n m wReg tReg : ℕ) (hJ : rowCountReg ≤ J) :
+    CellSafe M J rowCountReg wpJ (initHeadProgParam n m wReg tReg) := by
+  exact cellSafe_writeClauseProg M J rowCountReg wpJ _ hJ (by norm_num [wpJ])
+    (wpJ_le_rowCountReg.trans hJ) (by norm_num [wpJ, rowCountReg])
 
 lemma cellSafe_initWindowLeafProgParam
     (M J n m blank wReg tReg fReg plReg pbReg : ℕ)
-    (allowedIdx : List ℕ) (hJ : 25 ≤ J) :
-    CellSafe M J 25 1
+    (allowedIdx : List ℕ) (hJ : rowCountReg ≤ J) :
+    CellSafe M J rowCountReg wpJ
       (initWindowLeafProgParam n m blank wReg tReg fReg plReg pbReg allowedIdx) := by
-  have hprefixWrite := cellSafe_writeClauseProg M J 25 1
+  have hwJ := wpJ_le_rowCountReg.trans hJ
+  have hprefixWrite := cellSafe_writeClauseProg M J rowCountReg wpJ
     (unitPosLits (initPrefixCellStagedEParam n m wReg))
-    (by omega) (by norm_num [wpJ]) (by omega) (by norm_num [wpJ, rowCountReg])
-  have hprefixCtl := cellSafe_ctlAssign_nonptr M J 25 1 tmpJ
+    hJ (by norm_num [wpJ]) hwJ (by norm_num [wpJ, rowCountReg])
+  have hprefixCtl := cellSafe_ctlAssign_nonptr M J rowCountReg wpJ tmpJ
     (initPrefixSymbolEParam tReg plReg pbReg blank) (by norm_num [tmpJ])
     (by norm_num [tmpJ, rowCountReg]) (by norm_num [tmpJ, wpJ])
-  have hprefix := cellSafe_seq M J 25 1
+  have hprefix := cellSafe_seq M J rowCountReg wpJ
     (ctlAssign tmpJ (initPrefixSymbolEParam tReg plReg pbReg blank))
     (writeClauseProg wpJ (unitPosLits (initPrefixCellStagedEParam n m wReg)))
     hprefixCtl hprefixWrite
-  have hfree := cellSafe_writeAtLeastOneProg M J 25 1 litJ
+  have hfree := cellSafe_writeAtLeastOneProg M J rowCountReg wpJ litJ
     (.const (allowedIdx.length + 1))
     (initFreeCellVarEParam n m wReg blank allowedIdx)
-    (by omega) (by norm_num [wpJ]) (by omega) (by norm_num [litJ])
+    hJ (by norm_num [wpJ]) hwJ (by norm_num [litJ])
     (by norm_num [wpJ, rowCountReg]) (by norm_num [litJ, rowCountReg])
     (by norm_num [litJ, wpJ])
-  have hblank := cellSafe_writeClauseProg M J 25 1
+  have hblank := cellSafe_writeClauseProg M J rowCountReg wpJ
     (unitPosLits (initBlankCellEParam n m wReg blank))
-    (by omega) (by norm_num [wpJ]) (by omega) (by norm_num [wpJ, rowCountReg])
+    hJ (by norm_num [wpJ]) hwJ (by norm_num [wpJ, rowCountReg])
   simpa [initWindowLeafProgParam] using
-    cellSafe_ifNZ M J 25 1 (initInPrefixEParam tReg plReg)
+    cellSafe_ifNZ M J rowCountReg wpJ (initInPrefixEParam tReg plReg)
       (.seq (ctlAssign tmpJ (initPrefixSymbolEParam tReg plReg pbReg blank))
         (writeClauseProg wpJ (unitPosLits (initPrefixCellStagedEParam n m wReg))))
       (.ifNZ (initInFreeEParam tReg plReg fReg)
         (writeAtLeastOneProg wpJ litJ (.const (allowedIdx.length + 1))
           (initFreeCellVarEParam n m wReg blank allowedIdx))
         (writeClauseProg wpJ (unitPosLits (initBlankCellEParam n m wReg blank))))
-      hprefix (cellSafe_ifNZ M J 25 1 (initInFreeEParam tReg plReg fReg)
+      hprefix (cellSafe_ifNZ M J rowCountReg wpJ (initInFreeEParam tReg plReg fReg)
         (writeAtLeastOneProg wpJ litJ (.const (allowedIdx.length + 1))
           (initFreeCellVarEParam n m wReg blank allowedIdx))
         (writeClauseProg wpJ (unitPosLits (initBlankCellEParam n m wReg blank)))
@@ -405,57 +408,59 @@ lemma cellSafe_initWindowLeafProgParam
 
 lemma cellSafe_initWindowProgParam
     (M J n m blank wReg tReg fReg plReg pbReg : ℕ)
-    (allowedIdx : List ℕ) (hJ : 25 ≤ J) :
-    CellSafe M J 25 1
+    (allowedIdx : List ℕ) (hJ : rowCountReg ≤ J) :
+    CellSafe M J rowCountReg wpJ
       (initWindowProgParam n m blank wReg tReg fReg plReg pbReg allowedIdx) := by
   have hleaf := cellSafe_initWindowLeafProgParam M J n m blank wReg tReg fReg plReg pbReg
     allowedIdx hJ
-  have hbump := cellSafe_ctlAssign_nonptr M J 25 1 lvJ0
+  have hbump := cellSafe_ctlAssign_nonptr M J rowCountReg wpJ lvJ0
     (.add (ctlCell lvJ0) (.const 1)) (by norm_num [lvJ0])
     (by norm_num [lvJ0, rowCountReg]) (by norm_num [lvJ0, wpJ])
-  have hbody := cellSafe_seq M J 25 1
+  have hbody := cellSafe_seq M J rowCountReg wpJ
     (initWindowLeafProgParam n m blank wReg tReg fReg plReg pbReg allowedIdx)
     (ctlAssign lvJ0 (.add (ctlCell lvJ0) (.const 1))) hleaf hbump
-  exact cellSafe_loopProg M J 25 1 lvJ0 (ctlCell wReg) _
+  exact cellSafe_loopProg M J rowCountReg wpJ lvJ0 (ctlCell wReg) _
     (by norm_num [lvJ0]) (by norm_num [lvJ0, rowCountReg])
     (by norm_num [lvJ0, wpJ]) hbody
 
 lemma cellSafe_initTailProgParam
-    (M J n m blank wReg tReg fReg plReg : ℕ) (hJ : 25 ≤ J) :
-    CellSafe M J 25 1 (initTailProgParam n m blank wReg tReg fReg plReg) := by
-  have hwrite := cellSafe_writeClauseProg M J 25 1
+    (M J n m blank wReg tReg fReg plReg : ℕ) (hJ : rowCountReg ≤ J) :
+    CellSafe M J rowCountReg wpJ (initTailProgParam n m blank wReg tReg fReg plReg) := by
+  have hwrite := cellSafe_writeClauseProg M J rowCountReg wpJ
     (implyPosLits (initTailCellEParam n m wReg tReg plReg blank)
       (initTailCellNextEParam n m wReg tReg plReg blank))
-    (by omega) (by norm_num [wpJ]) (by omega) (by norm_num [wpJ, rowCountReg])
-  have hbump := cellSafe_ctlAssign_nonptr M J 25 1 lvJ0
+    hJ (by norm_num [wpJ]) (wpJ_le_rowCountReg.trans hJ)
+    (by norm_num [wpJ, rowCountReg])
+  have hbump := cellSafe_ctlAssign_nonptr M J rowCountReg wpJ lvJ0
     (.add (ctlCell lvJ0) (.const 1)) (by norm_num [lvJ0])
     (by norm_num [lvJ0, rowCountReg]) (by norm_num [lvJ0, wpJ])
-  have hbody := cellSafe_seq M J 25 1
+  have hbody := cellSafe_seq M J rowCountReg wpJ
     (writeClauseProg wpJ (implyPosLits
       (initTailCellEParam n m wReg tReg plReg blank)
       (initTailCellNextEParam n m wReg tReg plReg blank)))
     (ctlAssign lvJ0 (.add (ctlCell lvJ0) (.const 1))) hwrite hbump
-  exact cellSafe_loopProg M J 25 1 lvJ0 (ctlCell fReg) _
+  exact cellSafe_loopProg M J rowCountReg wpJ lvJ0 (ctlCell fReg) _
     (by norm_num [lvJ0]) (by norm_num [lvJ0, rowCountReg])
     (by norm_num [lvJ0, wpJ]) hbody
 
 lemma cellSafe_initFamilyProgParam
     (M J n m : ℕ) (d : TableauDescriptor) (allowedIdx : List ℕ)
-    (wReg tReg fReg plReg pbReg : ℕ) (hJ : 25 ≤ J) :
-    CellSafe M J 25 1 (initFamilyProgParam n m d allowedIdx wReg tReg fReg plReg pbReg) := by
+    (wReg tReg fReg plReg pbReg : ℕ) (hJ : rowCountReg ≤ J) :
+    CellSafe M J rowCountReg wpJ
+      (initFamilyProgParam n m d allowedIdx wReg tReg fReg plReg pbReg) := by
   have hstate := cellSafe_initStateProgParam M J n m wReg d hJ
   have hhead := cellSafe_initHeadProgParam M J n m wReg tReg hJ
   have hwindow := cellSafe_initWindowProgParam M J n m d.blankIdx wReg tReg fReg plReg pbReg
     allowedIdx hJ
   have htail := cellSafe_initTailProgParam M J n m d.blankIdx wReg tReg fReg plReg hJ
-  have hwt := cellSafe_seq M J 25 1
+  have hwt := cellSafe_seq M J rowCountReg wpJ
     (initWindowProgParam n m d.blankIdx wReg tReg fReg plReg pbReg allowedIdx)
     (initTailProgParam n m d.blankIdx wReg tReg fReg plReg) hwindow htail
-  have hht := cellSafe_seq M J 25 1
+  have hht := cellSafe_seq M J rowCountReg wpJ
     (initHeadProgParam n m wReg tReg)
     (.seq (initWindowProgParam n m d.blankIdx wReg tReg fReg plReg pbReg allowedIdx)
       (initTailProgParam n m d.blankIdx wReg tReg fReg plReg)) hhead hwt
-  have hall := cellSafe_seq M J 25 1
+  have hall := cellSafe_seq M J rowCountReg wpJ
     (initStateProgParam n m wReg d)
     (.seq (initHeadProgParam n m wReg tReg)
       (.seq (initWindowProgParam n m d.blankIdx wReg tReg fReg plReg pbReg allowedIdx)
@@ -463,21 +468,21 @@ lemma cellSafe_initFamilyProgParam
   simpa [initFamilyProgParam] using hall
 
 lemma cellSafe_loadTransParamsProg (M J : ℕ) (d : TableauDescriptor)
-     : CellSafe M J 25 1 (loadTransParamsProg d) := by
-  have hkind := cellSafe_ctlAssign_nonptr M J 25 1 transKindBaseReg
+     : CellSafe M J rowCountReg wpJ (loadTransParamsProg d) := by
+  have hkind := cellSafe_ctlAssign_nonptr M J rowCountReg wpJ transKindBaseReg
     (.add (.add (ctlCell initPrefBaseReg) (ctlCell initPrefLenReg)) (.const 2))
     (by norm_num [transKindBaseReg]) (by norm_num [transKindBaseReg, rowCountReg])
     (by norm_num [transKindBaseReg, wpJ])
-  have harg1 := cellSafe_ctlAssign_nonptr M J 25 1 transArg1BaseReg
+  have harg1 := cellSafe_ctlAssign_nonptr M J rowCountReg wpJ transArg1BaseReg
     (.add (ctlCell transKindBaseReg) (.const (d.table.length + 2)))
     (by norm_num [transArg1BaseReg]) (by norm_num [transArg1BaseReg, rowCountReg])
     (by norm_num [transArg1BaseReg, wpJ])
-  have harg2 := cellSafe_ctlAssign_nonptr M J 25 1 transArg2BaseReg
+  have harg2 := cellSafe_ctlAssign_nonptr M J rowCountReg wpJ transArg2BaseReg
     (.add (ctlCell transArg1BaseReg) (.const (d.table.length + 2)))
     (by norm_num [transArg2BaseReg]) (by norm_num [transArg2BaseReg, rowCountReg])
     (by norm_num [transArg2BaseReg, wpJ])
   simpa [loadTransParamsProg] using
-    cellSafe_seq M J 25 1
+    cellSafe_seq M J rowCountReg wpJ
       (ctlAssign transKindBaseReg
         (.add (.add (ctlCell initPrefBaseReg) (ctlCell initPrefLenReg)) (.const 2)))
       (.seq
@@ -485,7 +490,7 @@ lemma cellSafe_loadTransParamsProg (M J : ℕ) (d : TableauDescriptor)
           (.add (ctlCell transKindBaseReg) (.const (d.table.length + 2))))
         (ctlAssign transArg2BaseReg
           (.add (ctlCell transArg1BaseReg) (.const (d.table.length + 2))))) hkind
-      (cellSafe_seq M J 25 1
+      (cellSafe_seq M J rowCountReg wpJ
         (ctlAssign transArg1BaseReg
           (.add (ctlCell transKindBaseReg) (.const (d.table.length + 2))))
         (ctlAssign transArg2BaseReg
@@ -493,13 +498,13 @@ lemma cellSafe_loadTransParamsProg (M J : ℕ) (d : TableauDescriptor)
         harg1 harg2)
 
 lemma cellSafe_initStageProgParam
-    (M J : ℕ) (d : TableauDescriptor) (allowedIdx : List ℕ) (hJ : 25 ≤ J) :
-    CellSafe M J 25 1
+    (M J : ℕ) (d : TableauDescriptor) (allowedIdx : List ℕ) (hJ : rowCountReg ≤ J) :
+    CellSafe M J rowCountReg wpJ
       (initStageProgParam d allowedIdx) := by
   have hfamily := cellSafe_initFamilyProgParam M J (d.numStates + 1) (d.numLetters + 1)
     d allowedIdx initWReg initTReg initFreeLenReg initPrefLenReg initPrefBaseReg hJ
   have hload := cellSafe_loadTransParamsProg M J d
-  simpa [initStageProgParam] using cellSafe_seq M J 25 1
+  simpa [initStageProgParam] using cellSafe_seq M J rowCountReg wpJ
     (initFamilyProgParam (d.numStates + 1) (d.numLetters + 1) d allowedIdx
       initWReg initTReg initFreeLenReg initPrefLenReg initPrefBaseReg)
     (loadTransParamsProg d) hfamily hload
@@ -507,64 +512,65 @@ lemma cellSafe_initStageProgParam
 
 
 lemma cellSafe_uniquenessFamilyProgParam
-    (M J nS mS nC mC wReg tReg : ℕ) (hJ : 25 ≤ J) :
-    CellSafe M J 25 1
+    (M J nS mS nC mC wReg tReg : ℕ) (hJ : rowCountReg ≤ J) :
+    CellSafe M J rowCountReg wpJ
       (uniquenessFamilyProgParam nS mS nC mC wReg tReg) := by
-  have hsBlock := cellSafe_loop_block M J 25 1 lvJ1 lvJ2
+  have hwJ := wpJ_le_rowCountReg.trans hJ
+  have hsBlock := cellSafe_loop_block M J rowCountReg wpJ lvJ1 lvJ2
     (.const nC)
     (.sub (.sub (.const nC) (ctlCell lvJ1)) (.const 1))
     (uniqStateBaseEParam nS mS wReg)
     (negPairLits (uniqStateBaseEParam nS mS wReg)
       (uniqStateShiftEParam nS mS wReg))
-    (by omega) (by norm_num [wpJ]) (by omega) (by norm_num [lvJ1])
+    hJ (by norm_num [wpJ]) hwJ (by norm_num [lvJ1])
     (by norm_num [rowCountReg, wpJ]) (by norm_num [lvJ1, rowCountReg])
     (by norm_num [lvJ1, wpJ])
     (by norm_num [lvJ2]) (by norm_num [lvJ2, rowCountReg])
     (by norm_num [lvJ2, wpJ])
-  have hhBlock := cellSafe_loop_block M J 25 1 lvJ1 lvJ2
+  have hhBlock := cellSafe_loop_block M J rowCountReg wpJ lvJ1 lvJ2
     (ctlCell wReg)
     (.sub (.sub (ctlCell wReg) (ctlCell lvJ1)) (.const 1))
     (uniqHeadBaseEParam nS mS wReg)
     (negPairLits (uniqHeadBaseEParam nS mS wReg)
       (uniqHeadShiftEParam nS mS wReg))
-    (by omega) (by norm_num [wpJ]) (by omega) (by norm_num [lvJ1])
+    hJ (by norm_num [wpJ]) hwJ (by norm_num [lvJ1])
     (by norm_num [rowCountReg, wpJ]) (by norm_num [lvJ1, rowCountReg])
     (by norm_num [lvJ1, wpJ])
     (by norm_num [lvJ2]) (by norm_num [lvJ2, rowCountReg])
     (by norm_num [lvJ2, wpJ])
-  have hcBlock := cellSafe_loop_block M J 25 1 lvJ2 lvJ3
+  have hcBlock := cellSafe_loop_block M J rowCountReg wpJ lvJ2 lvJ3
     (.const mC)
     (.sub (.sub (.const mC) (ctlCell lvJ2)) (.const 1))
     (uniqCellBaseEParam nS mS wReg)
     (negPairLits (uniqCellBaseEParam nS mS wReg)
       (uniqCellShiftEParam nS mS wReg))
-    (by omega) (by norm_num [wpJ]) (by omega) (by norm_num [lvJ2])
+    hJ (by norm_num [wpJ]) hwJ (by norm_num [lvJ2])
     (by norm_num [rowCountReg, wpJ]) (by norm_num [lvJ2, rowCountReg])
     (by norm_num [lvJ2, wpJ])
     (by norm_num [lvJ3]) (by norm_num [lvJ3, rowCountReg])
     (by norm_num [lvJ3, wpJ])
-  have hcBump1 := cellSafe_ctlAssign_nonptr M J 25 1 lvJ1
+  have hcBump1 := cellSafe_ctlAssign_nonptr M J rowCountReg wpJ lvJ1
     (.add (ctlCell lvJ1) (.const 1)) (by norm_num [lvJ1])
     (by norm_num [lvJ1, rowCountReg]) (by norm_num [lvJ1, wpJ])
-  have hcBody1 := cellSafe_seq M J 25 1 _
+  have hcBody1 := cellSafe_seq M J rowCountReg wpJ _
     (ctlAssign lvJ1 (.add (ctlCell lvJ1) (.const 1))) hcBlock hcBump1
-  have hcOuter1 := cellSafe_loopProg M J 25 1 lvJ1 (ctlCell wReg) _
+  have hcOuter1 := cellSafe_loopProg M J rowCountReg wpJ lvJ1 (ctlCell wReg) _
     (by norm_num [lvJ1]) (by norm_num [lvJ1, rowCountReg])
     (by norm_num [lvJ1, wpJ]) hcBody1
-  have hfirst := cellSafe_seq M J 25 1
+  have hfirst := cellSafe_seq M J rowCountReg wpJ
     (.seq (writeAtLeastOneProg wpJ lvJ1 (.const nC)
       (uniqStateBaseEParam nS mS wReg)) (loopProg lvJ1 (.const nC) _))
     (.seq (writeAtLeastOneProg wpJ lvJ1 (ctlCell wReg)
       (uniqHeadBaseEParam nS mS wReg)) (loopProg lvJ1 (ctlCell wReg) _))
     hsBlock hhBlock
-  have hsecond := cellSafe_seq M J 25 1 _
+  have hsecond := cellSafe_seq M J rowCountReg wpJ _
     (loopProg lvJ1 (ctlCell wReg) _) hfirst hcOuter1
-  have houterBump := cellSafe_ctlAssign_nonptr M J 25 1 lvJ0
+  have houterBump := cellSafe_ctlAssign_nonptr M J rowCountReg wpJ lvJ0
     (.add (ctlCell lvJ0) (.const 1)) (by norm_num [lvJ0])
     (by norm_num [lvJ0, rowCountReg]) (by norm_num [lvJ0, wpJ])
-  have hbody := cellSafe_seq M J 25 1 _
+  have hbody := cellSafe_seq M J rowCountReg wpJ _
     (ctlAssign lvJ0 (.add (ctlCell lvJ0) (.const 1))) hsecond houterBump
-  exact cellSafe_loopProg M J 25 1 lvJ0
+  exact cellSafe_loopProg M J rowCountReg wpJ lvJ0
     (.add (ctlCell tReg) (.const 1)) _
     (by norm_num [lvJ0]) (by norm_num [lvJ0, rowCountReg])
     (by norm_num [lvJ0, wpJ]) hbody
@@ -572,126 +578,130 @@ lemma cellSafe_uniquenessFamilyProgParam
 
 lemma cellSafe_transStageArgsProgParam
     (M J a1Reg a2Reg len1 len2 mC : ℕ)  :
-    CellSafe M J 25 1 (transStageArgsProgParam a1Reg a2Reg len1 len2 mC) := by
-  have h1 := cellSafe_ctlAssign_nonptr M J 25 1 litJ
+    CellSafe M J rowCountReg wpJ (transStageArgsProgParam a1Reg a2Reg len1 len2 mC) := by
+  have h1 := cellSafe_ctlAssign_nonptr M J rowCountReg wpJ litJ
     (transArg1EParam a1Reg len1 mC) (by norm_num [litJ])
     (by norm_num [litJ, rowCountReg]) (by norm_num [litJ, wpJ])
-  have h2 := cellSafe_ctlAssign_nonptr M J 25 1 tmpJ
+  have h2 := cellSafe_ctlAssign_nonptr M J rowCountReg wpJ tmpJ
     (transArg2EParam a2Reg len2 mC) (by norm_num [tmpJ])
     (by norm_num [tmpJ, rowCountReg]) (by norm_num [tmpJ, wpJ])
-  simpa [transStageArgsProgParam] using cellSafe_seq M J 25 1
+  simpa [transStageArgsProgParam] using cellSafe_seq M J rowCountReg wpJ
     (ctlAssign litJ (transArg1EParam a1Reg len1 mC))
     (ctlAssign tmpJ (transArg2EParam a2Reg len2 mC)) h1 h2
 
 lemma cellSafe_transForbidBlockProgParam
-    (M J nS mS wReg : ℕ) (hJ : 25 ≤ J) :
-    CellSafe M J 25 1 (transForbidBlockProgParam nS mS wReg) := by
-  have h1 := cellSafe_writeClauseProg M J 25 1
+    (M J nS mS wReg : ℕ) (hJ : rowCountReg ≤ J) :
+    CellSafe M J rowCountReg wpJ (transForbidBlockProgParam nS mS wReg) := by
+  have h1 := cellSafe_writeClauseProg M J rowCountReg wpJ
     (forbid3Lits (transStateEParam nS mS wReg)
       (transHeadEParam nS mS wReg) (transCellEParam nS mS wReg))
-    (by omega) (by norm_num [wpJ]) (by omega) (by norm_num [wpJ, rowCountReg])
+    hJ (by norm_num [wpJ]) (wpJ_le_rowCountReg.trans hJ)
+    (by norm_num [wpJ, rowCountReg])
   have h2 := h1
   have h3 := h1
-  have h12 := cellSafe_seq M J 25 1
+  have h12 := cellSafe_seq M J rowCountReg wpJ
     (writeClauseProg wpJ (forbid3Lits (transStateEParam nS mS wReg)
       (transHeadEParam nS mS wReg) (transCellEParam nS mS wReg)))
     (writeClauseProg wpJ (forbid3Lits (transStateEParam nS mS wReg)
       (transHeadEParam nS mS wReg) (transCellEParam nS mS wReg))) h1 h2
-  have hall := cellSafe_seq M J 25 1 _
+  have hall := cellSafe_seq M J rowCountReg wpJ _
     (writeClauseProg wpJ (forbid3Lits (transStateEParam nS mS wReg)
       (transHeadEParam nS mS wReg) (transCellEParam nS mS wReg))) h12 h3
   simpa [transForbidBlockProgParam, wpJ] using hall
 
 lemma cellSafe_transHaltBlockProgParam
-    (M J nS mS wReg : ℕ) (hJ : 25 ≤ J) :
-    CellSafe M J 25 1 (transHaltBlockProgParam nS mS wReg) := by
-  have h1 := cellSafe_writeClauseProg M J 25 1
+    (M J nS mS wReg : ℕ) (hJ : rowCountReg ≤ J) :
+    CellSafe M J rowCountReg wpJ (transHaltBlockProgParam nS mS wReg) := by
+  have hwJ := wpJ_le_rowCountReg.trans hJ
+  have h1 := cellSafe_writeClauseProg M J rowCountReg wpJ
     (imply3Lits (transStateEParam nS mS wReg)
       (transHeadEParam nS mS wReg) (transCellEParam nS mS wReg)
       (transStateSameEParam nS mS wReg))
-    (by omega) (by norm_num [wpJ]) (by omega) (by norm_num [wpJ, rowCountReg])
-  have h2 := cellSafe_writeClauseProg M J 25 1
+    hJ (by norm_num [wpJ]) hwJ (by norm_num [wpJ, rowCountReg])
+  have h2 := cellSafe_writeClauseProg M J rowCountReg wpJ
     (imply3Lits (transStateEParam nS mS wReg)
       (transHeadEParam nS mS wReg) (transCellEParam nS mS wReg)
       (transHeadSameEParam nS mS wReg))
-    (by omega) (by norm_num [wpJ]) (by omega) (by norm_num [wpJ, rowCountReg])
-  have h3 := cellSafe_writeClauseProg M J 25 1
+    hJ (by norm_num [wpJ]) hwJ (by norm_num [wpJ, rowCountReg])
+  have h3 := cellSafe_writeClauseProg M J rowCountReg wpJ
     (imply3Lits (transStateEParam nS mS wReg)
       (transHeadEParam nS mS wReg) (transCellEParam nS mS wReg)
       (transCellSameEParam nS mS wReg))
-    (by omega) (by norm_num [wpJ]) (by omega) (by norm_num [wpJ, rowCountReg])
-  have h12 := cellSafe_seq M J 25 1 _ _ h1 h2
-  have hall := cellSafe_seq M J 25 1 _ _ h12 h3
+    hJ (by norm_num [wpJ]) hwJ (by norm_num [wpJ, rowCountReg])
+  have h12 := cellSafe_seq M J rowCountReg wpJ _ _ h1 h2
+  have hall := cellSafe_seq M J rowCountReg wpJ _ _ h12 h3
   simpa [transHaltBlockProgParam, wpJ] using hall
 
 lemma cellSafe_transWriteBlockProgParam
-    (M J nS mS wReg : ℕ) (hJ : 25 ≤ J) :
-    CellSafe M J 25 1 (transWriteBlockProgParam nS mS wReg) := by
-  have h1 := cellSafe_writeClauseProg M J 25 1
+    (M J nS mS wReg : ℕ) (hJ : rowCountReg ≤ J) :
+    CellSafe M J rowCountReg wpJ (transWriteBlockProgParam nS mS wReg) := by
+  have hwJ := wpJ_le_rowCountReg.trans hJ
+  have h1 := cellSafe_writeClauseProg M J rowCountReg wpJ
     (imply3Lits (transStateEParam nS mS wReg)
       (transHeadEParam nS mS wReg) (transCellEParam nS mS wReg)
       (transStateNextEParam nS mS wReg))
-    (by omega) (by norm_num [wpJ]) (by omega) (by norm_num [wpJ, rowCountReg])
-  have h2 := cellSafe_writeClauseProg M J 25 1
+    hJ (by norm_num [wpJ]) hwJ (by norm_num [wpJ, rowCountReg])
+  have h2 := cellSafe_writeClauseProg M J rowCountReg wpJ
     (imply3Lits (transStateEParam nS mS wReg)
       (transHeadEParam nS mS wReg) (transCellEParam nS mS wReg)
       (transHeadSameEParam nS mS wReg))
-    (by omega) (by norm_num [wpJ]) (by omega) (by norm_num [wpJ, rowCountReg])
-  have h3 := cellSafe_writeClauseProg M J 25 1
+    hJ (by norm_num [wpJ]) hwJ (by norm_num [wpJ, rowCountReg])
+  have h3 := cellSafe_writeClauseProg M J rowCountReg wpJ
     (imply3Lits (transStateEParam nS mS wReg)
       (transHeadEParam nS mS wReg) (transCellEParam nS mS wReg)
       (transCellWriteEParam nS mS wReg))
-    (by omega) (by norm_num [wpJ]) (by omega) (by norm_num [wpJ, rowCountReg])
-  have h12 := cellSafe_seq M J 25 1 _ _ h1 h2
-  have hall := cellSafe_seq M J 25 1 _ _ h12 h3
+    hJ (by norm_num [wpJ]) hwJ (by norm_num [wpJ, rowCountReg])
+  have h12 := cellSafe_seq M J rowCountReg wpJ _ _ h1 h2
+  have hall := cellSafe_seq M J rowCountReg wpJ _ _ h12 h3
   simpa [transWriteBlockProgParam, wpJ] using hall
 
 lemma cellSafe_transMoveBlockProgParam
-    (M J nS mS wReg : ℕ) (hJ : 25 ≤ J) :
-    CellSafe M J 25 1 (transMoveBlockProgParam nS mS wReg) := by
-  have h1 := cellSafe_writeClauseProg M J 25 1
+    (M J nS mS wReg : ℕ) (hJ : rowCountReg ≤ J) :
+    CellSafe M J rowCountReg wpJ (transMoveBlockProgParam nS mS wReg) := by
+  have hwJ := wpJ_le_rowCountReg.trans hJ
+  have h1 := cellSafe_writeClauseProg M J rowCountReg wpJ
     (imply3Lits (transStateEParam nS mS wReg)
       (transHeadEParam nS mS wReg) (transCellEParam nS mS wReg)
       (transStateNextEParam nS mS wReg))
-    (by omega) (by norm_num [wpJ]) (by omega) (by norm_num [wpJ, rowCountReg])
-  have h2 := cellSafe_writeClauseProg M J 25 1
+    hJ (by norm_num [wpJ]) hwJ (by norm_num [wpJ, rowCountReg])
+  have h2 := cellSafe_writeClauseProg M J rowCountReg wpJ
     (imply3Lits (transStateEParam nS mS wReg)
       (transHeadEParam nS mS wReg) (transCellEParam nS mS wReg)
       (transHeadMoveEParam nS mS wReg))
-    (by omega) (by norm_num [wpJ]) (by omega) (by norm_num [wpJ, rowCountReg])
-  have h3 := cellSafe_writeClauseProg M J 25 1
+    hJ (by norm_num [wpJ]) hwJ (by norm_num [wpJ, rowCountReg])
+  have h3 := cellSafe_writeClauseProg M J rowCountReg wpJ
     (imply3Lits (transStateEParam nS mS wReg)
       (transHeadEParam nS mS wReg) (transCellEParam nS mS wReg)
       (transCellSameEParam nS mS wReg))
-    (by omega) (by norm_num [wpJ]) (by omega) (by norm_num [wpJ, rowCountReg])
-  have h12 := cellSafe_seq M J 25 1 _ _ h1 h2
-  have hall := cellSafe_seq M J 25 1 _ _ h12 h3
+    hJ (by norm_num [wpJ]) hwJ (by norm_num [wpJ, rowCountReg])
+  have h12 := cellSafe_seq M J rowCountReg wpJ _ _ h1 h2
+  have hall := cellSafe_seq M J rowCountReg wpJ _ _ h12 h3
   simpa [transMoveBlockProgParam, wpJ] using hall
 
 lemma cellSafe_transAcceptWriteProgParam
-    (M J nS mS mC wReg a1Reg a2Reg len1 len2 : ℕ) (hJ : 25 ≤ J) :
-    CellSafe M J 25 1
+    (M J nS mS mC wReg a1Reg a2Reg len1 len2 : ℕ) (hJ : rowCountReg ≤ J) :
+    CellSafe M J rowCountReg wpJ
       (transAcceptWriteProgParam nS mS mC wReg a1Reg a2Reg len1 len2) := by
   have hargs := cellSafe_transStageArgsProgParam M J a1Reg a2Reg len1 len2 mC
   have hblock := cellSafe_transWriteBlockProgParam M J nS mS wReg hJ
-  simpa [transAcceptWriteProgParam] using cellSafe_seq M J 25 1
+  simpa [transAcceptWriteProgParam] using cellSafe_seq M J rowCountReg wpJ
     (transStageArgsProgParam a1Reg a2Reg len1 len2 mC)
     (transWriteBlockProgParam nS mS wReg) hargs hblock
 
 lemma cellSafe_transAcceptMoveProgParam
-    (M J nS mS mC wReg a1Reg a2Reg len1 len2 : ℕ) (hJ : 25 ≤ J) :
-    CellSafe M J 25 1
+    (M J nS mS mC wReg a1Reg a2Reg len1 len2 : ℕ) (hJ : rowCountReg ≤ J) :
+    CellSafe M J rowCountReg wpJ
       (transAcceptMoveProgParam nS mS mC wReg a1Reg a2Reg len1 len2) := by
   have hargs := cellSafe_transStageArgsProgParam M J a1Reg a2Reg len1 len2 mC
   have hblock := cellSafe_transMoveBlockProgParam M J nS mS wReg hJ
-  simpa [transAcceptMoveProgParam] using cellSafe_seq M J 25 1
+  simpa [transAcceptMoveProgParam] using cellSafe_seq M J rowCountReg wpJ
     (transStageArgsProgParam a1Reg a2Reg len1 len2 mC)
     (transMoveBlockProgParam nS mS wReg) hargs hblock
 
 lemma cellSafe_transLeafProgParam
     (M J nS mS nC mC wReg kbReg a1Reg a2Reg lenk len1 len2 : ℕ)
-    (hJ : 25 ≤ J) :
-    CellSafe M J 25 1
+    (hJ : rowCountReg ≤ J) :
+    CellSafe M J rowCountReg wpJ
       (transLeafProgParam nS mS nC mC wReg kbReg a1Reg a2Reg lenk len1 len2) := by
   have hhalt := cellSafe_transHaltBlockProgParam M J nS mS wReg hJ
   have hwrite := cellSafe_transAcceptWriteProgParam M J nS mS mC wReg a1Reg a2Reg
@@ -699,21 +709,21 @@ lemma cellSafe_transLeafProgParam
   have hmove := cellSafe_transAcceptMoveProgParam M J nS mS mC wReg a1Reg a2Reg
     len1 len2 hJ
   have hforbid := cellSafe_transForbidBlockProgParam M J nS mS wReg hJ
-  have hwriteBranch := cellSafe_ifNZ M J 25 1
+  have hwriteBranch := cellSafe_ifNZ M J rowCountReg wpJ
     (.lt (transArg1EParam a1Reg len1 mC) (.const nC))
     (transAcceptWriteProgParam nS mS mC wReg a1Reg a2Reg len1 len2)
     (transForbidBlockProgParam nS mS wReg) hwrite hforbid
-  have hmoveInner := cellSafe_ifNZ M J 25 1
+  have hmoveInner := cellSafe_ifNZ M J rowCountReg wpJ
     (moveOkEParam wReg (ctlCell lvJ1) (transArg2EParam a2Reg len2 mC))
     (transAcceptMoveProgParam nS mS mC wReg a1Reg a2Reg len1 len2)
     (transForbidBlockProgParam nS mS wReg) hmove hforbid
-  have hmoveBranch := cellSafe_ifNZ M J 25 1
+  have hmoveBranch := cellSafe_ifNZ M J rowCountReg wpJ
     (.lt (transArg1EParam a1Reg len1 mC) (.const nC))
     (.ifNZ (moveOkEParam wReg (ctlCell lvJ1) (transArg2EParam a2Reg len2 mC))
       (transAcceptMoveProgParam nS mS mC wReg a1Reg a2Reg len1 len2)
       (transForbidBlockProgParam nS mS wReg))
     (transForbidBlockProgParam nS mS wReg) hmoveInner hforbid
-  have hkind1 := cellSafe_ifNZ M J 25 1
+  have hkind1 := cellSafe_ifNZ M J rowCountReg wpJ
     (.eq (transKindEParam kbReg lenk mC) (.const 1))
     (.ifNZ (.lt (transArg1EParam a1Reg len1 mC) (.const nC))
       (transAcceptWriteProgParam nS mS mC wReg a1Reg a2Reg len1 len2)
@@ -723,7 +733,7 @@ lemma cellSafe_transLeafProgParam
         (transAcceptMoveProgParam nS mS mC wReg a1Reg a2Reg len1 len2)
         (transForbidBlockProgParam nS mS wReg))
       (transForbidBlockProgParam nS mS wReg)) hwriteBranch hmoveBranch
-  simpa [transLeafProgParam] using cellSafe_ifNZ M J 25 1
+  simpa [transLeafProgParam] using cellSafe_ifNZ M J rowCountReg wpJ
     (.eq (transKindEParam kbReg lenk mC) (.const 0))
     (transHaltBlockProgParam nS mS wReg)
     (.ifNZ (.eq (transKindEParam kbReg lenk mC) (.const 1))
@@ -738,153 +748,154 @@ lemma cellSafe_transLeafProgParam
 
 lemma cellSafe_transFamilyProgParam
     (M J nS mS nC mC : ℕ) (d : TableauDescriptor)
-    (wReg tReg kbReg a1Reg a2Reg : ℕ) (hJ : 25 ≤ J) :
-    CellSafe M J 25 1
+    (wReg tReg kbReg a1Reg a2Reg : ℕ) (hJ : rowCountReg ≤ J) :
+    CellSafe M J rowCountReg wpJ
       (transFamilyProgParam nS mS nC mC d wReg tReg kbReg a1Reg a2Reg) := by
   have hleaf := cellSafe_transLeafProgParam M J nS mS nC mC wReg kbReg a1Reg a2Reg
     (d.table.map transKind).length (d.table.map transArg1).length
     (d.table.map transArg2).length hJ
-  have hbump3 := cellSafe_ctlAssign_nonptr M J 25 1 lvJ3
+  have hbump3 := cellSafe_ctlAssign_nonptr M J rowCountReg wpJ lvJ3
     (.add (ctlCell lvJ3) (.const 1)) (by norm_num [lvJ3])
     (by norm_num [lvJ3, rowCountReg]) (by norm_num [lvJ3, wpJ])
-  have hbump2 := cellSafe_ctlAssign_nonptr M J 25 1 lvJ2
+  have hbump2 := cellSafe_ctlAssign_nonptr M J rowCountReg wpJ lvJ2
     (.add (ctlCell lvJ2) (.const 1)) (by norm_num [lvJ2])
     (by norm_num [lvJ2, rowCountReg]) (by norm_num [lvJ2, wpJ])
-  have hbump1 := cellSafe_ctlAssign_nonptr M J 25 1 lvJ1
+  have hbump1 := cellSafe_ctlAssign_nonptr M J rowCountReg wpJ lvJ1
     (.add (ctlCell lvJ1) (.const 1)) (by norm_num [lvJ1])
     (by norm_num [lvJ1, rowCountReg]) (by norm_num [lvJ1, wpJ])
-  have hbump0 := cellSafe_ctlAssign_nonptr M J 25 1 lvJ0
+  have hbump0 := cellSafe_ctlAssign_nonptr M J rowCountReg wpJ lvJ0
     (.add (ctlCell lvJ0) (.const 1)) (by norm_num [lvJ0])
     (by norm_num [lvJ0, rowCountReg]) (by norm_num [lvJ0, wpJ])
-  have hbody3 := cellSafe_seq M J 25 1
+  have hbody3 := cellSafe_seq M J rowCountReg wpJ
     (transLeafProgParam nS mS nC mC wReg kbReg a1Reg a2Reg
       (d.table.map transKind).length (d.table.map transArg1).length
       (d.table.map transArg2).length)
     (ctlAssign lvJ3 (.add (ctlCell lvJ3) (.const 1))) hleaf hbump3
-  have hloop3 := cellSafe_loopProg M J 25 1 lvJ3 (.const mC) _
+  have hloop3 := cellSafe_loopProg M J rowCountReg wpJ lvJ3 (.const mC) _
     (by norm_num [lvJ3]) (by norm_num [lvJ3, rowCountReg])
     (by norm_num [lvJ3, wpJ]) hbody3
-  have hbody2 := cellSafe_seq M J 25 1
+  have hbody2 := cellSafe_seq M J rowCountReg wpJ
     (loopProg lvJ3 (.const mC) _)
     (ctlAssign lvJ2 (.add (ctlCell lvJ2) (.const 1))) hloop3 hbump2
-  have hloop2 := cellSafe_loopProg M J 25 1 lvJ2 (.const nC) _
+  have hloop2 := cellSafe_loopProg M J rowCountReg wpJ lvJ2 (.const nC) _
     (by norm_num [lvJ2]) (by norm_num [lvJ2, rowCountReg])
     (by norm_num [lvJ2, wpJ]) hbody2
-  have hbody1 := cellSafe_seq M J 25 1
+  have hbody1 := cellSafe_seq M J rowCountReg wpJ
     (loopProg lvJ2 (.const nC) _)
     (ctlAssign lvJ1 (.add (ctlCell lvJ1) (.const 1))) hloop2 hbump1
-  have hloop1 := cellSafe_loopProg M J 25 1 lvJ1 (ctlCell wReg) _
+  have hloop1 := cellSafe_loopProg M J rowCountReg wpJ lvJ1 (ctlCell wReg) _
     (by norm_num [lvJ1]) (by norm_num [lvJ1, rowCountReg])
     (by norm_num [lvJ1, wpJ]) hbody1
-  have hbody0 := cellSafe_seq M J 25 1
+  have hbody0 := cellSafe_seq M J rowCountReg wpJ
     (loopProg lvJ1 (ctlCell wReg) _)
     (ctlAssign lvJ0 (.add (ctlCell lvJ0) (.const 1))) hloop1 hbump0
-  have hloop0 := cellSafe_loopProg M J 25 1 lvJ0 (ctlCell tReg) _
+  have hloop0 := cellSafe_loopProg M J rowCountReg wpJ lvJ0 (ctlCell tReg) _
     (by norm_num [lvJ0]) (by norm_num [lvJ0, rowCountReg])
     (by norm_num [lvJ0, wpJ]) hbody0
   simpa [transFamilyProgParam] using hloop0
 
 lemma cellSafe_loadAcceptParamProg (M J : ℕ) (d : TableauDescriptor)
-     : CellSafe M J 25 1 (loadAcceptParamProg d) := by
-  exact cellSafe_ctlAssign_nonptr M J 25 1 acceptOutBaseReg
+     : CellSafe M J rowCountReg wpJ (loadAcceptParamProg d) := by
+  exact cellSafe_ctlAssign_nonptr M J rowCountReg wpJ acceptOutBaseReg
     (.add (ctlCell transArg2BaseReg) (.const (d.table.length + 2)))
     (by norm_num [acceptOutBaseReg]) (by norm_num [acceptOutBaseReg, rowCountReg])
     (by norm_num [acceptOutBaseReg, wpJ])
 
 lemma cellSafe_transStageProgParam (M J : ℕ) (d : TableauDescriptor)
-    (hJ : 25 ≤ J) : CellSafe M J 25 1 (transStageProgParam d) := by
+    (hJ : rowCountReg ≤ J) : CellSafe M J rowCountReg wpJ (transStageProgParam d) := by
   have hfamily := cellSafe_transFamilyProgParam M J (d.numStates + 1)
     (d.numLetters + 1) d.numStates d.numLetters d transWReg transTReg transKindBaseReg
     transArg1BaseReg transArg2BaseReg hJ
   have hload := cellSafe_loadAcceptParamProg M J d
-  simpa [transStageProgParam] using cellSafe_seq M J 25 1
+  simpa [transStageProgParam] using cellSafe_seq M J rowCountReg wpJ
     (transFamilyProgParam (d.numStates + 1) (d.numLetters + 1)
       d.numStates d.numLetters d transWReg transTReg transKindBaseReg
       transArg1BaseReg transArg2BaseReg)
     (loadAcceptParamProg d) hfamily hload
 
 lemma cellSafe_acceptLeafProgParam
-    (M J n m blank outLen wReg tReg obReg : ℕ) (hJ : 25 ≤ J) :
-    CellSafe M J 25 1 (acceptLeafProgParam n m blank outLen wReg tReg obReg) := by
-  have hctl := cellSafe_ctlAssign_nonptr M J 25 1 tmpJ
+    (M J n m blank outLen wReg tReg obReg : ℕ) (hJ : rowCountReg ≤ J) :
+    CellSafe M J rowCountReg wpJ (acceptLeafProgParam n m blank outLen wReg tReg obReg) := by
+  have hctl := cellSafe_ctlAssign_nonptr M J rowCountReg wpJ tmpJ
     (acceptOutputSymbolEParam obReg blank outLen) (by norm_num [tmpJ])
     (by norm_num [tmpJ, rowCountReg]) (by norm_num [tmpJ, wpJ])
-  have hwrite := cellSafe_writeClauseProg M J 25 1
+  have hwrite := cellSafe_writeClauseProg M J rowCountReg wpJ
     (implyPosLits (acceptHeadEParam n m wReg tReg)
       (acceptCellStagedEParam n m wReg tReg))
-    (by omega) (by norm_num [wpJ]) (by omega) (by norm_num [wpJ, rowCountReg])
-  simpa [acceptLeafProgParam] using cellSafe_seq M J 25 1
+    hJ (by norm_num [wpJ]) (wpJ_le_rowCountReg.trans hJ)
+    (by norm_num [wpJ, rowCountReg])
+  simpa [acceptLeafProgParam] using cellSafe_seq M J rowCountReg wpJ
     (ctlAssign tmpJ (acceptOutputSymbolEParam obReg blank outLen))
     (writeClauseProg wpJ (implyPosLits
       (acceptHeadEParam n m wReg tReg)
       (acceptCellStagedEParam n m wReg tReg))) hctl hwrite
 
 lemma cellSafe_acceptInnerProgParam
-    (M J n m blank outLen wReg tReg obReg : ℕ) (hJ : 25 ≤ J) :
-    CellSafe M J 25 1 (acceptInnerProgParam n m blank outLen wReg tReg obReg) := by
+    (M J n m blank outLen wReg tReg obReg : ℕ) (hJ : rowCountReg ≤ J) :
+    CellSafe M J rowCountReg wpJ (acceptInnerProgParam n m blank outLen wReg tReg obReg) := by
   have hleaf := cellSafe_acceptLeafProgParam M J n m blank outLen wReg tReg obReg hJ
-  have hbump := cellSafe_ctlAssign_nonptr M J 25 1 lvJ1
+  have hbump := cellSafe_ctlAssign_nonptr M J rowCountReg wpJ lvJ1
     (.add (ctlCell lvJ1) (.const 1)) (by norm_num [lvJ1])
     (by norm_num [lvJ1, rowCountReg]) (by norm_num [lvJ1, wpJ])
-  have hbody := cellSafe_seq M J 25 1
+  have hbody := cellSafe_seq M J rowCountReg wpJ
     (acceptLeafProgParam n m blank outLen wReg tReg obReg)
     (ctlAssign lvJ1 (.add (ctlCell lvJ1) (.const 1))) hleaf hbump
-  exact cellSafe_loopProg M J 25 1 lvJ1 (ctlCell wReg) _
+  exact cellSafe_loopProg M J rowCountReg wpJ lvJ1 (ctlCell wReg) _
     (by norm_num [lvJ1]) (by norm_num [lvJ1, rowCountReg])
     (by norm_num [lvJ1, wpJ]) hbody
 
 lemma cellSafe_acceptOuterProgParam
-    (M J n m blank outLen wReg tReg obReg : ℕ) (hJ : 25 ≤ J) :
-    CellSafe M J 25 1 (acceptOuterProgParam n m blank outLen wReg tReg obReg) := by
+    (M J n m blank outLen wReg tReg obReg : ℕ) (hJ : rowCountReg ≤ J) :
+    CellSafe M J rowCountReg wpJ (acceptOuterProgParam n m blank outLen wReg tReg obReg) := by
   have hinner := cellSafe_acceptInnerProgParam M J n m blank outLen wReg tReg obReg hJ
-  have hbump := cellSafe_ctlAssign_nonptr M J 25 1 lvJ0
+  have hbump := cellSafe_ctlAssign_nonptr M J rowCountReg wpJ lvJ0
     (.add (ctlCell lvJ0) (.const 1)) (by norm_num [lvJ0])
     (by norm_num [lvJ0, rowCountReg]) (by norm_num [lvJ0, wpJ])
-  have hbody := cellSafe_seq M J 25 1
+  have hbody := cellSafe_seq M J rowCountReg wpJ
     (acceptInnerProgParam n m blank outLen wReg tReg obReg)
     (ctlAssign lvJ0 (.add (ctlCell lvJ0) (.const 1))) hinner hbump
-  exact cellSafe_loopProg M J 25 1 lvJ0 (ctlCell wReg) _
+  exact cellSafe_loopProg M J rowCountReg wpJ lvJ0 (ctlCell wReg) _
     (by norm_num [lvJ0]) (by norm_num [lvJ0, rowCountReg])
     (by norm_num [lvJ0, wpJ]) hbody
 
 lemma cellSafe_acceptHaltProgParam
-    (M J n m wReg tReg : ℕ) (qs : List ℕ) (hJ : 25 ≤ J) :
-    CellSafe M J 25 1 (acceptHaltProgParam n m wReg tReg qs) := by
-  exact cellSafe_writeAtLeastOneProg M J 25 1 litJ
+    (M J n m wReg tReg : ℕ) (qs : List ℕ) (hJ : rowCountReg ≤ J) :
+    CellSafe M J rowCountReg wpJ (acceptHaltProgParam n m wReg tReg qs) := by
+  exact cellSafe_writeAtLeastOneProg M J rowCountReg wpJ litJ
     (.const qs.length) (acceptHaltVarEParam n m wReg tReg qs)
-    (by omega) (by norm_num [wpJ]) (by omega) (by norm_num [litJ])
+    hJ (by norm_num [wpJ]) (wpJ_le_rowCountReg.trans hJ) (by norm_num [litJ])
     (by norm_num [rowCountReg, wpJ]) (by norm_num [litJ, rowCountReg])
     (by norm_num [litJ, wpJ])
 
 lemma cellSafe_acceptFamilyProgParam
     (M J n m : ℕ) (d : TableauDescriptor) (outIdx : List ℕ)
-    (wReg tReg obReg : ℕ) (hJ : 25 ≤ J) :
-    CellSafe M J 25 1
+    (wReg tReg obReg : ℕ) (hJ : rowCountReg ≤ J) :
+    CellSafe M J rowCountReg wpJ
       (acceptFamilyProgParam n m d outIdx wReg tReg obReg) := by
   have houter := cellSafe_acceptOuterProgParam M J n m d.blankIdx outIdx.length
     wReg tReg obReg hJ
   set qs := descHaltStates d (natInitSymbol d.blankIdx outIdx 0)
   have hhalt := cellSafe_acceptHaltProgParam M J n m wReg tReg qs hJ
-  simpa [acceptFamilyProgParam, qs] using cellSafe_seq M J 25 1
+  simpa [acceptFamilyProgParam, qs] using cellSafe_seq M J rowCountReg wpJ
     (acceptOuterProgParam n m d.blankIdx outIdx.length wReg tReg obReg)
     (acceptHaltProgParam n m wReg tReg qs) houter hhalt
 
 lemma cellSafe_loadEmitterTableProg
     (M J : ℕ) (outIdx : List ℕ)  :
-    CellSafe M J 25 1 (loadEmitterTableProg outIdx) := by
-  exact cellSafe_ctlAssign_nonptr M J 25 1 emTblJ
+    CellSafe M J rowCountReg wpJ (loadEmitterTableProg outIdx) := by
+  exact cellSafe_ctlAssign_nonptr M J rowCountReg wpJ emTblJ
     (.add (ctlCell acceptOutBaseReg) (.const (outIdx.length + 1)))
     (by norm_num [emTblJ]) (by norm_num [emTblJ, rowCountReg])
     (by norm_num [emTblJ, wpJ])
 
 lemma cellSafe_acceptStageProgParam
     (M J : ℕ) (d : TableauDescriptor) (outIdx : List ℕ)
-    (hJ : 25 ≤ J) :
-    CellSafe M J 25 1 (acceptStageProgParam d outIdx) := by
+    (hJ : rowCountReg ≤ J) :
+    CellSafe M J rowCountReg wpJ (acceptStageProgParam d outIdx) := by
   have hfamily := cellSafe_acceptFamilyProgParam M J (d.numStates + 1)
     (d.numLetters + 1) d outIdx acceptWReg acceptTReg acceptOutBaseReg hJ
   have hload := cellSafe_loadEmitterTableProg M J outIdx
-  simpa [acceptStageProgParam] using cellSafe_seq M J 25 1
+  simpa [acceptStageProgParam] using cellSafe_seq M J rowCountReg wpJ
     (acceptFamilyProgParam (d.numStates + 1) (d.numLetters + 1) d outIdx
       acceptWReg acceptTReg acceptOutBaseReg) (loadEmitterTableProg outIdx) hfamily hload
 
@@ -965,16 +976,8 @@ lemma init_stage_io_param_with_count
       (descBoundedPrefixInitClauses
         (denseLayout (d.numStates + 1) W (d.numLetters + 1)) d
         prefIdx freeLen allowedIdx W T) := by
-  have hJ : 25 ≤ Jmax := by
-    have hp := h.pref_base
-    have hlen := h.pref_len
-    have hk := h.kind_eq
-    have h1 := h.arg1_eq
-    have h2 := h.arg2_eq
-    have ho := h.out_eq
-    have hf := h.out_fit
-    simp [initPrefBaseReg] at *
-    omega
+  have hJ := generator_placement_row_count_le M Jmax prefLen prefBase kindBase
+    arg1Base arg2Base outBase d prefIdx outIdx h
   have hsafe := cellSafe_initStageProgParam M Jmax d allowedIdx hJ
   have hframe := cellSafe_row_count_frame M Jmax (initStageProgParam d allowedIdx)
     hsafe

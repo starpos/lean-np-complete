@@ -196,12 +196,7 @@ lemma exprBoundedIn_clauseCountExpr (B K M n m T W F : ℕ) (σ : Store)
     (hcount : clauseCount n m T W F ≤ B) :
     ExprBoundedIn B σ (clauseCountExpr n m persistTReg persistWReg initFreeLenReg rowCountReg) := by
   have hcells := rowCountCells_le_setupMaxOffset
-  simp only [persistWReg, persistTReg, initFreeLenReg, rowCountReg, iterReg] at hcells
   have hsmall := clauseCount_small_bounds B K n m W hKsq hnK hmK hWK
-  have hT' : σ (M + 16) = T := by simpa [persistTReg] using hT
-  have hW' : σ (M + 15) = W := by simpa [persistWReg] using hW
-  have hF' : σ (M + 17) = F := by simpa [initFreeLenReg] using hF
-  have hA' : σ (M + 25) = triAcc W := by simpa [rowCountReg] using hA
   have hcount' :
       (T + 1) * (triAcc n + 1 + (triAcc W + 1 + W * (triAcc m + 1)))
         + (2 + W + F) + T * (W * (n * (m * 3)))
@@ -275,10 +270,9 @@ lemma exprBoundedIn_clauseCountExpr (B K M n m T W F : ℕ) (σ : Store)
   have hsubm : (W - 1) * m ≤ B := by
     have hs : W - 1 ≤ K := le_trans (Nat.sub_le _ _) hWK
     exact (Nat.mul_le_mul hs hmK).trans hKK
-  simp only [clauseCountExpr, ctlCell, ctlAddr, ExprBoundedIn, Expr.eval, h0,
-    persistTReg, persistWReg, initFreeLenReg, rowCountReg]
-  rw [hT', hW', hF', hA']
-  clear h0 hT hW hF hA hT' hW' hF' hA'
+  simp only [clauseCountExpr, ctlCell, ctlAddr, ExprBoundedIn, Expr.eval, h0]
+  rw [hT, hW, hF, hA]
+  clear h0 hT hW hF hA
   constructor
   all_goals constructor
   all_goals (try constructor)
