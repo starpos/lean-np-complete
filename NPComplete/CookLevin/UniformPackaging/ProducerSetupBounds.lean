@@ -348,38 +348,29 @@ lemma programBoundedIn_uniform_producer_setup_tail
       (pStart.eval
         (uniformSetArenaProg.eval
           (uniformSaveBoundProg.eval (uniformPostDecodeStatsProg.eval σd))))
-      uniformEmitAuxInitProg)
-    (hfresh : ProgramBoundedIn B
-      (uniformEmitAuxInitProg.eval
+      uniformEmitAuxPairProg)
+    (hreset : ProgramBoundedIn B
+      (uniformEmitAuxPairProg.eval
         (pStart.eval
           (uniformSetArenaProg.eval
             (uniformSaveBoundProg.eval (uniformPostDecodeStatsProg.eval σd)))))
-      uniformFreshFromMaxProg)
-    (hreset : ProgramBoundedIn B
-      (uniformFreshFromMaxProg.eval
-        (uniformEmitAuxInitProg.eval
-          (pStart.eval
-            (uniformSetArenaProg.eval
-              (uniformSaveBoundProg.eval (uniformPostDecodeStatsProg.eval σd))))))
       uniformEmitResetProg) :
     ProgramBoundedIn B σd
       (uniformPostDecodeStatsProg.seq
           (uniformSaveBoundProg.seq
           (uniformSetArenaProg.seq
             (pStart.seq
-              (uniformEmitAuxInitProg.seq
-                 (uniformFreshFromMaxProg.seq (uniformEmitResetProg.seq Program.skip))))))) := by
+              (uniformEmitAuxPairProg.seq (uniformEmitResetProg.seq Program.skip)))))) := by
   have htailSeq : ProgramBoundedInSequence B σd
       [uniformPostDecodeStatsProg, uniformSaveBoundProg, uniformSetArenaProg,
-        pStart, uniformEmitAuxInitProg, uniformFreshFromMaxProg, uniformEmitResetProg,
+        pStart, uniformEmitAuxPairProg, uniformEmitResetProg,
         Program.skip] := by
     exact .cons _ _ _ hpostBound (.cons _ _ _ hsaveBound
       (.cons _ _ _ hsetBound
         (.cons _ _ _ hstartup
           (.cons _ _ _ haux
-            (.cons _ _ _ hfresh
-              (.cons _ _ _ hreset
-                (.cons _ _ _ trivial (.nil _))))))))
+            (.cons _ _ _ hreset
+              (.cons _ _ _ trivial (.nil _)))))))
   simpa [programSequence] using programBoundedIn_programSequence B σd _ htailSeq
 
 /-- Bound the setup suffix from the decoded CNF state through its final reset. -/
@@ -398,8 +389,7 @@ lemma programBoundedIn_uniformProducerSetupProg_after_decode
           (uniformSetArenaProg.seq
             ((secondPassStartupProgramAt uctCursorReg uctInputBaseReg uctOuterReg uctDoneReg
               uctSavedBoundReg uctCurJ uctTmpJ uniformStartE uctFreshReg uctCountReg).seq
-              (uniformEmitAuxInitProg.seq
-                (uniformFreshFromMaxProg.seq (uniformEmitResetProg.seq Program.skip))))))) := by
+              (uniformEmitAuxPairProg.seq (uniformEmitResetProg.seq Program.skip)))))) := by
   set N := (encodeCNF φ).length
   have hBtop : uctRegTop ≤ B :=
     (uctRegTop_le_uniformEmitDispatchEnvelope N).trans (by simpa [N] using hB)
@@ -430,21 +420,17 @@ lemma programBoundedIn_uniformProducerSetupProg_after_decode
     simpa [pStart, N] using
       programBoundedIn_uniform_second_pass_startup_of_pre_startup φ B σa hB hpreFacts
   let σst := pStart.eval σa
-  let σx := uniformEmitAuxInitProg.eval σst
-  have haux : ProgramBoundedIn B σst uniformEmitAuxInitProg :=
-    programBoundedIn_uniformEmitAuxInitProg B σst hBtop
-  let σf := uniformFreshFromMaxProg.eval σx
-  have hfresh : ProgramBoundedIn B σx uniformFreshFromMaxProg :=
-    programBoundedIn_uniformFreshFromMaxProg B σx hBtop
-  have hreset : ProgramBoundedIn B σf uniformEmitResetProg :=
-    programBoundedIn_uniformEmitResetProg B σf hBtop
+  let σx := uniformEmitAuxPairProg.eval σst
+  have haux : ProgramBoundedIn B σst uniformEmitAuxPairProg :=
+    programBoundedIn_uniformEmitAuxPairProg B σst hBtop
+  have hreset : ProgramBoundedIn B σx uniformEmitResetProg :=
+    programBoundedIn_uniformEmitResetProg B σx hBtop
   exact programBoundedIn_uniform_producer_setup_tail B σd pStart hpostBound
     (by simpa [σp] using hsaveBound)
     (by simpa [σp, σs] using hsetBound)
     (by simpa [σp, σs, σa] using hstartup)
     (by simpa [σp, σs, σa, σst] using haux)
-    (by simpa [σp, σs, σa, σst, σx] using hfresh)
-    (by simpa [σp, σs, σa, σst, σx, σf] using hreset)
+    (by simpa [σp, σs, σa, σst, σx] using hreset)
 
 lemma programBoundedIn_uniformProducerSetupProg
     (φ : CNF) (B : ℕ)

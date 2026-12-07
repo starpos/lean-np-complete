@@ -162,9 +162,8 @@ lemma uniformSatToThreeCNFProg_eval (σ : Store) :
       let σst :=
         (secondPassStartupProgramAt uctCursorReg uctInputBaseReg uctOuterReg uctDoneReg
           uctSavedBoundReg uctCurJ uctTmpJ uniformStartE uctFreshReg uctCountReg).eval σa
-      let σx := uniformEmitAuxInitProg.eval σst
-       let σf := uniformFreshFromMaxProg.eval σx
-       let σz := uniformEmitResetProg.eval σf
+      let σx := uniformEmitAuxPairProg.eval σst
+       let σz := uniformEmitResetProg.eval σx
        let σe :=
          (Program.forN (.reg uctOuterReg) uniformEmitIterBody).eval σz
       let σb := (Program.assign uctOutBaseReg uniformStartE).eval σe

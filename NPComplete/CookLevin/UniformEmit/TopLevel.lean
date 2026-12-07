@@ -79,6 +79,12 @@ def uniformEmitAuxInitProg : Program :=
   .seq (.assign uctPosPolReg (.const 0))
     (.assign uctNegPolReg (.const 1))
 
+/-- The two stages between the second-pass startup and the clause-boundary reset: the canonical
+polarity pair and the fresh base.  Later proofs treat them as one stage so that their relative
+order is an implementation detail of this definition. -/
+def uniformEmitAuxPairProg : Program :=
+  uniformEmitAuxInitProg.seq uniformFreshFromMaxProg
+
 def uniformEmitResetProg : Program :=
   emitClauseResetProg uctLengthReg uctDoneReg
 
@@ -199,8 +205,7 @@ def uniformSatToThreeCNFProg : Program :=
   Program.seq
     (secondPassStartupProgramAt uctCursorReg uctInputBaseReg uctOuterReg uctDoneReg
       uctSavedBoundReg uctCurJ uctTmpJ uniformStartE uctFreshReg uctCountReg) <|
-  Program.seq uniformEmitAuxInitProg <|
-  Program.seq uniformFreshFromMaxProg <|
+  Program.seq uniformEmitAuxPairProg <|
    Program.seq uniformEmitResetProg <|
    Program.seq
      (.forN (.reg uctOuterReg) uniformEmitIterBody) <|

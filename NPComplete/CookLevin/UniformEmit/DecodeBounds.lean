@@ -320,8 +320,4 @@ lemma uniformPostDecodeStatsProg_zero_seed (φ : CNF) :
   · simp [uniformFreshFromMaxProg, eval_assign, Expr.eval, writeReg_same]
     exact hmax'
 
-lemma uniformFreshFromMaxProg_eval (σ : Store) :
-    (uniformFreshFromMaxProg.eval σ) uctFreshReg = σ uctMaxReg := by
-  simp [uniformFreshFromMaxProg, eval_assign, Expr.eval, writeReg_same]
-
 end NPComplete.CookLevin

@@ -77,11 +77,8 @@ lemma scanFree_uniformSaveBoundProg : ScanFree uniformSaveBoundProg := by
 lemma scanFree_uniformSetArenaProg : ScanFree uniformSetArenaProg := by
   simp [ScanFree, uniformSetArenaProg, uniformME]
 
-lemma scanFree_uniformEmitAuxInitProg : ScanFree uniformEmitAuxInitProg := by
-  simp [ScanFree, uniformEmitAuxInitProg]
-
-lemma scanFree_uniformFreshFromMaxProg : ScanFree uniformFreshFromMaxProg := by
-  simp [ScanFree, uniformFreshFromMaxProg]
+lemma scanFree_uniformEmitAuxPairProg : ScanFree uniformEmitAuxPairProg := by
+  simp [ScanFree, uniformEmitAuxPairProg, uniformEmitAuxInitProg, uniformFreshFromMaxProg]
 
 lemma scanFree_uniformEmitResetProg : ScanFree uniformEmitResetProg := by
   simp [ScanFree, uniformEmitResetProg, emitClauseResetProg]

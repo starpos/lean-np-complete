@@ -65,16 +65,22 @@ lemma uniform_rewind_eval (φ : CNF) (σ : Store)
     (encodeCNF_length_ge_clauseCount φ) (by simpa using hbits')
   simpa [heq] using hrew
 
-lemma uniformEmitAuxInitProg_frame (σ : Store) {r : ℕ}
-    (hp : r ≠ uctPosPolReg) (hn : r ≠ uctNegPolReg) :
-    uniformEmitAuxInitProg.eval σ r = σ r :=
-  (by decide +kernel : uniformEmitAuxInitProg.Avoids
-    (fun x => x ≠ uctPosPolReg ∧ x ≠ uctNegPolReg)).eval_frame σ ⟨hp, hn⟩
+lemma uniformEmitAuxPairProg_avoids :
+    uniformEmitAuxPairProg.Avoids
+      (fun x => x ≠ uctPosPolReg ∧ x ≠ uctNegPolReg ∧ x ≠ uctFreshReg) := by
+  decide +kernel
 
-lemma uniformFreshFromMaxProg_frame (σ : Store) {r : ℕ}
-    (hf : r ≠ uctFreshReg) :
-    uniformFreshFromMaxProg.eval σ r = σ r :=
-  (by decide +kernel : uniformFreshFromMaxProg.Avoids (· ≠ uctFreshReg)).eval_frame σ hf
+lemma uniformEmitAuxPairProg_frame (σ : Store) {r : ℕ}
+    (hp : r ≠ uctPosPolReg) (hn : r ≠ uctNegPolReg) (hf : r ≠ uctFreshReg) :
+    uniformEmitAuxPairProg.eval σ r = σ r :=
+  uniformEmitAuxPairProg_avoids.eval_frame σ ⟨hp, hn, hf⟩
+
+lemma uniformEmitAuxPairProg_eval (σ : Store) :
+    (uniformEmitAuxPairProg.eval σ) uctPosPolReg = 0 ∧
+    (uniformEmitAuxPairProg.eval σ) uctNegPolReg = 1 ∧
+    (uniformEmitAuxPairProg.eval σ) uctFreshReg = σ uctMaxReg := by
+  simp [uniformEmitAuxPairProg, uniformEmitAuxInitProg, uniformFreshFromMaxProg, eval_seq,
+    eval_assign, Expr.eval, writeReg, uctPosPolReg, uctNegPolReg, uctFreshReg, uctMaxReg]
 
 lemma uniform_startup_cnfEmissionState (φ : CNF) (σ : Store)
     (h0 : σ 0 = uniformMNat (encodeCNF φ).length)

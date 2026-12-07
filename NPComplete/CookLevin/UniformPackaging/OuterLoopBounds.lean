@@ -30,18 +30,13 @@ lemma programBoundedIn_uniformSaveBoundProg (B : ℕ) (σ : Store)
   simpa [uniformSaveBoundProg, ProgramBoundedIn, ExprBoundedIn,
     uctSavedBoundReg] using And.intro hB (show 0 ≤ B by omega)
 
-lemma programBoundedIn_uniformFreshFromMaxProg (B : ℕ) (σ : Store)
+lemma programBoundedIn_uniformEmitAuxPairProg (B : ℕ) (σ : Store)
     (hB : uctRegTop ≤ B) :
-    ProgramBoundedIn B σ uniformFreshFromMaxProg := by
+    ProgramBoundedIn B σ uniformEmitAuxPairProg := by
   have hlt := uctDecodeRegs_lt_uctRegTop
-  simp [uniformFreshFromMaxProg, ProgramBoundedIn, ExprBoundedIn]
-  omega
-
-lemma programBoundedIn_uniformEmitAuxInitProg (B : ℕ) (σ : Store)
-    (hB : uctRegTop ≤ B) :
-    ProgramBoundedIn B σ uniformEmitAuxInitProg := by
-  have hlt := uctEmitRegs_lt_uctRegTop
-  simp [uniformEmitAuxInitProg, ProgramBoundedIn, ExprBoundedIn]
+  have hltE := uctEmitRegs_lt_uctRegTop
+  simp [uniformEmitAuxPairProg, uniformEmitAuxInitProg, uniformFreshFromMaxProg,
+    ProgramBoundedIn, ExprBoundedIn]
   omega
 
 lemma programBoundedIn_uniformEmitResetProg (B : ℕ) (σ : Store)
@@ -109,19 +104,12 @@ lemma programBoundedIn_uniformControlInitProg (B : ℕ) (σ : Store)
     ExprBoundedIn, uctControlRegs]
   omega
 
-lemma storeValuesLe_uniformFreshFromMaxProg (B : ℕ) (σ : Store)
+lemma storeValuesLe_uniformEmitAuxPairProg (B : ℕ) (σ : Store)
     (hB1 : 1 ≤ B) (hσ : StoreValuesLe B σ) (hBtop : uctRegTop ≤ B) :
-    StoreValuesLe B (uniformFreshFromMaxProg.eval σ) := by
-  exact program_eval_storeValuesLe σ uniformFreshFromMaxProg hB1 hσ
-    (programBoundedIn_uniformFreshFromMaxProg B σ hBtop)
-    scanFree_uniformFreshFromMaxProg
-
-lemma storeValuesLe_uniformEmitAuxInitProg (B : ℕ) (σ : Store)
-    (hB1 : 1 ≤ B) (hσ : StoreValuesLe B σ) (hBtop : uctRegTop ≤ B) :
-    StoreValuesLe B (uniformEmitAuxInitProg.eval σ) := by
-  exact program_eval_storeValuesLe σ uniformEmitAuxInitProg hB1 hσ
-    (programBoundedIn_uniformEmitAuxInitProg B σ hBtop)
-    scanFree_uniformEmitAuxInitProg
+    StoreValuesLe B (uniformEmitAuxPairProg.eval σ) := by
+  exact program_eval_storeValuesLe σ uniformEmitAuxPairProg hB1 hσ
+    (programBoundedIn_uniformEmitAuxPairProg B σ hBtop)
+    scanFree_uniformEmitAuxPairProg
 
 lemma storeValuesLe_uniformEmitResetProg (B : ℕ) (σ : Store)
     (hB1 : 1 ≤ B) (hσ : StoreValuesLe B σ) (hBtop : uctRegTop ≤ B) :

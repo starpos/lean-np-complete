@@ -235,14 +235,6 @@ lemma uniform_decode_state_low_regs (φ : CNF) :
   · rw [hprogeq]; exact hloop.2.2.2
   · rw [hseen]; exact cnfSeenStat_le_one 0 _ (by decide)
 
-lemma uniformEmitAuxInitProg_eval (σ : Store) :
-    (uniformEmitAuxInitProg.eval σ) uctPosPolReg = 0 ∧
-    (uniformEmitAuxInitProg.eval σ) uctNegPolReg = 1 := by
-  constructor
-  · simp [uniformEmitAuxInitProg, eval_seq, eval_assign, Expr.eval,
-      writeReg_diff _ uctNegPolReg 1 uctPosPolReg (by decide), writeReg_same]
-  · simp [uniformEmitAuxInitProg, eval_seq, eval_assign, Expr.eval, writeReg_same]
-
 lemma uniformEmitResetProg_frame (σ : Store) {r : ℕ}
     (hl : r ≠ uctLengthReg) (hd : r ≠ uctDoneReg) :
     uniformEmitResetProg.eval σ r = σ r :=

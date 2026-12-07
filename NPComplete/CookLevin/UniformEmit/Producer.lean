@@ -42,9 +42,7 @@ def uniformProducerResetStore (φ : CNF) : Store :=
   let σst :=
     (secondPassStartupProgramAt uctCursorReg uctInputBaseReg uctOuterReg uctDoneReg
       uctSavedBoundReg uctCurJ uctTmpJ uniformStartE uctFreshReg uctCountReg).eval σa
-  let σx := uniformEmitAuxInitProg.eval σst
-  let σf := uniformFreshFromMaxProg.eval σx
-  uniformEmitResetProg.eval σf
+  uniformEmitResetProg.eval (uniformEmitAuxPairProg.eval σst)
 
 lemma encodeThreeCNF_eq_header_payload (φ : CNF) :
     encodeThreeCNF (toThreeCNF φ) =

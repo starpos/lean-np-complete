@@ -37,8 +37,7 @@ def uniformProducerSetupWith (continuation : Program) : Program :=
   Program.seq
     (secondPassStartupProgramAt uctCursorReg uctInputBaseReg uctOuterReg uctDoneReg
       uctSavedBoundReg uctCurJ uctTmpJ uniformStartE uctFreshReg uctCountReg) <|
-  Program.seq uniformEmitAuxInitProg <|
-  Program.seq uniformFreshFromMaxProg <|
+  Program.seq uniformEmitAuxPairProg <|
   Program.seq uniformEmitResetProg continuation
 
 def uniformProducerSetupProg : Program := uniformProducerSetupWith Program.skip
@@ -83,9 +82,8 @@ lemma programBoundedIn_uniform_producer_setup_append
   rcases hrest with ⟨h7, hrest⟩
   rcases hrest with ⟨h8, hrest⟩
   rcases hrest with ⟨h9, hrest⟩
-  rcases hrest with ⟨h10, hrest⟩
-  rcases hrest with ⟨h11, _⟩
-  exact ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11,
+  rcases hrest with ⟨h10, _⟩
+  exact ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10,
     (by simpa [uniformProducerSetupProg, uniformProducerSetupWith, eval_seq] using hcontinuation)⟩
 
 lemma programBoundedIn_decodeClauseWithLengthPrefixAt_of_bounds
