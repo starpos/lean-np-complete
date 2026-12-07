@@ -46,13 +46,25 @@ stage_default_free impl
 /-! ## The composed program
 
 The evaluator is instantiated at `stdLayout`, so its register numbers are read off `stdReg`. The
-registers `bound` (0), `cursor` (1), `wBase` (5) and `cnf` (15) are also fixed by the paired-input
-contract and by `BoundedWhileDecider.outReg`, so moving those edits the contract too. -/
+registers `bound` (0), `cursor` (1) and `wBase` (5) are also fixed by the paired-input contract, so
+moving those edits the contract too. The accumulator seed and `BoundedWhileDecider.outReg` read the
+`cnf` role off `stdLayout`. -/
+
+/-- Seed the accumulator: set the `cnf` role to `1`. -/
+def satAccSeedProg : Program :=
+  Program.assign (stdLayout.reg .cnf) (.const 1)
+
+lemma satAccSeedProg_eval_cnf (σ : Store) : satAccSeedProg.eval σ (stdLayout.reg .cnf) = 1 := by
+  rw [satAccSeedProg, eval_assign, Expr.eval, writeReg_same]
+
+lemma satAccSeedProg_eval_of_ne (σ : Store) {r : ℕ} (hr : r ≠ stdLayout.reg .cnf) :
+    satAccSeedProg.eval σ r = σ r := by
+  rw [satAccSeedProg, eval_assign, Expr.eval, writeReg_diff _ _ _ _ hr]
 
 /-- The whole verifier: apply the paired-input prelude, seed the accumulator, then evaluate. -/
 def satVerifierProg : Program :=
   pairPreludeProg.seq
-    ((Program.assign 15 (.const 1)).seq (decodeCNFEvalProgramAtL stdLayout.reg))
+    (satAccSeedProg.seq (decodeCNFEvalProgramAtL stdLayout.reg))
 
 /-! ## `ScanFree` -/
 
@@ -87,74 +99,77 @@ lemma satVerifierProg_phase1 (φ : CNF) (w : List Bool) :
 lemma satVerifierProg_phase2 (φ : CNF) (w : List Bool) :
     PairPreludeSpec (encodeCNF φ) w (bitInputStore (pairBits (encodeCNF φ) w))
       (pairPreludeProg.eval (bitInputStore (pairBits (encodeCNF φ) w))) ∧
-    ((Program.assign 15 (Expr.const 1)).eval
+    (satAccSeedProg.eval
       (pairPreludeProg.eval (bitInputStore (pairBits (encodeCNF φ) w)))) 0 =
         (pairBits (encodeCNF φ) w).length ∧
-    ((Program.assign 15 (Expr.const 1)).eval
+    (satAccSeedProg.eval
       (pairPreludeProg.eval (bitInputStore (pairBits (encodeCNF φ) w)))) 1 =
         (pairPreludeProg.eval (bitInputStore (pairBits (encodeCNF φ) w))) 1 ∧
-    ((Program.assign 15 (Expr.const 1)).eval
+    (satAccSeedProg.eval
       (pairPreludeProg.eval (bitInputStore (pairBits (encodeCNF φ) w)))) 3 =
         (encodeCNF φ).length ∧
-    ((Program.assign 15 (Expr.const 1)).eval
+    (satAccSeedProg.eval
       (pairPreludeProg.eval (bitInputStore (pairBits (encodeCNF φ) w)))) 5 =
         (pairPreludeProg.eval (bitInputStore (pairBits (encodeCNF φ) w))) 5 ∧
-    ((Program.assign 15 (Expr.const 1)).eval
-      (pairPreludeProg.eval (bitInputStore (pairBits (encodeCNF φ) w)))) 15 = 1 ∧
-    BitsFrom ((Program.assign 15 (Expr.const 1)).eval
+    (satAccSeedProg.eval
+      (pairPreludeProg.eval (bitInputStore (pairBits (encodeCNF φ) w)))) (stdLayout.reg .cnf) = 1 ∧
+    BitsFrom (satAccSeedProg.eval
       (pairPreludeProg.eval (bitInputStore (pairBits (encodeCNF φ) w))))
       ((pairPreludeProg.eval (bitInputStore (pairBits (encodeCNF φ) w))) 1) (encodeCNF φ) ∧
     ∀ v, v < (encodeCNF φ).length →
-      ((Program.assign 15 (Expr.const 1)).eval
+      (satAccSeedProg.eval
         (pairPreludeProg.eval (bitInputStore (pairBits (encodeCNF φ) w))))
         ((pairPreludeProg.eval (bitInputStore (pairBits (encodeCNF φ) w))) 5 + v) =
           if w.getD v false then 1 else 0 := by
   obtain ⟨hSpec, _⟩ := satVerifierProg_phase1 φ w
   set τ := pairPreludeProg.eval (bitInputStore (pairBits (encodeCNF φ) w)) with hτdef
-  set σ3 := (Program.assign 15 (Expr.const 1)).eval τ with hσ3def
+  set σ3 := satAccSeedProg.eval τ with hσ3def
   change PairPreludeSpec (encodeCNF φ) w (bitInputStore (pairBits (encodeCNF φ) w)) τ ∧
     σ3 0 = (pairBits (encodeCNF φ) w).length ∧ σ3 1 = τ 1 ∧
-    σ3 3 = (encodeCNF φ).length ∧ σ3 5 = τ 5 ∧ σ3 15 = 1 ∧
+    σ3 3 = (encodeCNF φ).length ∧ σ3 5 = τ 5 ∧ σ3 (stdLayout.reg .cnf) = 1 ∧
     BitsFrom σ3 (τ 1) (encodeCNF φ) ∧
     (∀ v, v < (encodeCNF φ).length →
       σ3 (τ 5 + v) = if w.getD v false then 1 else 0)
   have h0 : σ3 0 = (pairBits (encodeCNF φ) w).length := by
-    rw [hσ3def, eval_assign, Expr.eval, writeReg_diff _ 15 1 0 (by omega)]
+    rw [hσ3def, satAccSeedProg_eval_of_ne _ (by rw [stdLayout_reg_cnf]; omega)]
     exact hSpec.input_length
   have h1 : σ3 1 = τ 1 := by
-    rw [hσ3def, eval_assign, Expr.eval, writeReg_diff _ 15 1 1 (by omega)]
+    rw [hσ3def, satAccSeedProg_eval_of_ne _ (by rw [stdLayout_reg_cnf]; omega)]
   have h3 : σ3 3 = (encodeCNF φ).length := by
-    rw [hσ3def, eval_assign, Expr.eval, writeReg_diff _ 15 1 3 (by omega)]
+    rw [hσ3def, satAccSeedProg_eval_of_ne _ (by rw [stdLayout_reg_cnf]; omega)]
     exact hSpec.x_length
   have h5 : σ3 5 = τ 5 := by
-    rw [hσ3def, eval_assign, Expr.eval, writeReg_diff _ 15 1 5 (by omega)]
-  have h15 : σ3 15 = 1 := by
-    rw [hσ3def, eval_assign, Expr.eval, writeReg_same]
+    rw [hσ3def, satAccSeedProg_eval_of_ne _ (by rw [stdLayout_reg_cnf]; omega)]
+  have h15 : σ3 (stdLayout.reg .cnf) = 1 := satAccSeedProg_eval_cnf τ
   have hbits : BitsFrom σ3 (τ 1) (encodeCNF φ) := by
     intro i hi
-    have hne : τ 1 + i ≠ 15 := by
+    have hne : τ 1 + i ≠ stdLayout.reg .cnf := by
+      rw [stdLayout_reg_cnf]
       have := hSpec.bases.1
       have := hSpec.bases.2
       omega
-    rw [hσ3def, eval_assign, Expr.eval, writeReg_diff _ 15 1 _ hne]
+    rw [hσ3def, satAccSeedProg_eval_of_ne _ hne]
     exact hSpec.x_bits i hi
   have hwbits : ∀ v, v < (encodeCNF φ).length →
       σ3 (τ 5 + v) = if w.getD v false then 1 else 0 := by
     intro v hv
     have hvmax : v < max (encodeCNF φ).length w.length := lt_of_lt_of_le hv (le_max_left _ _)
-    have hne : τ 5 + v ≠ 15 := by have := hSpec.bases.1; omega
-    rw [hσ3def, eval_assign, Expr.eval, writeReg_diff _ 15 1 _ hne]
+    have hne : τ 5 + v ≠ stdLayout.reg .cnf := by
+      rw [stdLayout_reg_cnf]
+      have := hSpec.bases.1
+      omega
+    rw [hσ3def, satAccSeedProg_eval_of_ne _ hne]
     exact hSpec.w_bits v hvmax
   exact ⟨hSpec, h0, h1, h3, h5, h15, hbits, hwbits⟩
 
 lemma satVerifierProg_correct (φ : CNF) (w : List Bool) :
-    satVerifierProg.eval (bitInputStore (pairBits (encodeCNF φ) w)) 15 =
+    satVerifierProg.eval (bitInputStore (pairBits (encodeCNF φ) w)) (stdLayout.reg .cnf) =
       if cnfSatBool w φ = true then 1 else 0 := by
   have hLeq : (pairBits (encodeCNF φ) w).length = 2 * (encodeCNF φ).length + 1 + w.length :=
     pairBits_length (encodeCNF φ) w
   set L := (pairBits (encodeCNF φ) w).length with hLdef
   set τ := pairPreludeProg.eval (bitInputStore (pairBits (encodeCNF φ) w)) with hτdef
-  set σ3 := (Program.assign 15 (Expr.const 1)).eval τ with hσ3def
+  set σ3 := satAccSeedProg.eval τ with hσ3def
   have hphase2 := satVerifierProg_phase2 φ w
   rw [← hσ3def, ← hτdef] at hphase2
   rcases hphase2 with ⟨hSpec, hσ30, hσ31, _, hσ35, hσ315, hσ3bits, hσ3wbits⟩
@@ -227,9 +242,9 @@ lemma satVerifierProg_correct (φ : CNF) (w : List Bool) :
       if ∀ c ∈ φ.clauses, clauseSatBool w c = true then 1 else 0 :=
     (hstage.spec σ3 hfact).1
   rw [satVerifierProg, eval_seq, eval_seq]
-  show (decodeCNFEvalProgramAtL stdLayout.reg).eval σ3 15 =
+  show (decodeCNFEvalProgramAtL stdLayout.reg).eval σ3 (stdLayout.reg .cnf) =
     if cnfSatBool w φ = true then 1 else 0
-  rw [← stdLayout_reg_cnf, hfinal]
+  rw [hfinal]
   simp [cnfSatBool, List.all_eq_true]
 
 /-! ## `ProgramBoundedIn`
@@ -269,9 +284,9 @@ lemma satVerifierProg_bounded_in_phase2 (φ : CNF) (w : List Bool) :
       (bitInputStore (pairBits (encodeCNF φ) w)) pairPreludeProg ∧
     ProgramBoundedIn (200 * ((pairBits (encodeCNF φ) w).length+1)^4)
       (pairPreludeProg.eval (bitInputStore (pairBits (encodeCNF φ) w)))
-      (Program.assign 15 (Expr.const 1)) ∧
+      satAccSeedProg ∧
     ProgramBoundedIn (200 * ((pairBits (encodeCNF φ) w).length+1)^4)
-      ((Program.assign 15 (Expr.const 1)).eval
+      (satAccSeedProg.eval
         (pairPreludeProg.eval (bitInputStore (pairBits (encodeCNF φ) w))))
       (decodeCNFEvalProgramAtL stdLayout.reg) := by
   have hLeq : (pairBits (encodeCNF φ) w).length = 2 * (encodeCNF φ).length + 1 + w.length :=
@@ -281,13 +296,13 @@ lemma satVerifierProg_bounded_in_phase2 (φ : CNF) (w : List Bool) :
   set B := 200 * (L+1)^4 with hBdef
   have hB1 : 1 ≤ B := by rw [hBdef]; nlinarith [pow_pos (show 0 < L+1 by omega) 4]
   set τ := pairPreludeProg.eval (bitInputStore (pairBits (encodeCNF φ) w)) with hτdef
-  set σ3 := (Program.assign 15 (Expr.const 1)).eval τ with hσ3def
+  set σ3 := satAccSeedProg.eval τ with hσ3def
   have hphase2 := satVerifierProg_phase2 φ w
   rw [← hσ3def, ← hτdef] at hphase2
   rcases hphase2 with ⟨hSpec, hσ30, hσ31, _, hσ35, hσ315, hσ3bits, hσ3wbits⟩
   rw [← hLdef] at hσ30
-  have hp3 : ProgramBoundedIn B τ (Program.assign 15 (Expr.const 1)) := by
-    refine ⟨by have := hB1; omega, ?_⟩
+  have hp3 : ProgramBoundedIn B τ satAccSeedProg := by
+    refine ⟨by rw [stdLayout_reg_cnf]; have := hB1; omega, ?_⟩
     simp only [ExprBoundedIn]
     omega
   have hXend : τ 1 + (encodeCNF φ).length ≤ pairPreludeBound L := by
@@ -365,7 +380,7 @@ lemma satVerifierProg_bounded_in (φ : CNF) (w : List Bool) :
   obtain ⟨_, hp2, hp3⟩ := satVerifierProg_bounded_in_phase2 φ w
   unfold satVerifierProg
   exact programBoundedIn_seq pairPreludeProg _ _ (bitInputStore (pairBits (encodeCNF φ) w)) hp1
-    (programBoundedIn_seq (Program.assign 15 (.const 1)) _ _
+    (programBoundedIn_seq satAccSeedProg _ _
       (pairPreludeProg.eval (bitInputStore (pairBits (encodeCNF φ) w))) hp2 hp3)
 
 /-! ## `cost_le` / `compiled_operands_le`
@@ -414,7 +429,7 @@ noncomputable def satVerifierDecider :
     BoundedWhileDecider (fun xw : CNF × List Bool => pairBits (encodeCNF xw.1) xw.2)
       (fun _ => True) (fun xw => cnfSatBool xw.2 xw.1 = true) where
   p := satVerifierProg
-  outReg := 15
+  outReg := stdLayout.reg .cnf
   c := satVerifierCostC
   correct := by
     intro x _

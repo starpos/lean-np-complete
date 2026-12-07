@@ -32,9 +32,10 @@ open NPComplete.SAT
 /-! ## The composed program
 
 The evaluator is instantiated at `threeStdLayout`, so its register numbers are read off
-`threeStdReg`. Registers 1 and 5 use the instance and witness bases from the paired-input contract
-and register 15 is the output accumulator, so moving `cursor`, `wBase`, `bound` or `cnf` edits the
-contract too; register 16 skips `ThreeCNF`'s `numVars` header. -/
+`threeStdReg`. Registers 1 and 5 use the instance and witness bases from the paired-input contract, so moving
+`cursor`, `wBase` or `bound` edits the contract too. The accumulator seed and
+`BoundedWhileDecider.outReg` read the `cnf` role off `threeStdLayout`; the `numVarsSkip` role
+skips `ThreeCNF`'s `numVars` header. -/
 
 /-- The ThreeCNF evaluator at the standard register placement. -/
 def decodeThreeCNFEvalProgramAtStd : Program :=
@@ -44,10 +45,22 @@ def decodeThreeCNFEvalProgramAtStd : Program :=
     (threeStdLayout.reg .val) (threeStdLayout.reg .wBase) (threeStdLayout.reg .cnf)
     (threeStdLayout.reg .bound) (threeStdLayout.reg .numVarsSkip)
 
+/-- Seed the accumulator: set the `cnf` role to `1`. -/
+def threeAccSeedProg : Program :=
+  Program.assign (threeStdLayout.reg .cnf) (.const 1)
+
+lemma threeAccSeedProg_eval_cnf (σ : Store) :
+    threeAccSeedProg.eval σ (threeStdLayout.reg .cnf) = 1 := by
+  rw [threeAccSeedProg, eval_assign, Expr.eval, writeReg_same]
+
+lemma threeAccSeedProg_eval_of_ne (σ : Store) {r : ℕ} (hr : r ≠ threeStdLayout.reg .cnf) :
+    threeAccSeedProg.eval σ r = σ r := by
+  rw [threeAccSeedProg, eval_assign, Expr.eval, writeReg_diff _ _ _ _ hr]
+
 /-- The whole verifier: apply the paired-input prelude, seed the accumulator, then evaluate. -/
 def threeSatVerifierProg : Program :=
   pairPreludeProg.seq
-    ((Program.assign 15 (.const 1)).seq decodeThreeCNFEvalProgramAtStd)
+    (threeAccSeedProg.seq decodeThreeCNFEvalProgramAtStd)
 
 /-! ## `ScanFree` -/
 
@@ -84,52 +97,53 @@ lemma threeSatVerifierProg_phase1 (f : ThreeCNF) (w : List Bool) :
 /-- The paired-input contract gives the post-prelude facts needed by the evaluator. -/
 lemma threeSatVerifierProg_phase2 (f : ThreeCNF) (w : List Bool) :
     let τ := pairPreludeProg.eval (bitInputStore (pairBits (encodeThreeCNF f) w))
-    let σ3 := (Program.assign 15 (Expr.const 1)).eval τ
+    let σ3 := threeAccSeedProg.eval τ
     PairPreludeSpec (encodeThreeCNF f) w (bitInputStore (pairBits (encodeThreeCNF f) w)) τ ∧
       σ3 0 = (pairBits (encodeThreeCNF f) w).length ∧ σ3 1 = τ 1 ∧
-      σ3 3 = (encodeThreeCNF f).length ∧ σ3 5 = τ 5 ∧ σ3 15 = 1 ∧
+      σ3 3 = (encodeThreeCNF f).length ∧ σ3 5 = τ 5 ∧ σ3 (threeStdLayout.reg .cnf) = 1 ∧
       BitsFrom σ3 (τ 1) (encodeThreeCNF f) ∧
       (∀ v, v < (encodeThreeCNF f).length →
         σ3 (τ 5 + v) = if w.getD v false then 1 else 0) := by
   dsimp only
   obtain ⟨hSpec, _⟩ := threeSatVerifierProg_phase1 f w
   set τ := pairPreludeProg.eval (bitInputStore (pairBits (encodeThreeCNF f) w)) with hτdef
-  set σ3 := (Program.assign 15 (Expr.const 1)).eval τ with hσ3def
+  set σ3 := threeAccSeedProg.eval τ with hσ3def
   change PairPreludeSpec (encodeThreeCNF f) w (bitInputStore (pairBits (encodeThreeCNF f) w)) τ ∧
     σ3 0 = (pairBits (encodeThreeCNF f) w).length ∧ σ3 1 = τ 1 ∧
-    σ3 3 = (encodeThreeCNF f).length ∧ σ3 5 = τ 5 ∧ σ3 15 = 1 ∧
+    σ3 3 = (encodeThreeCNF f).length ∧ σ3 5 = τ 5 ∧ σ3 (threeStdLayout.reg .cnf) = 1 ∧
     BitsFrom σ3 (τ 1) (encodeThreeCNF f) ∧
     (∀ v, v < (encodeThreeCNF f).length →
       σ3 (τ 5 + v) = if w.getD v false then 1 else 0)
   have h0 : σ3 0 = (pairBits (encodeThreeCNF f) w).length := by
-    rw [hσ3def, eval_assign, Expr.eval, writeReg_diff _ 15 1 0 (by omega)]
+    rw [hσ3def, threeAccSeedProg_eval_of_ne _ (by rw [threeStdLayout_reg_cnf]; omega)]
     exact hSpec.input_length
   have h1 : σ3 1 = τ 1 := by
-    rw [hσ3def, eval_assign, Expr.eval, writeReg_diff _ 15 1 1 (by omega)]
+    rw [hσ3def, threeAccSeedProg_eval_of_ne _ (by rw [threeStdLayout_reg_cnf]; omega)]
   have h3 : σ3 3 = (encodeThreeCNF f).length := by
-    rw [hσ3def, eval_assign, Expr.eval, writeReg_diff _ 15 1 3 (by omega)]
+    rw [hσ3def, threeAccSeedProg_eval_of_ne _ (by rw [threeStdLayout_reg_cnf]; omega)]
     exact hSpec.x_length
   have h5 : σ3 5 = τ 5 := by
-    rw [hσ3def, eval_assign, Expr.eval, writeReg_diff _ 15 1 5 (by omega)]
-  have h15 : σ3 15 = 1 := by
-    rw [hσ3def, eval_assign, Expr.eval, writeReg_same]
+    rw [hσ3def, threeAccSeedProg_eval_of_ne _ (by rw [threeStdLayout_reg_cnf]; omega)]
+  have h15 : σ3 (threeStdLayout.reg .cnf) = 1 := threeAccSeedProg_eval_cnf τ
   have hbits : BitsFrom σ3 (τ 1) (encodeThreeCNF f) := by
     intro i hi
-    have hne : τ 1 + i ≠ 15 := by
+    have hne : τ 1 + i ≠ threeStdLayout.reg .cnf := by
+      rw [threeStdLayout_reg_cnf]
       have := hSpec.bases.1
       have := hSpec.bases.2
       omega
-    rw [hσ3def, eval_assign, Expr.eval, writeReg_diff _ 15 1 _ hne]
+    rw [hσ3def, threeAccSeedProg_eval_of_ne _ hne]
     exact hSpec.x_bits i hi
   have hwbits : ∀ v, v < (encodeThreeCNF f).length →
       σ3 (τ 5 + v) = if w.getD v false then 1 else 0 := by
     intro v hv
     have hvmax : v < max (encodeThreeCNF f).length w.length :=
       lt_of_lt_of_le hv (le_max_left _ _)
-    have hne : τ 5 + v ≠ 15 := by
+    have hne : τ 5 + v ≠ threeStdLayout.reg .cnf := by
+      rw [threeStdLayout_reg_cnf]
       have := hSpec.bases.1
       omega
-    rw [hσ3def, eval_assign, Expr.eval, writeReg_diff _ 15 1 _ hne]
+    rw [hσ3def, threeAccSeedProg_eval_of_ne _ hne]
     exact hSpec.w_bits v hvmax
   exact ⟨hSpec, h0, h1, h3, h5, h15, hbits, hwbits⟩
 
@@ -137,14 +151,15 @@ lemma threeSatVerifierProg_phase2 (f : ThreeCNF) (w : List Bool) :
 /-- Running on the canonical paired input leaves the output register holding the Boolean
     evaluation. The evaluator's variable and clause bounds come from `f.Bounded` and its encoding. -/
 lemma threeSatVerifierProg_correct (f : ValidThreeCNF) (w : List Bool) :
-    threeSatVerifierProg.eval (bitInputStore (pairBits (encodeThreeCNF f.1) w)) 15 =
+    threeSatVerifierProg.eval (bitInputStore (pairBits (encodeThreeCNF f.1) w))
+        (threeStdLayout.reg .cnf) =
       if threeCnfSatBool w f.1 then 1 else 0 := by
   have hLeq : (pairBits (encodeThreeCNF f.1) w).length =
       2 * (encodeThreeCNF f.1).length + 1 + w.length :=
     pairBits_length (encodeThreeCNF f.1) w
   set L := (pairBits (encodeThreeCNF f.1) w).length with hLdef
   set τ := pairPreludeProg.eval (bitInputStore (pairBits (encodeThreeCNF f.1) w)) with hτdef
-  set σ3 := (Program.assign 15 (Expr.const 1)).eval τ with hσ3def
+  set σ3 := threeAccSeedProg.eval τ with hσ3def
   have hphase2 := threeSatVerifierProg_phase2 f.1 w
   dsimp only at hphase2
   rw [← hσ3def, ← hτdef] at hphase2
@@ -181,11 +196,10 @@ lemma threeSatVerifierProg_correct (f : ValidThreeCNF) (w : List Bool) :
           (by have := encodeThreeCNF_numVars_succ_le f.1; omega))
       · exact hσ3wbits c.l3.var (lt_of_lt_of_le (f.2 c hc c.l3 (by simp [ThreeClause.literals]))
           (by have := encodeThreeCNF_numVars_succ_le f.1; omega)))
-  have hfinalLit : decodeThreeCNFEvalProgramAtStd.eval σ3 15 =
-      (if threeCnfSatBool w f.1 then 1 else 0) := by
-    rw [← threeStdLayout_reg_cnf]
-    exact hfinal
-  show threeSatVerifierProg.eval (bitInputStore (pairBits (encodeThreeCNF f.1) w)) 15 = _
+  have hfinalLit : decodeThreeCNFEvalProgramAtStd.eval σ3 (threeStdLayout.reg .cnf) =
+      (if threeCnfSatBool w f.1 then 1 else 0) := hfinal
+  show threeSatVerifierProg.eval (bitInputStore (pairBits (encodeThreeCNF f.1) w))
+    (threeStdLayout.reg .cnf) = _
   rw [threeSatVerifierProg, eval_seq, eval_seq, hfinalLit]
 
 /-! ## `ProgramBoundedIn`
@@ -229,9 +243,9 @@ lemma threeSatVerifierProg_bounded_in_phase2 (f : ValidThreeCNF) (w : List Bool)
       (bitInputStore (pairBits (encodeThreeCNF f.1) w)) pairPreludeProg ∧
     ProgramBoundedIn (200 * ((pairBits (encodeThreeCNF f.1) w).length+1)^4)
       (pairPreludeProg.eval (bitInputStore (pairBits (encodeThreeCNF f.1) w)))
-      (Program.assign 15 (Expr.const 1)) ∧
+      threeAccSeedProg ∧
     ProgramBoundedIn (200 * ((pairBits (encodeThreeCNF f.1) w).length+1)^4)
-      ((Program.assign 15 (Expr.const 1)).eval
+      (threeAccSeedProg.eval
         (pairPreludeProg.eval (bitInputStore (pairBits (encodeThreeCNF f.1) w))))
       decodeThreeCNFEvalProgramAtStd := by
   have hLeq : (pairBits (encodeThreeCNF f.1) w).length =
@@ -242,18 +256,18 @@ lemma threeSatVerifierProg_bounded_in_phase2 (f : ValidThreeCNF) (w : List Bool)
   set B := 200 * (L+1)^4 with hBdef
   have hB1 : 1 ≤ B := by rw [hBdef]; nlinarith [pow_pos (show 0 < L+1 by omega) 4]
   set τ := pairPreludeProg.eval (bitInputStore (pairBits (encodeThreeCNF f.1) w)) with hτdef
-  set σ3 := (Program.assign 15 (Expr.const 1)).eval τ with hσ3def
+  set σ3 := threeAccSeedProg.eval τ with hσ3def
   have hphase2 := threeSatVerifierProg_phase2 f.1 w
   dsimp only at hphase2
   rw [← hσ3def, ← hτdef] at hphase2
   rcases hphase2 with ⟨hSpec, hσ30, hσ31, _, hσ35, _, _, _⟩
   rw [← hLdef] at hσ30
-  have hp3 : ProgramBoundedIn B τ (Program.assign 15 (Expr.const 1)) := by
-    refine ⟨by have := hB1; omega, ?_⟩
+  have hp3 : ProgramBoundedIn B τ threeAccSeedProg := by
+    refine ⟨by rw [threeStdLayout_reg_cnf]; have := hB1; omega, ?_⟩
     simp only [ExprBoundedIn]
     omega
   have hσ3_le : StoreValuesLe B σ3 :=
-    program_eval_storeValuesLe τ (Program.assign 15 (Expr.const 1)) hB1 hτ_le hp3 trivial
+    program_eval_storeValuesLe τ threeAccSeedProg hB1 hτ_le hp3 trivial
   have hXend : τ 1 + (encodeThreeCNF f.1).length ≤ pairPreludeBound L := by
     have h := hSpec.x_end_le
     rw [← hLdef] at h
@@ -306,7 +320,7 @@ lemma threeSatVerifierProg_bounded_in (f : ValidThreeCNF) (w : List Bool) :
   unfold threeSatVerifierProg
   exact programBoundedIn_seq pairPreludeProg _ _
     (bitInputStore (pairBits (encodeThreeCNF f.1) w)) hp1
-    (programBoundedIn_seq (Program.assign 15 (.const 1)) _ _
+    (programBoundedIn_seq threeAccSeedProg _ _
       (pairPreludeProg.eval (bitInputStore (pairBits (encodeThreeCNF f.1) w))) hp2 hp3)
 
 /-! ## `cost_le` / `compiled_operands_le`
@@ -356,7 +370,7 @@ noncomputable def threeSatVerifierDecider :
     BoundedWhileDecider (fun xw : ValidThreeCNF × List Bool => pairBits (encodeThreeCNF xw.1.1) xw.2)
       (fun _ => True) (fun xw => threeCnfSatBool xw.2 xw.1.1) where
   p := threeSatVerifierProg
-  outReg := 15
+  outReg := threeStdLayout.reg .cnf
   c := threeSatVerifierCostC
   correct := by
     intro x _
