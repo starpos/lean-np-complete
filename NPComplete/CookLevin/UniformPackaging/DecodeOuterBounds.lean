@@ -994,6 +994,15 @@ lemma programBoundedIn_uniformPostDecodeStatsProg_of_bounds
     (hmax : σ uctMaxReg + 1 ≤ B)
     (hsum : σ uctMaxReg + 1 + σ uctFreshReg ≤ B) :
     ProgramBoundedIn B σ uniformPostDecodeStatsProg := by
+  have hmaxIdx : uctMaxReg ≤ B := by
+    have : uctMaxReg < 25 := by decide
+    omega
+  have hfreshIdx : uctFreshReg ≤ B := by
+    have : uctFreshReg < 25 := by decide
+    omega
+  have htmpIdx : uctTmpReg ≤ B := by
+    have : uctTmpReg < 25 := by decide
+    omega
   let σ1 := (Program.assign uctTmpReg (.reg uctFreshReg)).eval σ
   have hmax1 : σ1 uctMaxReg = σ uctMaxReg := by
     simp [σ1, eval_assign, Expr.eval,
@@ -1003,8 +1012,6 @@ lemma programBoundedIn_uniformPostDecodeStatsProg_of_bounds
       writeReg_diff _ uctTmpReg _ uctSeenReg (by decide)]
   have htmp1 : σ1 uctTmpReg = σ uctFreshReg := by
     simp [σ1, eval_assign, Expr.eval, writeReg_same]
-  have hmax1' : σ1 7 = σ uctMaxReg := by
-    simpa [uctMaxReg] using hmax1
   have hif : ProgramBoundedIn B σ1
       (Program.ifNZ (.reg uctSeenReg)
         (.assign uctMaxReg (.add (.reg uctMaxReg) (.const 1))) .skip) := by
@@ -1012,10 +1019,7 @@ lemma programBoundedIn_uniformPostDecodeStatsProg_of_bounds
     refine ⟨?_, ?_, trivial⟩
     · simp [ExprBoundedIn, uctSeenReg]
       omega
-    · have hmaxIdx : uctMaxReg ≤ B := by
-        have : 7 ≤ B := by omega
-        simpa [uctMaxReg] using this
-      refine ⟨hmaxIdx, ?_⟩
+    · refine ⟨hmaxIdx, ?_⟩
       simp only [ExprBoundedIn]
       simp only [Expr.eval]
       exact ⟨hmaxIdx, by omega, by rw [hmax1]; exact hmax⟩
@@ -1035,29 +1039,14 @@ lemma programBoundedIn_uniformPostDecodeStatsProg_of_bounds
       omega
   have hlast : ProgramBoundedIn B σ2
     (.assign uctFreshReg (.add (.reg uctMaxReg) (.reg uctTmpReg))) := by
-    have hfreshIdx : uctFreshReg ≤ B := by
-      have : 9 ≤ B := by omega
-      simpa [uctFreshReg] using this
     refine ⟨hfreshIdx, ?_⟩
     simp only [ExprBoundedIn, Expr.eval]
-    have hmaxIdx : uctMaxReg ≤ B := by
-      have : 7 ≤ B := by omega
-      simpa [uctMaxReg] using this
-    have htmpIdx : uctTmpReg ≤ B := by
-      have : 11 ≤ B := by omega
-      simpa [uctTmpReg] using this
     exact ⟨hmaxIdx, htmpIdx, hsum2⟩
   unfold uniformPostDecodeStatsProg
   refine ⟨?_, ?_⟩
   · simpa [σ1] using
       (show ProgramBoundedIn B σ (.assign uctTmpReg (.reg uctFreshReg)) from
-        ⟨by
-          have : 11 ≤ B := by omega
-          simpa [uctTmpReg] using this, by
-            have : uctFreshReg ≤ B := by
-              have : 9 ≤ B := by omega
-              simpa [uctFreshReg] using this
-            simpa [ExprBoundedIn] using this⟩)
+        ⟨htmpIdx, by simpa [ExprBoundedIn] using hfreshIdx⟩)
   · simpa [σ1, σ2] using (show ProgramBoundedIn B σ1
       ((Program.ifNZ (.reg uctSeenReg)
         (.assign uctMaxReg (.add (.reg uctMaxReg) (.const 1))) .skip).seq

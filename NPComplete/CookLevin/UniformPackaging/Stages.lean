@@ -81,31 +81,31 @@ end UniformProducerRole
 
 /-- The placement used by the standard instantiation. -/
 @[stage_layout] def uniformStdReg : UniformProducerRole → Fin 25
-  | .bound => ⟨0, by decide⟩
-  | .cursor => ⟨1, by decide⟩
-  | .pol => ⟨2, by decide⟩
-  | .var => ⟨3, by decide⟩
-  | .done => ⟨4, by decide⟩
-  | .outer => ⟨5, by decide⟩
-  | .remaining => ⟨6, by decide⟩
-  | .max => ⟨7, by decide⟩
-  | .length => ⟨8, by decide⟩
-  | .fresh => ⟨9, by decide⟩
-  | .count => ⟨10, by decide⟩
-  | .tmp => ⟨11, by decide⟩
-  | .inputBase => ⟨12, by decide⟩
-  | .pol2 => ⟨13, by decide⟩
-  | .var2 => ⟨14, by decide⟩
-  | .pol3 => ⟨15, by decide⟩
-  | .var3 => ⟨16, by decide⟩
-  | .posPol => ⟨17, by decide⟩
-  | .negPol => ⟨18, by decide⟩
-  | .carryPol => ⟨19, by decide⟩
-  | .carryVal => ⟨20, by decide⟩
-  | .outBase => ⟨21, by decide⟩
-  | .outLen => ⟨22, by decide⟩
-  | .savedBound => ⟨23, by decide⟩
-  | .seen => ⟨24, by decide⟩
+  | .bound => ⟨uctBoundReg, by decide⟩
+  | .cursor => ⟨uctCursorReg, by decide⟩
+  | .pol => ⟨uctPolReg, by decide⟩
+  | .var => ⟨uctVarReg, by decide⟩
+  | .done => ⟨uctDoneReg, by decide⟩
+  | .outer => ⟨uctOuterReg, by decide⟩
+  | .remaining => ⟨uctRemainingReg, by decide⟩
+  | .max => ⟨uctMaxReg, by decide⟩
+  | .length => ⟨uctLengthReg, by decide⟩
+  | .fresh => ⟨uctFreshReg, by decide⟩
+  | .count => ⟨uctCountReg, by decide⟩
+  | .tmp => ⟨uctTmpReg, by decide⟩
+  | .inputBase => ⟨uctInputBaseReg, by decide⟩
+  | .pol2 => ⟨uctPol2Reg, by decide⟩
+  | .var2 => ⟨uctVar2Reg, by decide⟩
+  | .pol3 => ⟨uctPol3Reg, by decide⟩
+  | .var3 => ⟨uctVar3Reg, by decide⟩
+  | .posPol => ⟨uctPosPolReg, by decide⟩
+  | .negPol => ⟨uctNegPolReg, by decide⟩
+  | .carryPol => ⟨uctCarryPolReg, by decide⟩
+  | .carryVal => ⟨uctCarryValReg, by decide⟩
+  | .outBase => ⟨uctOutBaseReg, by decide⟩
+  | .outLen => ⟨uctOutLenReg, by decide⟩
+  | .savedBound => ⟨uctSavedBoundReg, by decide⟩
+  | .seen => ⟨uctSeenReg, by decide⟩
 
 @[stage_layout] lemma uniformStdReg_injective : Function.Injective uniformStdReg :=
   RegLayout.pairwise_ne_injective UniformProducerRole.mem_list (by decide)
