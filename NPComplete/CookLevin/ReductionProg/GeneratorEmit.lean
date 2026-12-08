@@ -21,9 +21,12 @@ open NPComplete.RAMToTM
 open NPComplete.BoundedWhile
 open NPComplete.BitEncoding (Bits)
 
-/-- The output ABI starts at a fixed low address; this value is unrelated to the
-emitter's cursor-register address `emCurJ`, even though both happen to be `8`. -/
+/-- The output ABI starts at a fixed low address.  The emitter's cursor register
+`emCurJ` is only required to sit at or above it, so that the output region never
+reaches back below the cells the generator already owns. -/
 def emitOutputStart : ℕ := 8
+
+lemma emitOutputStart_le_emCurJ : emitOutputStart ≤ emCurJ := by decide
 
 /-- The raw-input generator followed by the explicit output-cursor setup and the
 clause-table emitter.  The assignment makes the ABI cursor independent of the

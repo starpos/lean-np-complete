@@ -174,7 +174,7 @@ lemma programBoundedIn_generatorProgFull_valid (p time : Polynomial ℕ)
   obtain ⟨hrowCntJ, hσ5B⟩ := hreg rowCountReg hrowTop
   obtain ⟨htblJ, hσ6B⟩ := hreg emTblJ ((by decide : emTblJ ≤ rowCountReg).trans hrowTop)
   have hCurStart : emitOutputStart ≤ B := by
-    simpa [emitOutputStart, emCurJ] using hbaseJ
+    exact emitOutputStart_le_emCurJ.trans hbaseJ
   have hbasePB : ProgramBoundedIn B σ (ctlAssign emCurJ (.const emitOutputStart)) :=
     programBoundedIn_ctlAssign_const B M emCurJ emitOutputStart σ hcore0 hσ0B hCurStart
   subst hσ'
@@ -303,7 +303,7 @@ lemma programBoundedIn_generatorProgAbi_valid (p time : Polynomial ℕ)
     rw [hσcur]
     calc
       emitOutputStart + out.length ≤ emitOutputStart + M := Nat.add_le_add_left hencodeM _
-      _ = M + emCurJ := by norm_num [emitOutputStart, emCurJ]; omega
+      _ ≤ M + emCurJ := by have := emitOutputStart_le_emCurJ; omega
       _ ≤ B := hMcurB
   have htail := programBoundedIn_generatorProgAbi_valid_suffix B M σ hB1 hMcurB
     hStartB hIdx2 hIdx3 hσ0 hσcurB
