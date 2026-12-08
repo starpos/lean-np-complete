@@ -236,7 +236,10 @@ structure InitParamPlacement
     (Jmax wReg tReg fReg plReg pbReg : ℕ) : Prop where
   ctl_le : ctlJmax ≤ Jmax
   w_min : 15 ≤ wReg
-  w_t : wReg < tReg
+  t_min : 15 ≤ tReg
+  regs_ne : wReg ≠ tReg
+  w_f : wReg < fReg
+  w_pl : wReg < plReg
   t_f : tReg < fReg
   t_pl : tReg < plReg
   f_ne_pl : fReg ≠ plReg
@@ -255,7 +258,7 @@ lemma init_param_fixed_placement_of_le (Jmax : ℕ)
     (hJ : initPrefBaseReg ≤ Jmax) :
     InitParamPlacement Jmax initWReg initTReg initFreeLenReg
       initPrefLenReg initPrefBaseReg := by
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, hJ⟩ <;>
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, hJ⟩ <;>
     simp only [initWReg, initTReg, initFreeLenReg, initPrefLenReg,
       initPrefBaseReg, ctlJmax] at hJ ⊢ <;> omega
 
@@ -307,7 +310,9 @@ lemma init_param_pins0_ok
       1 ≤ q.1 ∧ q.1 ≤ Jmax ∧ q.1 ≠ iJ ∧ q.1 ≠ wpJ := by
   intro q hq
   have hw := hplace.w_min
-  have hwt := hplace.w_t
+  have hwf := hplace.w_f
+  have hwp := hplace.w_pl
+  have hmin := hplace.t_min
   have htf := hplace.t_f
   have htp := hplace.t_pl
   have hfb := hplace.f_pb

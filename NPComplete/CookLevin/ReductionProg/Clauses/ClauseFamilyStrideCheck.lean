@@ -134,22 +134,13 @@ lemma persistParamPlacement_of_uniqueness (Jmax wReg tReg : ℕ)
     PersistParamPlacement Jmax wReg tReg :=
   ⟨h.ctl_le, h.w_min, h.w_le, h.t_min, h.t_le, h.regs_ne⟩
 
-/-- Every family placement is an ordered chain starting at the shared width and
-time cells, so the two-cell persist/uniqueness view is the common prefix. -/
-lemma persist_param_placement_of_ordered_wt (Jmax wReg tReg : ℕ)
-    (hctl : ctlJmax ≤ Jmax) (hw : 15 ≤ wReg)
-    (hwt : wReg < tReg) (htle : tReg ≤ Jmax) :
-    PersistParamPlacement Jmax wReg tReg :=
-  ⟨hctl, hw, by omega, by omega, by omega, by omega⟩
-
 /-- The parameter cells sit above everything already allocated: the control block
 the writers share, and the seven registers the emitter reads. -/
 lemma param_cells_above_emitter :
-    ctlJmax < emCurJ ∧ emTblJ < persistWReg ∧ persistWReg < persistTReg := by
+    ctlJmax < emCurJ ∧ (emTblJ < persistWReg ∧ emTblJ < persistTReg) ∧
+      persistWReg ≠ persistTReg := by
   have h1 := ctlJmax_lt_emCurJ
-  have h3 : emTblJ = 14 := rfl
-  have h4 : persistWReg = 15 := rfl
-  have h5 : persistTReg = 16 := rfl
+  unfold emTblJ persistWReg persistTReg
   omega
 
 /-! ## Initial-family parameter placement and contracts -/
@@ -164,13 +155,11 @@ lemma init_param_cells_agree :
 lemma persist_param_placement_of_init (Jmax wReg tReg fReg plReg pbReg : ℕ)
     (h : InitParamPlacement Jmax wReg tReg fReg plReg pbReg) :
     PersistParamPlacement Jmax wReg tReg := by
+  have hwf := h.w_f
   have htf := h.t_f
-  have htp := h.t_pl
   have hfb := h.f_pb
-  have hpb := h.pl_pb
   have hle := h.pb_le
-  exact persist_param_placement_of_ordered_wt Jmax wReg tReg h.ctl_le h.w_min h.w_t
-    (by omega)
+  exact ⟨h.ctl_le, h.w_min, by omega, h.t_min, by omega, h.regs_ne⟩
 
 lemma uniqueness_param_placement_of_init (Jmax wReg tReg fReg plReg pbReg : ℕ)
     (h : InitParamPlacement Jmax wReg tReg fReg plReg pbReg) :
@@ -194,10 +183,12 @@ lemma init_param_placement_of_uniqueness (Jmax : ℕ)
     (persistParamPlacement_of_uniqueness Jmax initWReg initTReg h) hpb
 
 lemma init_param_cells_above_emitter :
-    emTblJ < initWReg ∧ initWReg < initTReg ∧ initTReg < initFreeLenReg ∧
-      initTReg < initPrefLenReg ∧ initFreeLenReg < initPrefBaseReg ∧
-      initPrefLenReg < initPrefBaseReg := by
-  simp [emTblJ, initWReg, initTReg, initFreeLenReg, initPrefLenReg, initPrefBaseReg]
+    (emTblJ < initWReg ∧ emTblJ < initTReg) ∧ initWReg ≠ initTReg ∧
+      (initWReg < initFreeLenReg ∧ initTReg < initFreeLenReg) ∧
+      (initWReg < initPrefLenReg ∧ initTReg < initPrefLenReg) ∧
+      initFreeLenReg < initPrefBaseReg ∧ initPrefLenReg < initPrefBaseReg := by
+  unfold emTblJ initWReg initTReg initFreeLenReg initPrefLenReg initPrefBaseReg
+  omega
 
 /-! ## Transition-family parameter placement and contracts -/
 
@@ -213,13 +204,11 @@ lemma persist_param_placement_of_trans
     (Jmax wReg tReg kbReg a1Reg a2Reg : ℕ)
     (h : TransParamPlacement Jmax wReg tReg kbReg a1Reg a2Reg) :
     PersistParamPlacement Jmax wReg tReg := by
+  have hwk := h.w_kb
   have htk := h.t_kb
-  have hta1 := h.t_a1
   have hka2 := h.kb_lt_a2
-  have haa := h.a1_lt_a2
   have hle := h.a2_le
-  exact persist_param_placement_of_ordered_wt Jmax wReg tReg h.ctl_le h.w_min h.w_t
-    (by omega)
+  exact ⟨h.ctl_le, h.w_min, by omega, h.t_min, by omega, h.regs_ne⟩
 
 lemma uniqueness_param_placement_of_trans
     (Jmax wReg tReg kbReg a1Reg a2Reg : ℕ)
@@ -277,10 +266,10 @@ lemma persist_param_placement_of_accept
     (Jmax wReg tReg obReg : ℕ)
     (h : AcceptParamPlacement Jmax wReg tReg obReg) :
     PersistParamPlacement Jmax wReg tReg := by
+  have hwo := h.w_ob
   have hto := h.t_ob
   have hle := h.ob_le
-  exact persist_param_placement_of_ordered_wt Jmax wReg tReg h.ctl_le h.w_min h.w_t
-    (by omega)
+  exact ⟨h.ctl_le, h.w_min, by omega, h.t_min, by omega, h.regs_ne⟩
 
 lemma uniqueness_param_placement_of_accept
     (Jmax wReg tReg obReg : ℕ)
@@ -290,11 +279,10 @@ lemma uniqueness_param_placement_of_accept
     (persist_param_placement_of_accept Jmax wReg tReg obReg h)
 
 lemma accept_param_placement_of_persist (Jmax : ℕ)
-    (h : PersistParamPlacement Jmax acceptWReg acceptTReg)
+    (_h : PersistParamPlacement Jmax acceptWReg acceptTReg)
     (hob : acceptOutBaseReg ≤ Jmax) :
-    AcceptParamPlacement Jmax acceptWReg acceptTReg acceptOutBaseReg := by
-  refine ⟨h.ctl_le, h.w_min, ?_, ?_, hob⟩ <;>
-    simp [acceptWReg, acceptTReg, acceptOutBaseReg]
+    AcceptParamPlacement Jmax acceptWReg acceptTReg acceptOutBaseReg :=
+  accept_param_fixed_placement_of_le Jmax hob
 
 lemma accept_param_placement_of_uniqueness (Jmax : ℕ)
     (h : UniquenessParamPlacement Jmax acceptWReg acceptTReg)
@@ -338,9 +326,10 @@ lemma trans_param_placement_of_accept (Jmax : ℕ)
     (Nat.le_trans (by simp [transArg2BaseReg, acceptOutBaseReg]) h.ob_le)
 
 lemma accept_param_cells_above_emitter :
-    emTblJ < acceptWReg ∧ acceptWReg < acceptTReg ∧
-      acceptTReg < acceptOutBaseReg := by
-  simp [emTblJ, acceptWReg, acceptTReg, acceptOutBaseReg]
+    (emTblJ < acceptWReg ∧ emTblJ < acceptTReg) ∧ acceptWReg ≠ acceptTReg ∧
+      (acceptWReg < acceptOutBaseReg ∧ acceptTReg < acceptOutBaseReg) := by
+  unfold emTblJ acceptWReg acceptTReg acceptOutBaseReg
+  omega
 
 lemma init_writer_param_nonvacuous
     (M Jmax W T prefBase prefLen freeLen wReg tReg fReg plReg pbReg : ℕ)
@@ -647,9 +636,8 @@ lemma accept_param_check_frozen :
 lemma accept_writer_param_concrete_rows :
     ∃ prog : Program, RowsWritten (prog.eval acceptParamCheckStore) 40
       (descAcceptClauses (denseLayout 2 2 2) transCheckDesc [0] 2 3) := by
-  have hplace : AcceptParamPlacement 30 acceptWReg acceptTReg acceptOutBaseReg := by
-    refine ⟨?_, ?_, ?_, ?_, ?_⟩ <;>
-      norm_num [acceptWReg, acceptTReg, acceptOutBaseReg, ctlJmax]
+  have hplace : AcceptParamPlacement 30 acceptWReg acceptTReg acceptOutBaseReg :=
+    accept_param_fixed_placement_of_le 30 (by simp [acceptOutBaseReg])
   exact accept_writer_param_nonvacuous 0 30 2 2 2 3 25 transCheckDesc [0]
     acceptWReg acceptTReg acceptOutBaseReg acceptParamCheckStore 40 hplace
     (by norm_num [acceptOutBaseReg]) (by norm_num) accept_param_check_frozen
@@ -690,9 +678,8 @@ lemma acceptFamilyProgParam_serves_distinct_parameters (n m : ℕ) :
         0 40 wpJ
         (AcceptParamFrozen 0 acceptWReg acceptTReg acceptOutBaseReg 4 5 30 [0])
         (descAcceptClauses (denseLayout n 4 m) transCheckDesc [0] 4 5) := by
-  have hplace : AcceptParamPlacement 40 acceptWReg acceptTReg acceptOutBaseReg := by
-    refine ⟨?_, ?_, ?_, ?_, ?_⟩ <;>
-      norm_num [acceptWReg, acceptTReg, acceptOutBaseReg, ctlJmax]
+  have hplace : AcceptParamPlacement 40 acceptWReg acceptTReg acceptOutBaseReg :=
+    accept_param_fixed_placement_of_le 40 (by simp [acceptOutBaseReg])
   exact acceptFamilyProgParam_serves_any_parameters 0 40 n m transCheckDesc [0]
     acceptWReg acceptTReg acceptOutBaseReg hplace 2 3 25 4 5 30
     (by norm_num [acceptOutBaseReg]) (by norm_num [acceptOutBaseReg])
@@ -715,8 +702,10 @@ lie between the init base cell and the accept cell. -/
 registers, the window and time cells, the init cells (the base cell on top),
 then the transition base cells (pairwise distinct) and the accept cell above all of them. -/
 lemma param_cell_map_is_disjoint :
-    ctlJmax < emCurJ ∧ emTblJ < persistWReg ∧ persistWReg < persistTReg ∧
-      (persistTReg < initFreeLenReg ∧ persistTReg < initPrefLenReg) ∧
+    ctlJmax < emCurJ ∧ (emTblJ < persistWReg ∧ emTblJ < persistTReg) ∧
+      persistWReg ≠ persistTReg ∧
+      ((persistWReg < initFreeLenReg ∧ persistWReg < initPrefLenReg) ∧
+        (persistTReg < initFreeLenReg ∧ persistTReg < initPrefLenReg)) ∧
       initFreeLenReg ≠ initPrefLenReg ∧
       (initFreeLenReg < initPrefBaseReg ∧ initPrefLenReg < initPrefBaseReg) ∧
       (initPrefBaseReg < transKindBaseReg ∧ initPrefBaseReg < transArg1BaseReg ∧

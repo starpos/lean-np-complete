@@ -50,7 +50,7 @@ example :
       descHaltStates d (natInitSymbol d.blankIdx outIdx 0) ≠ [] := by
   refine ⟨0, 24, 2, 30, 30, 0, 2, 1, 1, 20,
     (⟨2, 0, 1, 0, 0, 0, [NatTrans.halt]⟩ : TableauDescriptor), [0], 15, 16, 17,
-    ⟨?_, ?_, ?_, ?_, ?_⟩, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_,
+    ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_,
     ?_, ?_, ?_, ?_, ?_, ?_⟩
   all_goals first
     | (unfold ctlJmax; norm_num)
@@ -69,7 +69,8 @@ example : ProgramBoundedIn 1000
     (acceptFamilyProgParam 0 1 (⟨2, 0, 1, 0, 0, 0, [NatTrans.halt]⟩ : TableauDescriptor) [0]
       15 16 17) := by
   have hplace : AcceptParamPlacement 26 15 16 17 :=
-    ⟨by unfold ctlJmax; norm_num, by norm_num, by norm_num, by norm_num, by norm_num⟩
+    ⟨by unfold ctlJmax; norm_num, by norm_num, by norm_num, by norm_num, by norm_num,
+      by norm_num, by norm_num⟩
   have hfam := clauseWriterBounded_acceptFamilyProgParam 0 26 21 1000 1000 0 1 1 1 21
     (⟨2, 0, 1, 0, 0, 0, [NatTrans.halt]⟩ : TableauDescriptor) [0] 15 16 17 hplace (by norm_num)
     (by norm_num) (by norm_num) (by norm_num) (by norm_num) (by norm_num) (by norm_num)
@@ -159,10 +160,9 @@ example :
     initFreeLenReg, initPrefLenReg, initPrefBaseReg,
     (⟨1, 0, 1, 0, 0, 0, []⟩ : TableauDescriptor),
     ([0] : List ℕ), ([0] : List ℕ), (1:ℕ), (1:ℕ), (21:ℕ),
-    ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩,
+    init_param_fixed_placement_of_le 24 (by norm_num [initPrefBaseReg]),
     ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   all_goals first
-    | (unfold ctlJmax; norm_num)
     | (unfold InitEnv; norm_num)
     | (intro v hv; simp at hv; omega)
     | norm_num_roles
@@ -951,7 +951,7 @@ example :
       nC ≤ B ∧ W ≤ K ∧ T + 1 ≤ K := by
   refine ⟨0, 40, 100, 100000, 100000, 1, 1, 1, 1, 1, 0, 15, 16, 17, 18, 19, 24, 25, 26,
     (⟨1, 0, 1, 0, 0, 0, []⟩ : TableauDescriptor),
-    ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, ⟨?_, ?_, ?_, ?_⟩,
+    ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, ⟨?_, ?_, ?_, ?_⟩,
     ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_,
     ?_, ?_, ?_, ?_, ?_,
     ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_,
@@ -977,7 +977,8 @@ example : ProgramBoundedIn 100000
       15 16 17 18 19) := by
   have hplace : TransParamPlacement 40 15 16 17 18 19 :=
     ⟨by unfold ctlJmax; norm_num, by norm_num, by norm_num, by norm_num, by norm_num,
-      by norm_num, by norm_num, by norm_num, by norm_num⟩
+      by norm_num, by norm_num, by norm_num, by norm_num, by norm_num, by norm_num,
+      by norm_num⟩
   have htable : TransParamTablePlacement 0 40 19 24 0 25 0 26 0 :=
     ⟨by norm_num, by norm_num, by norm_num, by norm_num⟩
   have hfam := clauseWriterBounded_transFamilyProgParam 0 40 100 100000 100000 1 1 1 1 1 0

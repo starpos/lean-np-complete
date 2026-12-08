@@ -276,7 +276,9 @@ lemma load_trans_params_io (M Jmax W T freeLen prefLen prefBase kindBase
   have hk1 := hP.kb_ne_a1
   have hk2 := hP.kb_lt_a2
   have h12 := hP.a1_lt_a2
-  have hwt := hP.w_t
+  have hwk := hP.w_kb
+  have hwa := hP.w_a1
+  have hmin := hP.t_min
   have htk := hP.t_kb
   have hta1 := hP.t_a1
   set τ1 := (ctlAssign transKindBaseReg
@@ -925,9 +927,7 @@ lemma accept_stage_io_param (M Jmax W T prefLen prefBase kindBase arg1Base
     simp [acceptOutBaseReg] at *
     omega
   have hp : AcceptParamPlacement Jmax acceptWReg acceptTReg acceptOutBaseReg :=
-    ⟨by have := hregJ; simp [ctlJmax, acceptOutBaseReg] at *; omega,
-      by simp [acceptWReg], by simp [acceptWReg, acceptTReg],
-      by simp [acceptTReg, acceptOutBaseReg], hregJ⟩
+    accept_param_fixed_placement_of_le Jmax hregJ
   have hA := clauseWriterIO_of_writer _ M Jmax wpJ _ _
     (acceptFamilyProgParam_writer_param M Jmax (d.numStates + 1) W
       (d.numLetters + 1) T outBase d outIdx acceptWReg acceptTReg

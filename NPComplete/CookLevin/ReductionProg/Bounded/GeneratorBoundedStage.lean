@@ -155,7 +155,9 @@ lemma clauseWriterBounded_loadTransParamsProg
   have hmap := param_cell_map_is_disjoint
   have ra2 : transArg2BaseReg = 22 := rfl
   have rpb : initPrefBaseReg = 19 := rfl
-  have hw := hP.w_t
+  have hw := hP.w_kb
+  have hwa := hP.w_a1
+  have hmin := hP.t_min
   have htk := hP.t_kb
   have hta1 := hP.t_a1
   have hk1 := hP.kb_ne_a1
@@ -690,9 +692,7 @@ lemma fixed_generator_param_placements (Jmax : ℕ) (hJ : 24 ≤ Jmax) :
   · exact ⟨by unfold ctlJmax; omega, by norm_num [persistWReg],
       by norm_num [persistWReg]; omega, by norm_num [persistTReg],
       by norm_num [persistTReg]; omega, by norm_num [persistWReg, persistTReg]⟩
-  · exact ⟨by unfold ctlJmax; omega, by norm_num [acceptWReg],
-      by norm_num [acceptWReg, acceptTReg], by norm_num [acceptTReg, acceptOutBaseReg],
-      by norm_num [acceptOutBaseReg]; omega⟩
+  · exact accept_param_fixed_placement_of_le Jmax (by norm_num [acceptOutBaseReg]; omega)
 
 /-- Packages the uniqueness program's boundedness, I/O, and width facts as a stage. -/
 def clauseWriterBoundedStage_uniquenessStageProgParam

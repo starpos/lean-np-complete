@@ -251,7 +251,7 @@ lemma init_prefix_leaf_writer_param
   let av := natInitSymbol blank prefIdx (idxToPos T p)
   have hctlbase : M + ctlJmax < prefBase := by
     have := hplace.w_min
-    have := hplace.w_t
+    have := hplace.t_min
     have := hplace.t_f
     have := hplace.t_pl
     have := hplace.f_pb
@@ -260,7 +260,7 @@ lemma init_prefix_leaf_writer_param
     omega
   have htmpbase : M + tmpJ + 1 < prefBase := by
     have := hplace.w_min
-    have := hplace.w_t
+    have := hplace.t_min
     have := hplace.t_f
     have := hplace.t_pl
     have := hplace.f_pb
@@ -337,7 +337,7 @@ lemma init_window_leaf_writer_param
   let pins := initParamPins1 wReg tReg fReg plReg pbReg W T freeLen prefLen prefBase p
   have hctlbase : M + ctlJmax < prefBase := by
     have := hplace.w_min
-    have := hplace.w_t
+    have := hplace.t_min
     have := hplace.t_f
     have := hplace.t_pl
     have := hplace.f_pb
@@ -434,7 +434,7 @@ lemma init_window_loop_writer_param
         initWindowClause n W m T blank prefIdx allowedIdx freeLen p) := by
   have hctlbase : M + ctlJmax < prefBase := by
     have := hplace.w_min
-    have := hplace.w_t
+    have := hplace.t_min
     have := hplace.t_f
     have := hplace.t_pl
     have := hplace.f_pb

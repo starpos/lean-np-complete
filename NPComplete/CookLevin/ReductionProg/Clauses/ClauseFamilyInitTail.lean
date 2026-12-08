@@ -348,7 +348,7 @@ lemma init_state_writer_param
       [descInitStateClause (denseLayout n W m) d] := by
   have hctlbase : M + ctlJmax < prefBase := by
     have := hplace.w_min
-    have := hplace.w_t
+    have := hplace.t_min
     have := hplace.t_f
     have := hplace.t_pl
     have := hplace.f_pb
@@ -394,7 +394,7 @@ lemma init_head_writer_param
       [unitPos ((denseLayout n W m).head 0 (originIdx T))] := by
   have hctlbase : M + ctlJmax < prefBase := by
     have := hplace.w_min
-    have := hplace.w_t
+    have := hplace.t_min
     have := hplace.t_f
     have := hplace.t_pl
     have := hplace.f_pb
@@ -527,7 +527,7 @@ lemma init_tail_leaf_writer_param
         ((denseLayout n W m).cell 0 (T + prefIdx.length + i + 1) blank)] := by
   have hctlbase : M + ctlJmax < prefBase := by
     have := hplace.w_min
-    have := hplace.w_t
+    have := hplace.t_min
     have := hplace.t_f
     have := hplace.t_pl
     have := hplace.f_pb
@@ -589,7 +589,7 @@ lemma init_tail_loop_writer_param
           ((denseLayout n W m).cell 0 (T + prefIdx.length + i + 1) blank)) := by
   have hctlbase : M + ctlJmax < prefBase := by
     have := hplace.w_min
-    have := hplace.w_t
+    have := hplace.t_min
     have := hplace.t_f
     have := hplace.t_pl
     have := hplace.f_pb

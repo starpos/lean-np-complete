@@ -143,7 +143,7 @@ lemma clauseWriterBounded_acceptLeafProgParam
     ClauseWriterBounded (acceptLeafProgParam n m blank outIdx.length wReg tReg obReg)
       M Jmax wpJ K S B 6
       (PinsAndWord M (acceptParamPins2 wReg tReg obReg W T outBase pHead p) outBase outIdx) := by
-  have hw1' := hplace.w_min; have hw2' := hplace.w_t; have hw3' := hplace.t_ob
+  have hw1' := hplace.w_min; have hw2' := hplace.t_min; have hw3' := hplace.t_ob
   have hw4' := hplace.ob_le; have hJctl := hplace.ctl_le
   unfold AcceptEnv at henvB henvS
   set Frozen := PinsAndWord M (acceptParamPins2 wReg tReg obReg W T outBase pHead p)
@@ -208,7 +208,7 @@ lemma clauseWriterBounded_acceptInnerProgParam
     ClauseWriterBounded (acceptInnerProgParam n m blank outIdx.length wReg tReg obReg)
       M Jmax wpJ K S B (W * 6)
       (PinsAndWord M (acceptParamPins1 wReg tReg obReg W T outBase pHead) outBase outIdx) := by
-  have hw1 := hplace.w_min; have hw2 := hplace.w_t; have hw3 := hplace.t_ob
+  have hw1 := hplace.w_min; have hw2 := hplace.t_min; have hw3 := hplace.t_ob
   have hw4 := hplace.ob_le
   have hctlbase : M + ctlJmax < outBase := by unfold ctlJmax; omega
   have hlvJ1le : lvJ1 ≤ 24 := by unfold lvJ1; omega
@@ -329,7 +329,7 @@ lemma clauseWriterBounded_acceptOuterProgParam
     ClauseWriterBounded (acceptOuterProgParam n m blank outIdx.length wReg tReg obReg)
       M Jmax wpJ K S B (W * (W * 6))
       (PinsAndWord M (acceptParamPins0 wReg tReg obReg W T outBase) outBase outIdx) := by
-  have hw1 := hplace.w_min; have hw2 := hplace.w_t; have hw3 := hplace.t_ob
+  have hw1 := hplace.w_min; have hw2 := hplace.t_min; have hw3 := hplace.t_ob
   have hw4 := hplace.ob_le
   have hctlbase : M + ctlJmax < outBase := by unfold ctlJmax; omega
   have hlvJ0le : lvJ0 ≤ 24 := by unfold lvJ0; omega
@@ -486,7 +486,7 @@ lemma clauseWriterBounded_acceptFamilyProgParam
       (W * (W * 6) + (2 + 2 * (descHaltStates d (natInitSymbol d.blankIdx outIdx 0)).length))
       (AcceptParamFrozen M wReg tReg obReg W T outBase outIdx) := by
   have hw1 := hplace.w_min
-  have hw2 := hplace.w_t
+  have hw2 := hplace.t_min
   have hw3 := hplace.t_ob
   unfold acceptFamilyProgParam AcceptParamFrozen
   refine clauseWriterBounded_seq _ _ M Jmax wpJ K S B (W * (W * 6))

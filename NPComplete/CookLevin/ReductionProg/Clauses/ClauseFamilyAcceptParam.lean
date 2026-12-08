@@ -22,7 +22,9 @@ open NPComplete.BoundedWhile
 structure AcceptParamPlacement (Jmax wReg tReg obReg : ℕ) : Prop where
   ctl_le : ctlJmax ≤ Jmax
   w_min : 15 ≤ wReg
-  w_t : wReg < tReg
+  t_min : 15 ≤ tReg
+  regs_ne : wReg ≠ tReg
+  w_ob : wReg < obReg
   t_ob : tReg < obReg
   ob_le : obReg ≤ Jmax
 
@@ -31,10 +33,15 @@ def acceptTReg : ℕ := 16
 def acceptOutBaseReg : ℕ := 23
 def acceptParamJmax : ℕ := 23
 
+lemma accept_param_fixed_placement_of_le (Jmax : ℕ)
+    (hJ : acceptOutBaseReg ≤ Jmax) :
+    AcceptParamPlacement Jmax acceptWReg acceptTReg acceptOutBaseReg := by
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, hJ⟩ <;>
+    simp only [acceptWReg, acceptTReg, acceptOutBaseReg, ctlJmax] at hJ ⊢ <;> omega
+
 lemma accept_param_fixed_placement :
-    AcceptParamPlacement acceptParamJmax acceptWReg acceptTReg acceptOutBaseReg := by
-  refine ⟨?_, ?_, ?_, ?_, ?_⟩ <;>
-    simp [acceptParamJmax, acceptWReg, acceptTReg, acceptOutBaseReg, ctlJmax]
+    AcceptParamPlacement acceptParamJmax acceptWReg acceptTReg acceptOutBaseReg :=
+  accept_param_fixed_placement_of_le _ (by simp [acceptParamJmax, acceptOutBaseReg])
 
 lemma accept_param_placement_satisfiable :
     ∃ Jmax wReg tReg obReg, AcceptParamPlacement Jmax wReg tReg obReg :=
@@ -47,8 +54,7 @@ lemma accept_param_full_placement_satisfiable :
         M + acceptOutBaseReg + 1 < outBase ∧
         outBase + outIdx.length ≤ M + Jmax := by
   refine ⟨0, 26, 25, [0], ?_, ?_, ?_⟩
-  · refine ⟨?_, ?_, ?_, ?_, ?_⟩ <;>
-      simp [acceptWReg, acceptTReg, acceptOutBaseReg, ctlJmax]
+  · exact accept_param_fixed_placement_of_le _ (by simp [acceptOutBaseReg])
   · simp [acceptOutBaseReg]
   · simp
 
@@ -71,7 +77,8 @@ lemma accept_param_pins0_ok (Jmax wReg tReg obReg W T outBase iJ : ℕ)
       1 ≤ q.1 ∧ q.1 ≤ Jmax ∧ q.1 ≠ iJ ∧ q.1 ≠ wpJ := by
   intro q hq
   have hw := hplace.w_min
-  have hwt := hplace.w_t
+  have hwt := hplace.w_ob
+  have hmin := hplace.t_min
   have hto := hplace.t_ob
   have hle := hplace.ob_le
   simp only [acceptParamPins0, List.mem_cons, List.not_mem_nil, or_false] at hq
@@ -302,7 +309,7 @@ lemma accept_stage_output_symbol_writer_param
   let av := natInitSymbol blank outIdx ((p : ℤ) - (pHead : ℤ))
   have htmpbase : M + tmpJ + 1 < outBase := by
     have := hplace.w_min
-    have := hplace.w_t
+    have := hplace.t_min
     have := hplace.t_ob
     unfold tmpJ
     omega
@@ -339,7 +346,7 @@ lemma accept_staged_clause_writer_param
   let pins := acceptParamPins2 wReg tReg obReg W T outBase pHead p
   have hctlbase : M + ctlJmax < outBase := by
     have := hplace.w_min
-    have := hplace.w_t
+    have := hplace.t_min
     have := hplace.t_ob
     unfold ctlJmax
     omega
@@ -450,7 +457,7 @@ lemma accept_p_loop_writer_param
   let pins := acceptParamPins1 wReg tReg obReg W T outBase pHead
   have hctlbase : M + ctlJmax < outBase := by
     have := hplace.w_min
-    have := hplace.w_t
+    have := hplace.t_min
     have := hplace.t_ob
     unfold ctlJmax
     omega
@@ -503,7 +510,7 @@ lemma accept_p_head_loop_writer_param
   let pins := acceptParamPins0 wReg tReg obReg W T outBase
   have hctlbase : M + ctlJmax < outBase := by
     have := hplace.w_min
-    have := hplace.w_t
+    have := hplace.t_min
     have := hplace.t_ob
     unfold ctlJmax
     omega
@@ -591,7 +598,7 @@ lemma accept_halt_writer_param
   let pins := acceptParamPins0 wReg tReg obReg W T outBase
   have hctlbase : M + ctlJmax < outBase := by
     have := hplace.w_min
-    have := hplace.w_t
+    have := hplace.t_min
     have := hplace.t_ob
     unfold ctlJmax
     omega

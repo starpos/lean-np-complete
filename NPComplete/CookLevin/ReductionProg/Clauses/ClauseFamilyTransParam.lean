@@ -27,7 +27,10 @@ structure TransParamPlacement
     (Jmax wReg tReg kbReg a1Reg a2Reg : ℕ) : Prop where
   ctl_le : ctlJmax ≤ Jmax
   w_min : 15 ≤ wReg
-  w_t : wReg < tReg
+  t_min : 15 ≤ tReg
+  regs_ne : wReg ≠ tReg
+  w_kb : wReg < kbReg
+  w_a1 : wReg < a1Reg
   t_kb : tReg < kbReg
   t_a1 : tReg < a1Reg
   kb_ne_a1 : kbReg ≠ a1Reg
@@ -53,7 +56,7 @@ lemma trans_param_fixed_placement_of_le (Jmax : ℕ)
     (hJ : transArg2BaseReg ≤ Jmax) :
     TransParamPlacement Jmax transWReg transTReg
       transKindBaseReg transArg1BaseReg transArg2BaseReg := by
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, hJ⟩ <;>
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, hJ⟩ <;>
     simp only [transWReg, transTReg, transKindBaseReg, transArg1BaseReg,
       transArg2BaseReg, ctlJmax] at hJ ⊢ <;> omega
 
@@ -92,7 +95,7 @@ lemma trans_param_bases_above_ctl
     M + ctlJmax < kindBase ∧ M + ctlJmax < arg1Base ∧
       M + ctlJmax < arg2Base := by
   have hw := hplace.w_min
-  have hwt := hplace.w_t
+  have hwt := hplace.t_min
   have htk := hplace.t_kb
   have hta1 := hplace.t_a1
   have hka2 := hplace.kb_lt_a2
@@ -166,7 +169,9 @@ lemma trans_param_pins0_ok
   intro q hq
   simp only [transParamPins0, List.mem_cons, List.not_mem_nil, or_false] at hq
   have hw := hplace.w_min
-  have hwt := hplace.w_t
+  have hwk := hplace.w_kb
+  have hwa := hplace.w_a1
+  have hmin := hplace.t_min
   have htk := hplace.t_kb
   have hta1 := hplace.t_a1
   have hka2 := hplace.kb_lt_a2
@@ -326,7 +331,9 @@ lemma trans_param_reg_frame
       σ' (M + k) = σ (M + k)) :
     (ctlCell j).eval σ' = (ctlCell j).eval σ := by
   have hw := hplace.w_min
-  have hwt := hplace.w_t
+  have hwk := hplace.w_kb
+  have hwa := hplace.w_a1
+  have hmin := hplace.t_min
   have htk := hplace.t_kb
   have hta1 := hplace.t_a1
   have hka2 := hplace.kb_lt_a2
@@ -987,7 +994,7 @@ lemma trans_param_bases_above_scratch
     M + reg + 1 < kindBase ∧ M + reg + 1 < arg1Base ∧
       M + reg + 1 < arg2Base := by
   have hw := hplace.w_min
-  have hwt := hplace.w_t
+  have hwt := hplace.t_min
   have htk := hplace.t_kb
   have hta1 := hplace.t_a1
   have hka2 := hplace.kb_lt_a2
