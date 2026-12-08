@@ -241,8 +241,7 @@ lemma uniform_clauseEmitSafety :
     ClauseEmitSafety uniformStartNat uctCursorReg uctLengthReg uctPolReg
       uctVarReg uctDoneReg uctOuterReg uctFreshReg uctPosPolReg uctNegPolReg := by
   simp [uniformStartNat, uctCursorReg, uctLengthReg, uctPolReg, uctVarReg,
-    uctDoneReg, uctOuterReg, uctFreshReg, uctPosPolReg, uctNegPolReg,
-    relocateControlGap]
+    uctDoneReg, uctOuterReg, uctFreshReg, uctPosPolReg, uctNegPolReg]
   exact
     { cursor_below := by decide
       length_below := by decide
@@ -272,7 +271,7 @@ lemma uniform_longClauseRegisterSafety :
   simp [uniformStartNat, uctCursorReg, uctLengthReg, uctPolReg, uctVarReg,
     uctDoneReg, uctOuterReg, uctNegPolReg, uctRemainingReg, uctPol2Reg,
     uctVar2Reg, uctPol3Reg, uctVar3Reg, uctCarryPolReg, uctCarryValReg,
-    uctPosPolReg, uctFreshReg, relocateControlGap]
+    uctPosPolReg, uctFreshReg]
   refine { register_nodup := ?_, below := ?_, nonzero := ?_ }
   · decide
   · intro r hr

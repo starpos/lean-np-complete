@@ -125,8 +125,7 @@ lemma uniform_startup_cnfEmissionState (φ : CNF) (σ : Store)
     rw [h0r, hstartR] at h
     simpa [σi, uctCurJ] using h
   have hsInit : WriterInit M uctCurJ start σi :=
-    writerInit_mk M uctCurJ start σi h0I hcurI (by simp [start, uniformStartNat,
-      relocateControlGap]) (uniform_layout_start_lt_M N)
+    writerInit_mk M uctCurJ start σi h0I hcurI (by simp [start, uniformStartNat]) (uniform_layout_start_lt_M N)
   have hMtop : uctRegTop ≤ M :=
     uctRegTop_le_uniformStartNat.trans (Nat.le_add_right _ _)
   have hneCtl (r : ℕ) (hr : r < uctRegTop) : r ≠ M + uctCurJ := by
@@ -142,7 +141,7 @@ lemma uniform_startup_cnfEmissionState (φ : CNF) (σ : Store)
   have hroom := uniform_header_room φ
   have hhead := writerAppendHeaderProg_eval M uctCurJ uctTmpJ start []
     uctFreshReg uctCountReg numVars threeCount σi (by decide) (by decide)
-    hnumI hcountI (by simp [start, uniformStartNat, uctCountReg, relocateControlGap])
+    hnumI hcountI (by simp [start, uniformStartNat, uctCountReg])
     hsInit (by simpa [List.length_nil] using hroom)
   have hseq :
       (secondPassStartupProgramAt uctCursorReg uctInputBaseReg uctOuterReg
@@ -156,7 +155,7 @@ lemma uniform_startup_cnfEmissionState (φ : CNF) (σ : Store)
         uctCursorReg = uniformAddrNat N + φ.clauses.length + 1 := by
     have hfr := writerAppendHeaderProg_frame M uctCurJ uctTmpJ start []
       uctFreshReg uctCountReg numVars threeCount σi (by decide) (by decide)
-      hnumI hcountI (by simp [start, uniformStartNat, uctCountReg, relocateControlGap])
+      hnumI hcountI (by simp [start, uniformStartNat, uctCountReg])
       hsInit (by simpa [List.length_nil] using hroom)
       (hltStart uctCursorReg (by decide))
     have hci := ctlAssign_eval_diff uctCurJ uniformStartE σr uctCursorReg
@@ -167,7 +166,7 @@ lemma uniform_startup_cnfEmissionState (φ : CNF) (σ : Store)
         uctOuterReg = φ.clauses.length := by
     have hfr := writerAppendHeaderProg_frame M uctCurJ uctTmpJ start []
       uctFreshReg uctCountReg numVars threeCount σi (by decide) (by decide)
-      hnumI hcountI (by simp [start, uniformStartNat, uctCountReg, relocateControlGap])
+      hnumI hcountI (by simp [start, uniformStartNat, uctCountReg])
       hsInit (by simpa [List.length_nil] using hroom)
       (hltStart uctOuterReg (by decide))
     have hoi := ctlAssign_eval_diff uctCurJ uniformStartE σr uctOuterReg
@@ -178,7 +177,7 @@ lemma uniform_startup_cnfEmissionState (φ : CNF) (σ : Store)
         uctFreshReg = numVars := by
     have hfr := writerAppendHeaderProg_frame M uctCurJ uctTmpJ start []
       uctFreshReg uctCountReg numVars threeCount σi (by decide) (by decide)
-      hnumI hcountI (by simp [start, uniformStartNat, uctCountReg, relocateControlGap])
+      hnumI hcountI (by simp [start, uniformStartNat, uctCountReg])
       hsInit (by simpa [List.length_nil] using hroom)
       (hltStart uctFreshReg (by decide))
     exact hfr.trans hnumI

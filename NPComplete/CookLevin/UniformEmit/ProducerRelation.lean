@@ -178,9 +178,9 @@ lemma uniform_startup_preserves_max (φ : CNF) (σ : Store)
     rw [h0r, hstartR] at h
     simpa [σi, uctCurJ] using h
   have hsInit := writerInit_mk M uctCurJ uniformStartNat σi h0I hcurI
-    (by simp [uniformStartNat, relocateControlGap]) (uniform_layout_start_lt_M N)
+    (by simp [uniformStartNat]) (uniform_layout_start_lt_M N)
   have hMge : 100 ≤ M := by
-    simp [M, uniformMNat, uniformStartNat, uniformSlackNat, relocateControlGap]
+    simp [M, uniformMNat, uniformStartNat, uniformSlackNat]
   have hne : uctMaxReg ≠ M + uctCurJ := by simp only [uctCurJ, uctMaxReg]; omega
   have hctl : σi uctMaxReg = σr uctMaxReg :=
     ctlAssign_eval_diff uctCurJ uniformStartE σr uctMaxReg (by rw [h0r]; exact hne)
@@ -195,9 +195,9 @@ lemma uniform_startup_preserves_max (φ : CNF) (σ : Store)
     writerAppendHeaderProg_frame M uctCurJ uctTmpJ uniformStartNat []
       uctFreshReg uctCountReg (toThreeCNF φ).numVars (toThreeCNF φ).clauses.length
       σi (by decide) (by decide) hnumI hcountI
-      (by simp [uniformStartNat, uctCountReg, relocateControlGap]) hsInit
+      (by simp [uniformStartNat, uctCountReg]) hsInit
       (by simpa [List.length_nil] using uniform_header_room φ)
-      (by simp [uctMaxReg, uniformStartNat, relocateControlGap])
+      (by simp [uctMaxReg, uniformStartNat])
   exact hfr.trans (hctl.trans hmaxr)
 
 lemma encodeThreeCNF_payload_split (φ : CNF) :
@@ -257,9 +257,9 @@ lemma uniform_startup_bitsFrom_flatten (φ : CNF) (σ : Store)
     rw [h0r, hstartR] at h
     simpa [σi, uctCurJ] using h
   have hsInit := writerInit_mk M uctCurJ uniformStartNat σi h0I hcurI
-    (by simp [uniformStartNat, relocateControlGap]) (uniform_layout_start_lt_M N)
+    (by simp [uniformStartNat]) (uniform_layout_start_lt_M N)
   have hMge : 100 ≤ M := by
-    simp [M, uniformMNat, uniformStartNat, uniformSlackNat, relocateControlGap]
+    simp [M, uniformMNat, uniformStartNat, uniformSlackNat]
   have hnumI : σi uctFreshReg = (toThreeCNF φ).numVars :=
     (ctlAssign_eval_diff uctCurJ uniformStartE σr uctFreshReg
       (by rw [h0r]; simp only [uctCurJ, uctFreshReg]; omega)).trans hnumR
@@ -275,7 +275,7 @@ lemma uniform_startup_bitsFrom_flatten (φ : CNF) (σ : Store)
   have hhead := writerAppendHeaderProg_frame_high M uctCurJ uctTmpJ uniformStartNat []
     uctFreshReg uctCountReg (toThreeCNF φ).numVars (toThreeCNF φ).clauses.length
     σi (by decide) (by decide) hnumI hcountI
-    (by simp [uniformStartNat, uctCountReg, relocateControlGap]) hsInit
+    (by simp [uniformStartNat, uctCountReg]) hsInit
     (by simpa [List.length_nil] using uniform_header_room φ) hhi
   have hctl : σi (addr + i) = σr (addr + i) :=
     ctlAssign_eval_diff uctCurJ uniformStartE σr (addr + i)
@@ -339,16 +339,13 @@ lemma uniform_producer_emit_aux_pair_writer {φ : CNF} {σst : Store}
   writerState_congr hst.writer
     (uniformEmitAuxPairProg_frame σst (by decide) (by decide) (by decide))
     (uniformEmitAuxPairProg_frame σst
-      (by simp only [uctPosPolReg, uctCurJ, uniformMNat, uniformStartNat, uniformSlackNat,
-        relocateControlGap]; omega)
-      (by simp only [uctNegPolReg, uctCurJ, uniformMNat, uniformStartNat, uniformSlackNat,
-        relocateControlGap]; omega)
-      (by simp only [uctFreshReg, uctCurJ, uniformMNat, uniformStartNat, uniformSlackNat,
-        relocateControlGap]; omega))
+      (by simp only [uctPosPolReg, uctCurJ, uniformMNat, uniformStartNat, uniformSlackNat]; omega)
+      (by simp only [uctNegPolReg, uctCurJ, uniformMNat, uniformStartNat, uniformSlackNat]; omega)
+      (by simp only [uctFreshReg, uctCurJ, uniformMNat, uniformStartNat, uniformSlackNat]; omega))
     (fun i _ => uniformEmitAuxPairProg_frame σst
-      (by simp [uctPosPolReg, uniformStartNat, relocateControlGap]; omega)
-      (by simp [uctNegPolReg, uniformStartNat, relocateControlGap]; omega)
-      (by simp [uctFreshReg, uniformStartNat, relocateControlGap]; omega))
+      (by simp [uctPosPolReg, uniformStartNat]; omega)
+      (by simp [uctNegPolReg, uniformStartNat]; omega)
+      (by simp [uctFreshReg, uniformStartNat]; omega))
 
 /-- The state after the emit-aux pair: writer state kept,
 polarities canonical, cursor and remaining count from startup, fresh base the max. -/

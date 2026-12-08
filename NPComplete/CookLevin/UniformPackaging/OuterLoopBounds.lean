@@ -51,7 +51,7 @@ lemma programBoundedIn_uniformEmitScratchResetProg (B : ℕ) (σ : Store)
     (hB : uniformStartNat ≤ B) :
     ProgramBoundedIn B σ uniformEmitScratchResetProg := by
   have hB' := hB
-  simp only [uniformStartNat, relocateControlGap] at hB'
+  simp only [uniformStartNat] at hB'
   unfold uniformEmitScratchResetProg
   simp [zeroRegsProg, uniformEmitScratchRegs, ProgramBoundedIn, ExprBoundedIn,
     uctPolReg, uctVarReg, uctDoneReg, uctLengthReg, uctRemainingReg,
@@ -539,7 +539,7 @@ lemma programBoundedIn_uniformEmitIterBody_of_program_parts
   apply programBoundedIn_uniformEmitIterBody_of_reset B σ hB
   have hremB : uctRemainingReg ≤ B := by
     have := hB
-    simp only [uniformStartNat, relocateControlGap, uctRemainingReg] at this ⊢
+    simp only [uniformStartNat, uctRemainingReg] at this ⊢
     omega
   exact programBoundedIn_uniformEmitIterCoreBody_of_parts B σr hdecode hdispatch
     (programBoundedIn_emitClauseIterTailProg B _ hremB hreset)

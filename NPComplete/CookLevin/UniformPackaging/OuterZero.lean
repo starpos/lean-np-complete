@@ -205,7 +205,7 @@ lemma uniform_startup_frame_ge (φ : CNF) (σ : Store)
   set M := uniformMNat N
   set start := uniformStartNat
   have hMge : 100 ≤ M := by
-    simp [M, uniformMNat, uniformStartNat, uniformSlackNat, relocateControlGap]
+    simp [M, uniformMNat, uniformStartNat, uniformSlackNat]
   have hrew := uniform_rewind_eval φ σ hN hbase hbits
   set σr :=
     (secondPassRewindProgramAt uctCursorReg uctInputBaseReg uctOuterReg uctDoneReg
@@ -225,7 +225,7 @@ lemma uniform_startup_frame_ge (φ : CNF) (σ : Store)
     simpa [σi, uctCurJ] using h
   have hsInit : WriterInit M uctCurJ start σi :=
     writerInit_mk M uctCurJ start σi h0I hcurI
-      (by simp [start, uniformStartNat, relocateControlGap]) (uniform_layout_start_lt_M N)
+      (by simp [start, uniformStartNat]) (uniform_layout_start_lt_M N)
   have hnumI : σi uctFreshReg = (toThreeCNF φ).numVars :=
     (ctlAssign_eval_diff uctCurJ uniformStartE σr uctFreshReg
       (by rw [h0r]; simp only [uctCurJ, uctFreshReg]; omega)).trans hnumR
@@ -243,7 +243,7 @@ lemma uniform_startup_frame_ge (φ : CNF) (σ : Store)
   have hwriter := writerAppendHeaderProg_frame_high M uctCurJ uctTmpJ start []
     uctFreshReg uctCountReg (toThreeCNF φ).numVars (toThreeCNF φ).clauses.length σi
     (by decide) (by decide) hnumI hcountI
-    (by simp [start, uniformStartNat, uctCountReg, relocateControlGap])
+    (by simp [start, uniformStartNat, uctCountReg])
     hsInit (by simpa [List.length_nil] using hroom) hr
   have hctl : σi r = σr r := by
     apply ctlAssign_eval_diff uctCurJ uniformStartE σr r

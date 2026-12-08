@@ -29,10 +29,10 @@ lemma uniform_finalizeRegsOk : FinalizeRegsOk uctOutBaseReg uctOutLenReg := by
 lemma uniform_out_regs_below_start :
     uctOutBaseReg < uniformStartNat ∧ uctOutLenReg < uniformStartNat ∧
       uctOutBaseReg ≠ uctOutLenReg := by
-  simp [uctOutBaseReg, uctOutLenReg, uniformStartNat, relocateControlGap]
+  simp [uctOutBaseReg, uctOutLenReg, uniformStartNat]
 
 lemma uniformStartNat_ge_two : 2 ≤ uniformStartNat := by
-  simp [uniformStartNat, relocateControlGap]
+  simp [uniformStartNat]
 
 lemma uniformProducerResetStore_cnfEmitRel_reset (φ : CNF) :
     CNFEmitRel (uniformMNat (encodeCNF φ).length) uctCurJ uctTmpJ uniformStartNat
@@ -61,12 +61,12 @@ lemma uniform_startup_preserves_savedBound (φ : CNF) (σ : Store)
     (toThreeCNF φ).numVars (toThreeCNF φ).clauses.length σ
     (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
     h0 uniform_cur_j_bounds.1 uniform_cur_j_bounds.2
-    (by simp [uniformStartNat, relocateControlGap])
+    (by simp [uniformStartNat])
     (uniform_layout_start_lt_M N)
-    (by simp [uctSavedBoundReg, uniformStartNat, relocateControlGap])
+    (by simp [uctSavedBoundReg, uniformStartNat])
     (uniformStartE_eval _) (by decide) (by decide) hnum hcount
-    (by simp [uctFreshReg, uniformStartNat, relocateControlGap])
-    (by simp [uctCountReg, uniformStartNat, relocateControlGap])
+    (by simp [uctFreshReg, uniformStartNat])
+    (by simp [uctCountReg, uniformStartNat])
     (by simpa [N] using uniform_header_room φ)
 
 lemma uniformProducerResetStore_savedBound (φ : CNF) :

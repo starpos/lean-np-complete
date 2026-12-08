@@ -115,7 +115,7 @@ def uniformEmitSyntaxEnvelope (N : ℕ) : ℕ :=
 lemma uniform_split_tail_input_end_le_tight (N : ℕ) :
     uniformAddrNat N + N ≤ uniformEmitTightEnvelope N := by
   simp [uniformAddrNat, uniformMNat, uniformAddrOffset, uniformEmitTightEnvelope,
-    uniformStartNat, uniformSlackNat, uctCurJ, relocateControlGap]
+    uniformStartNat, uniformSlackNat, uctCurJ]
   omega
 
 lemma uniformEmitTightEnvelope_le_long_value_envelope (N : ℕ) :

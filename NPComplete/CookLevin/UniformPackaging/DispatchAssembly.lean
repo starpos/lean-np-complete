@@ -95,7 +95,7 @@ lemma uniform_emit_dispatch_raw_bounds_of_branches
 
 lemma uniformEmitDispatchEnvelope_ge_uniformStartNat (N : ℕ) :
     uniformStartNat ≤ uniformEmitDispatchEnvelope N := by
-  simp only [uniformStartNat, relocateControlGap, uniformEmitDispatchEnvelope,
+  simp only [uniformStartNat, uniformEmitDispatchEnvelope,
     writerAppendRawSixBound, writerAppendRawThreeBound, writerAppendRawStepBound]
   omega
 

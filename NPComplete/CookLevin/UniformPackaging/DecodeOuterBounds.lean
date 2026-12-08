@@ -407,7 +407,7 @@ lemma programBoundedIn_decodeCNFProgramAtSeen_of_input_global_bounds
   simp [uniformEmitDispatchEnvelope, writerAppendRawSixBound,
     writerAppendRawThreeBound, writerAppendRawStepBound, uniformEmitSyntaxEnvelope,
     uniformEmitLongValueEnvelope, uniformEmitTightEnvelope, uniformAddrNat, uniformMNat,
-    uniformStartNat, uniformSlackNat, uniformAddrOffset, relocateControlGap, uctCurJ] at hB ⊢
+    uniformStartNat, uniformSlackNat, uniformAddrOffset, uctCurJ] at hB ⊢
   nlinarith
 
 /-- Control registers right after the uniform startup of the decoder. -/
@@ -778,8 +778,7 @@ lemma exprBoundedIn_uniformAddrE_of_input
     omega
   have hslack : (N + 1) * (N + 1) * (N + 1) + 16 ≤ B := by
     have h := hK
-    simp [uniformEmitTightEnvelope, uniformMNat, uniformSlackNat, uniformStartNat,
-      relocateControlGap] at h
+    simp [uniformEmitTightEnvelope, uniformMNat, uniformSlackNat, uniformStartNat] at h
     omega
   have hBtop : uctRegTop ≤ B :=
     (uctRegTop_le_uniformEmitDispatchEnvelope N).trans hB
@@ -806,7 +805,7 @@ lemma exprBoundedIn_uniformAddrE_of_input
     all_goals nlinarith
   have hstart : uniformStartNat ≤ B := by
     have h := hM
-    simp [uniformMNat, uniformStartNat, uniformSlackNat, relocateControlGap] at h
+    simp [uniformMNat, uniformStartNat, uniformSlackNat] at h
     have h100 : 100 ≤ B := by omega
     simpa [uniformStartNat, relocateControlGap] using h100
   have hmE : ExprBoundedIn B σ uniformMFromN := by
@@ -815,7 +814,7 @@ lemma exprBoundedIn_uniformAddrE_of_input
       simpa [uniformMNat] using hM
     calc
       uniformMFromN.eval σ = uniformStartNat + uniformSlackNat N := by
-        simp [uniformMFromN, uniformSlackNat, uniformStartNat, relocateControlGap,
+        simp [uniformMFromN, uniformSlackNat, uniformStartNat,
           Expr.eval, hsEvalExact]
       _ ≤ B := hM'
   unfold uniformAddrE
@@ -838,18 +837,15 @@ lemma exprBoundedIn_uniformME_of_input
       (uniformEmitLongValueEnvelope_le_dispatch_envelope N |>.trans hB)
   have hslack : (N + 1) * (N + 1) * (N + 1) + 16 ≤ B := by
     have h := hK
-    simp [uniformEmitTightEnvelope, uniformMNat, uniformSlackNat, uniformStartNat,
-      relocateControlGap] at h
+    simp [uniformEmitTightEnvelope, uniformMNat, uniformSlackNat, uniformStartNat] at h
     omega
   have hBtop : uctRegTop ≤ B :=
     (uctRegTop_le_uniformEmitDispatchEnvelope N).trans hB
   have hN' : σ 23 = N := by simpa [uctSavedBoundReg] using hN
   unfold uniformME
-  simp [ExprBoundedIn, Expr.eval, hN', N, uctSavedBoundReg, uniformStartNat,
-    relocateControlGap]
+  simp [ExprBoundedIn, Expr.eval, hN', N, uctSavedBoundReg, uniformStartNat]
   have hK' := hK
-  simp [uniformEmitTightEnvelope, uniformMNat, uniformSlackNat, uniformStartNat,
-    relocateControlGap] at hK'
+  simp [uniformEmitTightEnvelope, uniformMNat, uniformSlackNat, uniformStartNat] at hK'
   dsimp [N] at hslack ⊢
   ring_nf at hslack hK' ⊢
   repeat' apply And.intro

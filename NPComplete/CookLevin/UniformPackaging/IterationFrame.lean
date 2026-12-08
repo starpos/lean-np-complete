@@ -704,12 +704,12 @@ lemma uniformEmitIterBody_after_frame_of_rel_scratch_frame
     norm_num [uniformStartNat, relocateControlGap] at hrstart
     rcases hmem' with hm | heq | heq | hgap
     · exact absurd (uniformEmitScratchRegs_mem_lt_start r hm)
-        (by simp only [uniformStartNat, relocateControlGap]; omega)
+        (by simp only [uniformStartNat]; omega)
     · simp [uctPosPolReg] at heq
       omega
     · simp [uctNegPolReg] at heq
       omega
-    · simp [uniformStartNat, relocateControlGap] at hgap
+    · simp [uniformStartNat] at hgap
       omega
   exact uniformEmitScratchResetProg_frame s hres
 
@@ -868,8 +868,7 @@ lemma uniform_emit_loop_prefix_accounting_tight
       τ uctSavedBoundReg = (encodeCNF φ).length ∧
       StoreValuesLe (uniformEmitTightEnvelope (encodeCNF φ).length) τ := by
   have hK1 : 1 ≤ uniformEmitTightEnvelope (encodeCNF φ).length := by
-    simp [uniformEmitTightEnvelope, uniformMNat, uniformStartNat, uniformSlackNat,
-      relocateControlGap]
+    simp [uniformEmitTightEnvelope, uniformMNat, uniformStartNat, uniformSlackNat]
   induction clauses generalizing consumed base pref addr σ with
   | nil =>
       intro m hm

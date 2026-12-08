@@ -41,7 +41,7 @@ lemma programBoundedIn_uniform_emit_decode_of_rel
   have hK1 : 1 ≤ K := by have := uctRegTop_pos; omega
   have hN : N ≤ K := by
     simp [K, uniformEmitTightEnvelope, uniformMNat, uniformStartNat,
-      uniformSlackNat, relocateControlGap]
+      uniformSlackNat]
     omega
   have hKB : K ≤ B := by
     exact uniformEmitTightEnvelope_le_syntax_envelope N
@@ -68,7 +68,7 @@ lemma programBoundedIn_uniform_emit_decode_of_rel
     have hd := hrel.safety.done_below
     have hs : uniformStartNat ≤ K := by
       simp [K, uniformEmitTightEnvelope, uniformMNat, uniformStartNat,
-        uniformSlackNat, relocateControlGap]
+        uniformSlackNat]
       omega
     have hbnd : uctSavedBoundReg < uniformStartNat := by
       norm_num [uctSavedBoundReg, uniformStartNat, relocateControlGap]

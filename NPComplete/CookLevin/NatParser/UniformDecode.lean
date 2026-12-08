@@ -382,9 +382,10 @@ lemma decodeCNFStepAtSeen_seen
     decoder so that the writer control cells and the input window cannot collide: the
     workspace limit `M` and the relocated input sit above that window, which is what
     `CNFEmitRel.input_above` / `start_at_input` (`M + tmpJ < addr`, `start ≤ addr`) pin
-    down. -/
+    down. The origin is a fixed constant of the uniform layout, independent of the gap that the
+    relocation program keeps for its own control cells. -/
 
-def uniformStartNat : ℕ := relocateControlGap
+def uniformStartNat : ℕ := 100
 
 def uniformAddrOffset : ℕ := 3
 
@@ -603,7 +604,7 @@ def uctSeenReg : ℕ := 24
 def uctRegTop : ℕ := 25
 
 lemma uctRegTop_le_uniformStartNat : uctRegTop ≤ uniformStartNat := by
-  simp [uctRegTop, uniformStartNat, relocateControlGap]
+  simp [uctRegTop, uniformStartNat]
 
 lemma uctRegTop_le_uniformAddrNat (N : ℕ) : uctRegTop ≤ uniformAddrNat N :=
   uctRegTop_le_uniformStartNat.trans (uniformAddrNat_ge_start N)

@@ -495,19 +495,19 @@ lemma storeValuesLe_uniform_long_clause_setup_at_tight_of_state_decode
   set K := uniformEmitLongValueEnvelope N with hK
   have hK1 : 1 ≤ K := by
     simp [K, uniformEmitLongValueEnvelope, uniformEmitTightEnvelope, uniformMNat,
-      uniformStartNat, uniformSlackNat, relocateControlGap]
+      uniformStartNat, uniformSlackNat]
     omega
   have hidx1 : uctCursorReg ≤ K ∧ uctPol2Reg ≤ K ∧ uctVar2Reg ≤ K ∧
       uctDoneReg ≤ K ∧ uctSavedBoundReg ≤ K := by
     simp [K, uctCursorReg, uctPol2Reg, uctVar2Reg, uctDoneReg, uctSavedBoundReg,
       uniformEmitLongValueEnvelope, uniformEmitTightEnvelope, uniformMNat,
-      uniformStartNat, uniformSlackNat, relocateControlGap]
+      uniformStartNat, uniformSlackNat]
     omega
   have hidx2 : uctCursorReg ≤ K ∧ uctPol3Reg ≤ K ∧ uctVar3Reg ≤ K ∧
       uctDoneReg ≤ K ∧ uctSavedBoundReg ≤ K := by
     simp [K, uctCursorReg, uctPol3Reg, uctVar3Reg, uctDoneReg, uctSavedBoundReg,
       uniformEmitLongValueEnvelope, uniformEmitTightEnvelope, uniformMNat,
-      uniformStartNat, uniformSlackNat, relocateControlGap]
+      uniformStartNat, uniformSlackNat]
     omega
   have hdec1 := programBoundedIn_decodeLiteralValueProgramAt_raw_post_bounds K K
     uctCursorReg uctPol2Reg uctVar2Reg uctDoneReg uctSavedBoundReg σ hidx1
@@ -548,7 +548,7 @@ lemma storeValuesLe_uniform_long_clause_setup_at_tight_of_state_writer
   set K := uniformEmitLongValueEnvelope N with hK
   have hK1 : 1 ≤ K := by
     simp [K, uniformEmitLongValueEnvelope, uniformEmitTightEnvelope, uniformMNat,
-      uniformStartNat, uniformSlackNat, relocateControlGap]
+      uniformStartNat, uniformSlackNat]
     omega
   have hpol01 : literalPolarity l1 = 0 ∨ literalPolarity l1 = 1 := by
     cases l1 <;> simp [literalPolarity]
@@ -558,15 +558,15 @@ lemma storeValuesLe_uniform_long_clause_setup_at_tight_of_state_writer
       uctVar3Reg ≤ K ∧ uctPosPolReg ≤ K ∧ uctFreshReg ≤ K := by
     simp [K, uctPol2Reg, uctVar2Reg, uctPol3Reg, uctVar3Reg, uctPosPolReg,
       uctFreshReg, uniformEmitLongValueEnvelope, uniformEmitTightEnvelope, uniformMNat,
-      uniformStartNat, uniformSlackNat, relocateControlGap]
+      uniformStartNat, uniformSlackNat]
     omega
   have hcurJB : uctCurJ ≤ K := by
     simp [K, uctCurJ, uniformEmitLongValueEnvelope, uniformEmitTightEnvelope, uniformMNat,
-      uniformStartNat, uniformSlackNat, relocateControlGap]
+      uniformStartNat, uniformSlackNat]
     omega
   have htmpJB : uctTmpJ ≤ K := by
     simp [K, uctTmpJ, uniformEmitLongValueEnvelope, uniformEmitTightEnvelope, uniformMNat,
-      uniformStartNat, uniformSlackNat, relocateControlGap]
+      uniformStartNat, uniformSlackNat]
     omega
   have hMcurB : uniformMNat N + uctCurJ ≤ K :=
     (uniform_emit_writer_layout_le_tight N).2.2.1.trans
@@ -575,11 +575,11 @@ lemma storeValuesLe_uniform_long_clause_setup_at_tight_of_state_writer
     (uniform_emit_writer_layout_le_tight N).2.2.2.trans
       (uniformEmitTightEnvelope_le_long_value_envelope N)
   have hlow2 : uctPol2Reg < uniformStartNat ∧ uctVar2Reg < uniformStartNat := by
-    simp [uctPol2Reg, uctVar2Reg, uniformStartNat, relocateControlGap]
+    simp [uctPol2Reg, uctVar2Reg, uniformStartNat]
   have hlow3 : uctPol3Reg < uniformStartNat ∧ uctVar3Reg < uniformStartNat := by
-    simp [uctPol3Reg, uctVar3Reg, uniformStartNat, relocateControlGap]
+    simp [uctPol3Reg, uctVar3Reg, uniformStartNat]
   have hlowW : uctPosPolReg < uniformStartNat ∧ uctFreshReg < uniformStartNat := by
-    simp [uctPosPolReg, uctFreshReg, uniformStartNat, relocateControlGap]
+    simp [uctPosPolReg, uctFreshReg, uniformStartNat]
   have hpw := programBoundedIn_writerAppendThreeRegsProg_of_state K (uniformMNat N)
     uctCurJ uctTmpJ uniformStartNat pref uctPol2Reg uctVar2Reg uctPol3Reg uctVar3Reg
     uctPosPolReg uctFreshReg (literalPolarity l1) l1.var (literalPolarity l2) l2.var 0 base υ
@@ -616,15 +616,15 @@ lemma storeValuesLe_uniform_long_clause_setup_at_tight_of_state_assigns
   have hidxp : uctCarryPolReg ≤ K ∧ uctCarryValReg ≤ K ∧ uctRemainingReg ≤ K := by
     simp [K, uctCarryPolReg, uctCarryValReg, uctRemainingReg,
       uniformEmitLongValueEnvelope, uniformEmitTightEnvelope, uniformMNat,
-      uniformStartNat, uniformSlackNat, relocateControlGap]
+      uniformStartNat, uniformSlackNat]
     omega
   have hK2 : 2 ≤ K := by
     simp [K, uniformEmitLongValueEnvelope, uniformEmitTightEnvelope, uniformMNat,
-      uniformStartNat, uniformSlackNat, relocateControlGap]
+      uniformStartNat, uniformSlackNat]
     omega
   have hfreshK : uctFreshReg ≤ K := by
     simp [K, uctFreshReg, uniformEmitLongValueEnvelope, uniformEmitTightEnvelope, uniformMNat,
-      uniformStartNat, uniformSlackNat, relocateControlGap]
+      uniformStartNat, uniformSlackNat]
     omega
   obtain ⟨σ3, h3⟩ : ∃ σ3, σ3 = (Program.assign uctCarryPolReg (.const 1)).eval σw :=
     ⟨_, rfl⟩
@@ -683,7 +683,7 @@ lemma storeValuesLe_uniform_long_clause_setup_at_tight_of_state
         uctCarryPolReg uctCarryValReg uctPosPolReg uctFreshReg uctSavedBoundReg).eval σ) := by
   have hK1 : 1 ≤ uniformEmitLongValueEnvelope N := by
     simp [uniformEmitLongValueEnvelope, uniformEmitTightEnvelope, uniformMNat,
-      uniformStartNat, uniformSlackNat, relocateControlGap]
+      uniformStartNat, uniformSlackNat]
     omega
   obtain ⟨hdec1, hdec2, hτ2store, hτ2eq⟩ :=
     storeValuesLe_uniform_long_clause_setup_at_tight_of_state_decode N σ hb hσ hcursorBudget
@@ -776,8 +776,7 @@ lemma storeValuesLe_uniformEmitScratchResetProg_tight
     (hσ : StoreValuesLe (uniformEmitTightEnvelope N) σ) :
     StoreValuesLe (uniformEmitTightEnvelope N) (uniformEmitScratchResetProg.eval σ) := by
   have hB1 : 1 ≤ uniformEmitTightEnvelope N := by
-    simp [uniformEmitTightEnvelope, uniformMNat, uniformStartNat, uniformSlackNat,
-      relocateControlGap]
+    simp [uniformEmitTightEnvelope, uniformMNat, uniformStartNat, uniformSlackNat]
   exact storeValuesLe_uniformEmitScratchResetProg (uniformEmitTightEnvelope N) σ hB1 hσ
 
 lemma programBoundedIn_uniformEmitIterBody_of_dispatch_raw

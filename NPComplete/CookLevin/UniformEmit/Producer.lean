@@ -61,7 +61,7 @@ lemma uniform_emit_bound_reg_ok :
       uctPol2Reg uctVar2Reg uctPol3Reg uctVar3Reg uctPosPolReg uctNegPolReg
       uctCarryPolReg uctCarryValReg uctFreshReg uctOuterReg := by
   refine ⟨?_, by decide, by decide, by decide⟩
-  simp [uctSavedBoundReg, uniformStartNat, relocateControlGap, uctCursorReg, uctPolReg,
+  simp [uctSavedBoundReg, uniformStartNat, uctCursorReg, uctPolReg,
     uctVarReg, uctDoneReg, uctRemainingReg, uctPol2Reg, uctVar2Reg,
     uctPol3Reg, uctCarryPolReg, uctCarryValReg]
   exact
@@ -151,7 +151,7 @@ lemma uniformEmitScratchRegs_mem_lt_start (r : ℕ) (hr : r ∈ uniformEmitScrat
   simp [uniformEmitScratchRegs, uctPolReg, uctVarReg, uctDoneReg, uctLengthReg,
     uctRemainingReg, uctPol2Reg, uctVar2Reg, uctPol3Reg, uctVar3Reg, uctCarryPolReg,
     uctCarryValReg] at hr
-  simp only [uniformStartNat, relocateControlGap]
+  simp only [uniformStartNat]
   omega
 
 lemma uctRegTop_le_uniformMNat (N : ℕ) : uctRegTop ≤ uniformMNat N :=

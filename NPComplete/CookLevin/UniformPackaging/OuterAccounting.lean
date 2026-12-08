@@ -312,17 +312,17 @@ lemma OuterEmitAccounting.clause_input_cells_le_one
       simpa [uniformEmitScratchResetReserved] using hx
     have hbase : 119 ≤ uniformAddrNat N := by
       simp [uniformAddrNat, uniformMNat, uniformSlackNat, uniformStartNat,
-        relocateControlGap, uniformAddrOffset]
+        uniformAddrOffset]
       omega
     have hxi' : uniformAddrNat N + N ≤ x := by simpa [Set.mem_Ici, inputEnd] using hxi
     rcases hx' with hm | heq | heq | hgap
     · exact absurd (uniformEmitScratchRegs_mem_lt_start x hm)
-        (by simp only [uniformStartNat, relocateControlGap]; omega)
+        (by simp only [uniformStartNat]; omega)
     · simp [uctPosPolReg] at heq
       omega
     · simp [uctNegPolReg] at heq
       omega
-    · simp [uniformStartNat, relocateControlGap] at hgap
+    · simp [uniformStartNat] at hgap
       omega
   have hshift : uctRegTop ≤ shift := by
     have hs0 : uniformStartNat ≤ addr := hrel.start_at_input
@@ -338,15 +338,15 @@ lemma OuterEmitAccounting.clause_input_cells_le_one
         shift + j = uctNegPolReg ∨ uctRegTop ≤ shift + j ∧ shift + j < uniformStartNat := by
       simpa [uniformEmitScratchResetReserved] using hmem
     have hs0 : uniformStartNat ≤ addr := hrel.start_at_input
-    simp only [uniformStartNat, relocateControlGap] at hs0
+    simp only [uniformStartNat] at hs0
     rcases hmem' with hm | heq | heq | hgap
     · exact absurd (uniformEmitScratchRegs_mem_lt_start (shift + j) hm)
-        (by simp only [uniformStartNat, relocateControlGap]; omega)
+        (by simp only [uniformStartNat]; omega)
     · simp [shift, uctPosPolReg] at heq
       omega
     · simp [shift, uctNegPolReg] at heq
       omega
-    · simp [shift, uniformStartNat, relocateControlGap] at hgap
+    · simp [shift, uniformStartNat] at hgap
       omega
   have hzD : CellsZeroFrom inputEnd
       ((decodeNatProgramAt uctCursorReg uctLengthReg uctDoneReg uctSavedBoundReg).eval
@@ -535,12 +535,10 @@ lemma uniformEmitIterBody_tight_of_outer_frames
   have hbase : base + c.lits.length ≤ K := by
     have hvars' : (toThreeCNF φ).numVars ≤ 2 * N := by simpa [N] using hvars
     have hclause' : c.lits.length ≤ N := by omega
-    simp only [K, uniformEmitTightEnvelope, uniformMNat, uniformStartNat, uniformSlackNat,
-      relocateControlGap]
+    simp only [K, uniformEmitTightEnvelope, uniformMNat, uniformStartNat, uniformSlackNat]
     nlinarith
   have hNK : N ≤ K := by
-    simp only [K, uniformEmitTightEnvelope, uniformMNat, uniformStartNat, uniformSlackNat,
-      relocateControlGap]
+    simp only [K, uniformEmitTightEnvelope, uniformMNat, uniformStartNat, uniformSlackNat]
     omega
   have htmp : τ (uniformMNat N + uctTmpJ) ≤ K := by
     rw [← hτ]
@@ -577,7 +575,7 @@ lemma uniform_emit_outer_writer_room (φ : CNF) (consumed : List Clause)
   have hcount := toThreeCNF_count_le_encodeCNF φ
   have hout := encodeThreeCNF_toThreeCNF_length_le φ
   have hslack := poly_quad_le_cube_slack (encodeCNF φ).length
-  simp only [uniformMNat, uniformStartNat, uniformSlackNat, relocateControlGap] at *
+  simp only [uniformMNat, uniformStartNat, uniformSlackNat] at *
   nlinarith
 
 end NPComplete.CookLevin

@@ -153,7 +153,7 @@ lemma uniform_emit_scratch_reset_state (N : ℕ) (clauses : List Clause) (tail p
       (uniformEmitScratchResetProg.eval σ) := by
   have hK1 : 1 ≤ uniformEmitLongValueEnvelope N := by
     simp only [uniformEmitLongValueEnvelope, uniformEmitTightEnvelope, uniformMNat,
-      uniformStartNat, uniformSlackNat, relocateControlGap, uctCurJ]
+      uniformStartNat, uniformSlackNat, uctCurJ]
     omega
   exact ⟨uniformEmitScratchResetProg_cnfEmitRel _ _ _ N N base clauses tail pref addr σ
     hrel, by
@@ -252,7 +252,7 @@ lemma uniform_emit_decoded_state (N inputEnd : ℕ) (c : Clause) (cs : List Clau
       · rw [hD, hprep.done]
         have hK1 : 1 ≤ uniformEmitLongValueEnvelope N := by
           simp only [uniformEmitLongValueEnvelope, uniformEmitTightEnvelope, uniformMNat,
-            uniformStartNat, uniformSlackNat, relocateControlGap, uctCurJ]
+            uniformStartNat, uniformSlackNat, uctCurJ]
           omega
         omega
       · rw [hprep.frame i hC hL hD]
@@ -534,7 +534,7 @@ lemma programBoundedIn_uniform_emit_dispatch_zero_branch_writer
       uctCurJ ≤ uniformEmitSyntaxEnvelope N ∧ uctTmpJ ≤ uniformEmitSyntaxEnvelope N := by
     simp only [uniformEmitSyntaxEnvelope, writerAppendRawThreeBound, writerAppendRawStepBound,
       uniformEmitLongValueEnvelope, uniformEmitTightEnvelope, uniformMNat, uniformStartNat,
-      uniformSlackNat, relocateControlGap, uctCurJ, uctTmpJ]
+      uniformSlackNat, uctCurJ, uctTmpJ]
     omega
   have hS6 : uniformEmitSyntaxEnvelope N ≤
       writerAppendRawSixBound (uniformEmitSyntaxEnvelope N) := by
@@ -749,14 +749,14 @@ lemma programBoundedIn_uniform_emit_dispatch_two_branch_tail
         uniformEmitSyntaxEnvelope N ∧ uctTmpJ ≤ uniformEmitSyntaxEnvelope N := by
     simp only [uniformEmitSyntaxEnvelope, writerAppendRawThreeBound, writerAppendRawStepBound,
       uniformEmitLongValueEnvelope, uniformEmitTightEnvelope, uniformMNat, uniformStartNat,
-      uniformSlackNat, relocateControlGap, uctCurJ, uctTmpJ]
+      uniformSlackNat, uctCurJ, uctTmpJ]
     omega
   have hidx : uctPolReg ≤ uniformEmitSyntaxEnvelope N ∧ uctVarReg ≤ uniformEmitSyntaxEnvelope N ∧
       uctPol2Reg ≤ uniformEmitSyntaxEnvelope N ∧ uctVar2Reg ≤ uniformEmitSyntaxEnvelope N := by
     simp only [uctPolReg, uctVarReg, uctPol2Reg, uctVar2Reg, uniformEmitSyntaxEnvelope,
       writerAppendRawThreeBound, writerAppendRawStepBound, uniformEmitLongValueEnvelope,
       uniformEmitTightEnvelope, uniformMNat, uniformStartNat, uniformSlackNat,
-      relocateControlGap, uctCurJ]
+      uctCurJ]
     omega
   have hwriter := programBoundedIn_writerAppendClauseTwoProg_raw_bounds
     (uniformEmitSyntaxEnvelope N) (uniformEmitDispatchEnvelope N) (uniformMNat N)
@@ -888,7 +888,7 @@ lemma programBoundedIn_uniform_emit_dispatch_three_branch_tail
         uniformEmitSyntaxEnvelope N ∧ uctTmpJ ≤ uniformEmitSyntaxEnvelope N := by
     simp only [uniformEmitSyntaxEnvelope, writerAppendRawThreeBound, writerAppendRawStepBound,
       uniformEmitLongValueEnvelope, uniformEmitTightEnvelope, uniformMNat, uniformStartNat,
-      uniformSlackNat, relocateControlGap, uctCurJ, uctTmpJ]
+      uniformSlackNat, uctCurJ, uctTmpJ]
     omega
   have hidx : uctPolReg ≤ uniformEmitSyntaxEnvelope N ∧ uctVarReg ≤ uniformEmitSyntaxEnvelope N ∧
       uctPol2Reg ≤ uniformEmitSyntaxEnvelope N ∧ uctVar2Reg ≤ uniformEmitSyntaxEnvelope N ∧
@@ -899,7 +899,7 @@ lemma programBoundedIn_uniform_emit_dispatch_three_branch_tail
       uctPosPolReg, uctNegPolReg, uctFreshReg, uniformEmitSyntaxEnvelope,
       writerAppendRawThreeBound, writerAppendRawStepBound, uniformEmitLongValueEnvelope,
       uniformEmitTightEnvelope, uniformMNat, uniformStartNat, uniformSlackNat,
-      relocateControlGap, uctCurJ]
+      uctCurJ]
     omega
   have hD1 := uniformEmitDispatchEnvelope_pos N
   have hwriter := programBoundedIn_writerAppendClauseThreeProg_raw_bounds
@@ -934,7 +934,7 @@ lemma programBoundedIn_uniform_emit_dispatch_three_branch_tail
       simp only [uctFreshReg, uniformEmitDispatchEnvelope, writerAppendRawSixBound,
         writerAppendRawThreeBound, writerAppendRawStepBound, uniformEmitSyntaxEnvelope,
         uniformEmitLongValueEnvelope, uniformEmitTightEnvelope, uniformMNat, uniformStartNat,
-        uniformSlackNat, relocateControlGap, uctCurJ]
+        uniformSlackNat, uctCurJ]
       omega) hfresh
   have hpost := program_eval_storeValuesLe _ _ hD1
     (program_eval_storeValuesLe τ _ hD1 (fun i => (hτ i).trans

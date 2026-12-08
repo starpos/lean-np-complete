@@ -123,8 +123,8 @@ lemma uniform_emit_dispatch_three_tmp_value_decode
       ⟨by have := hprep.safety.cursor_below; omega,
        by have := hprep.safety.pol_below; omega,
        by have := hprep.safety.var_below; omega,
-       by simp [uctPol2Reg, uniformStartNat, relocateControlGap] at *; omega,
-       by simp [uctVar2Reg, uniformStartNat, relocateControlGap] at *; omega,
+       by simp [uctPol2Reg, uniformStartNat] at *; omega,
+       by simp [uctVar2Reg, uniformStartNat] at *; omega,
        by have := hprep.safety.done_below; omega⟩
       hbound1 hbound2 hprep.cursor (by simpa [List.append_assoc] using hbits')
   have htailσ : BitsFrom σdec (addr + 4 + l1.var + 2 + l2.var + 2)
@@ -134,10 +134,10 @@ lemma uniform_emit_dispatch_three_tmp_value_decode
       (encodeLiteral l3 ++ rest) := by
     apply bitsFrom_of_eq_on (hb := htailσ)
     intro i _
-    rw [hframe2 _ (by simp [uctCursorReg, uniformStartNat, relocateControlGap] at *; omega)
-      (by simp [uctPol2Reg, uniformStartNat, relocateControlGap] at *; omega)
-      (by simp [uctVar2Reg, uniformStartNat, relocateControlGap] at *; omega)
-      (by simp [uctDoneReg, uniformStartNat, relocateControlGap] at *; omega)]
+    rw [hframe2 _ (by simp [uctCursorReg, uniformStartNat] at *; omega)
+      (by simp [uctPol2Reg, uniformStartNat] at *; omega)
+      (by simp [uctVar2Reg, uniformStartNat] at *; omega)
+      (by simp [uctDoneReg, uniformStartNat] at *; omega)]
     exact hframe1 _ (by have := hprep.safety.cursor_below; omega)
       (by have := hprep.safety.pol_below; omega) (by have := hprep.safety.var_below; omega)
       (by have := hprep.safety.done_below; omega)
@@ -145,10 +145,10 @@ lemma uniform_emit_dispatch_three_tmp_value_decode
     decodeLiteralValueProgram_correct uctCursorReg uctPol3Reg uctVar3Reg uctDoneReg
       N (addr + 4 + l1.var + 2 + l2.var + 2) l3 rest υ
       (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-      (by simp [uctCursorReg, uniformStartNat, relocateControlGap] at *)
-      (by simp [uctPol3Reg, uniformStartNat, relocateControlGap] at *; omega)
-      (by simp [uctVar3Reg, uniformStartNat, relocateControlGap] at *; omega)
-      (by simp [uctDoneReg, uniformStartNat, relocateControlGap] at *; omega)
+      (by simp [uctCursorReg, uniformStartNat] at *)
+      (by simp [uctPol3Reg, uniformStartNat] at *; omega)
+      (by simp [uctVar3Reg, uniformStartNat] at *; omega)
+      (by simp [uctDoneReg, uniformStartNat] at *; omega)
       hbound3 (by simpa [hυ] using hcur2) htailυ
   refine ⟨τ, υ, _, hτ, hυ, rfl, hframe1, hframe2, hframe3, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · cases l1 <;> simpa [hτ, literalPolarity] using hpol1
@@ -183,10 +183,10 @@ lemma uniform_emit_dispatch_three_tmp_value_writer
     apply writerState_transport_of_frame4 (uniformMNat N) uctCurJ uniformStartNat pref τ υ
       uctCursorReg uctPol2Reg uctVar2Reg uctDoneReg hτstate hframe2
       (by decide) (by decide) (by decide) (by decide)
-      (by have := hprep.start_at_input; simp [uctCursorReg, uniformStartNat, relocateControlGap] at *)
-      (by have := hprep.start_at_input; simp [uctPol2Reg, uniformStartNat, relocateControlGap] at *)
-      (by have := hprep.start_at_input; simp [uctVar2Reg, uniformStartNat, relocateControlGap] at *)
-      (by have := hprep.start_at_input; simp [uctDoneReg, uniformStartNat, relocateControlGap] at *)
+      (by have := hprep.start_at_input; simp [uctCursorReg, uniformStartNat] at *)
+      (by have := hprep.start_at_input; simp [uctPol2Reg, uniformStartNat] at *)
+      (by have := hprep.start_at_input; simp [uctVar2Reg, uniformStartNat] at *)
+      (by have := hprep.start_at_input; simp [uctDoneReg, uniformStartNat] at *)
   apply writerState_transport_of_frame4 (uniformMNat N) uctCurJ uniformStartNat pref υ ξ
     uctCursorReg uctPol3Reg uctVar3Reg uctDoneReg hυstate hframe3
   · exact hprep.safety.cursor_nonzero
@@ -290,9 +290,9 @@ lemma uniform_emit_dispatch_three_tmp_value_append
   have hp03 : literalPolarity l3 = 0 ∨ literalPolarity l3 = 1 := by
     cases l3 <;> simp [literalPolarity]
   have hlow2 : uctPol2Reg < uniformStartNat ∧ uctVar2Reg < uniformStartNat := by
-    simp [uctPol2Reg, uctVar2Reg, uniformStartNat, relocateControlGap]
+    simp [uctPol2Reg, uctVar2Reg, uniformStartNat]
   have hlow3 : uctPol3Reg < uniformStartNat ∧ uctVar3Reg < uniformStartNat := by
-    simp [uctPol3Reg, uctVar3Reg, uniformStartNat, relocateControlGap]
+    simp [uctPol3Reg, uctVar3Reg, uniformStartNat]
   have hpost := fun r (hr : r < uniformStartNat) =>
     writerAppendThreeRegsProg_frame (uniformMNat N) uctCurJ uctTmpJ uniformStartNat pref
       uctPolReg uctVarReg uctPol2Reg uctVar2Reg uctPosPolReg uctFreshReg
@@ -351,7 +351,7 @@ lemma uniform_emit_dispatch_three_tmp_value_commit_bound
     (emitClauseCommitProg uctOuterReg).eval
       ((emitClauseEmptyFreshProg uctFreshReg).eval σ) (uniformMNat N + uctTmpJ) ≤ K := by
   have hout : uctOuterReg ≠ uniformMNat N + uctTmpJ := by
-    simp only [uctOuterReg, uniformMNat, uniformStartNat, uniformSlackNat, relocateControlGap]
+    simp only [uctOuterReg, uniformMNat, uniformStartNat, uniformSlackNat]
     omega
   have hne : uctFreshReg ≠ uniformMNat N + uctTmpJ := by
     have hm := uctRegTop_le_uniformMNat N
@@ -484,7 +484,7 @@ lemma uniform_emit_dispatch_empty_tmp_value
     simpa [emitClauseEmptyFreshProg, eval_assign, Expr.eval,
       writeReg_diff _ uctFreshReg _ _ hne.symm] using htmpLe
   have hout : uctOuterReg ≠ uniformMNat N + uctTmpJ := by
-    simp only [uctOuterReg, uniformMNat, uniformStartNat, uniformSlackNat, relocateControlGap]
+    simp only [uctOuterReg, uniformMNat, uniformStartNat, uniformSlackNat]
     omega
   simpa [emitClauseCommitProg, eval_assign, Expr.eval,
     writeReg_diff _ uctOuterReg _ _ hout.symm] using htmpFresh

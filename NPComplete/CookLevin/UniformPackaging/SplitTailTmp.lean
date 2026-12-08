@@ -750,7 +750,7 @@ lemma uniform_emit_dispatch_one_tmp_value
     simp [eval_seq, τ]
   rw [hdispatch]
   have hout : uctOuterReg ≠ uniformMNat N + uctTmpJ := by
-    simp only [uctOuterReg, uniformMNat, uniformStartNat, uniformSlackNat, relocateControlGap]
+    simp only [uctOuterReg, uniformMNat, uniformStartNat, uniformSlackNat]
     omega
   have hlK : l.var ≤ K := by omega
   have htmpLe :
@@ -790,8 +790,8 @@ lemma uniform_emit_dispatch_two_tmp_value_decode_state
       ⟨by have := hprep.safety.cursor_below; have := hprep.start_at_input; omega,
         by have := hprep.safety.pol_below; have := hprep.start_at_input; omega,
         by have := hprep.safety.var_below; have := hprep.start_at_input; omega,
-        by have := hprep.start_at_input; simp [uctPol2Reg, uniformStartNat, relocateControlGap] at *; omega,
-        by have := hprep.start_at_input; simp [uctVar2Reg, uniformStartNat, relocateControlGap] at *; omega,
+        by have := hprep.start_at_input; simp [uctPol2Reg, uniformStartNat] at *; omega,
+        by have := hprep.start_at_input; simp [uctVar2Reg, uniformStartNat] at *; omega,
         by have := hprep.safety.done_below; have := hprep.start_at_input; omega⟩
       hbound1 hbound2 hprep.cursor hbits
   have hA1 := decodeLiteralValueProgramAt_eq uctCursorReg uctPolReg uctVarReg uctDoneReg
@@ -875,7 +875,7 @@ lemma uniform_emit_dispatch_two_tmp_value_append
     uniform_cur_j_bounds.1 uniform_cur_j_bounds.2
     hp1υ hv1υ hp2 hv2 hp01 hp02
     hprep.safety.var_below
-    (by simp [uctPol2Reg, uctVar2Reg, uniformStartNat, relocateControlGap]) hυstate hroom
+    (by simp [uctPol2Reg, uctVar2Reg, uniformStartNat]) hυstate hroom
   exact ⟨υ, hυAt, hυstate, hp1υ, hv1υ, hp2, hv2, htmp⟩
 
 lemma uniform_emit_dispatch_two_tmp_value
@@ -908,7 +908,7 @@ lemma uniform_emit_dispatch_two_tmp_value
     rw [← hυAt]
   rw [hdispatch]
   have hout : uctOuterReg ≠ uniformMNat N + uctTmpJ := by
-    simp only [uctOuterReg, uniformMNat, uniformStartNat, uniformSlackNat, relocateControlGap]
+    simp only [uctOuterReg, uniformMNat, uniformStartNat, uniformSlackNat]
     omega
   have hl2K : l2.var ≤ K := by omega
   have htmpLe :

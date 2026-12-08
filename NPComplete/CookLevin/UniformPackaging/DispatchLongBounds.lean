@@ -240,7 +240,7 @@ lemma uniform_emit_dispatch_long_prep_state_writer
   have hbelow : uctRemainingReg < uniformStartNat ∧ uctCarryPolReg < uniformStartNat ∧
       uctCarryValReg < uniformStartNat ∧ uctPosPolReg < uniformStartNat := by
     simp only [uctRemainingReg, uctCarryPolReg, uctCarryValReg, uctPosPolReg,
-      uniformStartNat, relocateControlGap]
+      uniformStartNat]
     omega
   have hframeGe : ∀ r, uniformStartNat ≤ r → σprep r = σdec r := by
     intro r hr
@@ -302,7 +302,7 @@ lemma uniform_emit_dispatch_long_prep_state_store
     StoreValuesLe (uniformEmitLongValueEnvelope N) σprep := by
   have hK1 : 1 ≤ uniformEmitLongValueEnvelope N := by
     simp only [uniformEmitLongValueEnvelope, uniformEmitTightEnvelope, uniformMNat,
-      uniformStartNat, uniformSlackNat, relocateControlGap, uctCurJ]
+      uniformStartNat, uniformSlackNat, uctCurJ]
     omega
   have hN := uniform_emit_n_le_long_value_envelope N
   have hb := hprep.bound
@@ -478,16 +478,16 @@ lemma uniformEmitIterBody_tmp_bound_of_rel_long_setup_tmp
     tail σprep hbound1 hbound2 hroom hcursor hinput hwriter hpos hfresh hstart
   have hcp : uctCarryPolReg ≠ uniformMNat N + uctTmpJ := by
     simp only [uctCarryPolReg, uniformMNat, uniformStartNat, uniformSlackNat,
-      relocateControlGap, uctTmpJ]; omega
+      uctTmpJ]; omega
   have hcv : uctCarryValReg ≠ uniformMNat N + uctTmpJ := by
     simp only [uctCarryValReg, uniformMNat, uniformStartNat, uniformSlackNat,
-      relocateControlGap, uctTmpJ]; omega
+      uctTmpJ]; omega
   have hfr : uctFreshReg ≠ uniformMNat N + uctTmpJ := by
     simp only [uctFreshReg, uniformMNat, uniformStartNat, uniformSlackNat,
-      relocateControlGap, uctTmpJ]; omega
+      uctTmpJ]; omega
   have hrem : uctRemainingReg ≠ uniformMNat N + uctTmpJ := by
     simp only [uctRemainingReg, uniformMNat, uniformStartNat, uniformSlackNat,
-      relocateControlGap, uctTmpJ]; omega
+      uctTmpJ]; omega
   simp only [splitTailEmitLongClauseSetup, eval_seq, eval_assign, Expr.eval, eval_skip]
   rw [writeReg_diff _ _ _ _ hrem.symm, writeReg_diff _ _ _ _ hfr.symm,
     writeReg_diff _ _ _ _ hcv.symm, writeReg_diff _ _ _ _ hcp.symm]
@@ -633,7 +633,7 @@ lemma uniformEmitIterBody_tmp_bound_of_rel_long_dispatch
     simp only [List.length_cons] at h
     omega
   have hout : uctOuterReg ≠ uniformMNat N + uctTmpJ := by
-    simp only [uctOuterReg, uniformMNat, uniformStartNat, uniformSlackNat, relocateControlGap]
+    simp only [uctOuterReg, uniformMNat, uniformStartNat, uniformSlackNat]
     omega
   rw [emitClauseDispatchProgAt_long_eval _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ σdec hlen4]
   simp only [eval_seq] at hunf ⊢
@@ -739,7 +739,7 @@ lemma uniformEmitIterBody_tmp_bound_of_rel_decode_store
       uctSavedBoundReg ≤ uniformEmitLongValueEnvelope N := by
     simp only [uctCursorReg, uctLengthReg, uctDoneReg, uctSavedBoundReg,
       uniformEmitLongValueEnvelope, uniformEmitTightEnvelope, uniformMNat, uniformStartNat,
-      uniformSlackNat, relocateControlGap]
+      uniformSlackNat]
     omega
   have haddr : addr ≤ uniformEmitTightEnvelope N := by
     have := hσrT uctCursorReg
@@ -756,7 +756,7 @@ lemma uniformEmitIterBody_tmp_bound_of_rel_decode_store
       simpa using uniform_emit_n_le_long_value_envelope N)
   exact program_eval_storeValuesLe _ _ (by
       simp [uniformEmitLongValueEnvelope, uniformEmitTightEnvelope, uniformMNat,
-        uniformStartNat, uniformSlackNat, relocateControlGap]; omega)
+        uniformStartNat, uniformSlackNat]; omega)
       hσr hdecode
       (scanFree_decodeNatProgramAt uctCursorReg uctLengthReg uctDoneReg uctSavedBoundReg)
 
@@ -771,7 +771,7 @@ lemma uniformEmitIterBody_tmp_bound_of_rel_body_tmp_eq (N : ℕ) (σ : Store) :
           (uniformEmitScratchResetProg.eval σ)) (uniformMNat N + uctTmpJ) := by
   have hnum : uniformStartNat ≤ uniformMNat N + uctTmpJ ∧ uctLengthReg < uniformStartNat ∧
       uctDoneReg < uniformStartNat ∧ uctRemainingReg < uniformStartNat := by
-    simp only [uniformMNat, uniformStartNat, uniformSlackNat, relocateControlGap,
+    simp only [uniformMNat, uniformStartNat, uniformSlackNat,
       uctTmpJ, uctLengthReg, uctDoneReg, uctRemainingReg]
     omega
   have hntail : uniformMNat N + uctTmpJ ∉
@@ -785,16 +785,16 @@ lemma uniformEmitIterBody_tmp_bound_of_rel_body_tmp_eq (N : ℕ) (σ : Store) :
         uctRegTop ≤ uniformMNat N + uctTmpJ ∧ uniformMNat N + uctTmpJ < uniformStartNat := by
       simpa [uniformEmitScratchResetReserved] using hmem
     have hbase : 116 ≤ uniformMNat N := by
-      simp [uniformMNat, uniformStartNat, uniformSlackNat, relocateControlGap]
+      simp [uniformMNat, uniformStartNat, uniformSlackNat]
       omega
     rcases hmem' with hm | heq | heq | hgap
     · exact absurd (uniformEmitScratchRegs_mem_lt_start _ hm)
-        (by simp only [uniformStartNat, relocateControlGap]; omega)
+        (by simp only [uniformStartNat]; omega)
     · simp [uctPosPolReg] at heq
       omega
     · simp [uctNegPolReg] at heq
       omega
-    · simp [uniformStartNat, relocateControlGap] at hgap
+    · simp [uniformStartNat] at hgap
       omega
   set dispatch := emitClauseDispatchProgAt uctCurJ uctTmpJ uctCursorReg uctPolReg uctVarReg
     uctDoneReg uctLengthReg uctRemainingReg uctPol2Reg uctVar2Reg uctPol3Reg uctVar3Reg
@@ -917,7 +917,7 @@ lemma uniform_emit_dispatch_long_branch_setup_bound
     (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
   rw [hsetupEq]
   have hlow1 : uctSavedBoundReg < uniformStartNat := by
-    simp only [uctSavedBoundReg, uniformStartNat, relocateControlGap]
+    simp only [uctSavedBoundReg, uniformStartNat]
     omega
   have hlow2 : uctSavedBoundReg ≠ uctCursorReg ∧ uctSavedBoundReg ≠ uctPol2Reg ∧
       uctSavedBoundReg ≠ uctVar2Reg ∧ uctSavedBoundReg ≠ uctPol3Reg ∧
@@ -960,7 +960,7 @@ lemma uniform_emit_dispatch_long_branch_zero
       uctSavedBoundReg ≤ uniformEmitLongValueEnvelope N := by
     simp only [uctRemainingReg, uctCarryPolReg, uctCarryValReg, uctPosPolReg, uctFreshReg,
       uctSavedBoundReg, uniformEmitLongValueEnvelope, uniformEmitTightEnvelope, uniformMNat,
-      uniformStartNat, uniformSlackNat, relocateControlGap, uctCurJ]
+      uniformStartNat, uniformSlackNat, uctCurJ]
     omega
   exact programBoundedIn_splitTailEmitTerminalZeroProg_raw_bounds
     (uniformEmitLongValueEnvelope N) (uniformEmitSyntaxEnvelope N) (uniformMNat N)
@@ -1416,7 +1416,7 @@ lemma uniformEmitSyntaxEnvelope_uniformEmitDispatchEnvelope_bounds
     simp only [uniformEmitSyntaxEnvelope, uniformEmitDispatchEnvelope,
       uniformEmitLongValueEnvelope, uniformEmitTightEnvelope, uniformMNat,
       uniformStartNat, uniformSlackNat, uctCurJ, uctTmpJ, writerAppendRawThreeBound,
-      writerAppendRawSixBound, writerAppendRawStepBound, relocateControlGap] at hKD ⊢
+      writerAppendRawSixBound, writerAppendRawStepBound] at hKD ⊢
     omega
   obtain ⟨hMcur, hMtmp, hcurJK, htmpJK, hbudget, hB2, hB1⟩ := henv
   have hregs : uctCursorReg ≤ uniformEmitSyntaxEnvelope N ∧
@@ -1583,7 +1583,7 @@ lemma uniformEmitLongValueEnvelope_le_uniformEmitSyntaxEnvelope (N : ℕ) :
   have hNle : N ≤ uniformEmitLongValueEnvelope N := uniform_emit_n_le_long_value_envelope N
   simp only [uniformEmitSyntaxEnvelope, uniformEmitLongValueEnvelope,
     uniformEmitTightEnvelope, uniformMNat, uniformStartNat, uniformSlackNat, uctCurJ,
-    writerAppendRawThreeBound, writerAppendRawStepBound, relocateControlGap] at hNle ⊢
+    writerAppendRawThreeBound, writerAppendRawStepBound] at hNle ⊢
   omega
 
 /-- The second decode started after the long-clause setup stays within the syntax envelope. -/

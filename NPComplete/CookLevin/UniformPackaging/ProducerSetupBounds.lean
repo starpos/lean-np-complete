@@ -179,7 +179,7 @@ lemma programBoundedIn_uniform_second_pass_startup_of_pre_startup
       simp [uniformStartE, ExprBoundedIn]
       have hstartB : uniformStartNat ≤ B := by
         have hMstart : uniformStartNat ≤ uniformMNat N := by
-          simp [uniformMNat, uniformStartNat, uniformSlackNat, relocateControlGap]
+          simp [uniformMNat, uniformStartNat, uniformSlackNat]
         have hMtoK : uniformMNat N ≤ K := by
           simp [K, uniformEmitTightEnvelope]
           omega
@@ -197,7 +197,7 @@ lemma programBoundedIn_uniform_second_pass_startup_of_pre_startup
     rw [h0r, uniformStartE_eval] at h
     simpa [σi, uctCurJ] using h
   have hstartI : WriterState σi (uniformMNat N) uctCurJ uniformStartNat [] :=
-    writerInit_mk _ _ _ _ h0i hcuri (by simp [uniformStartNat, relocateControlGap])
+    writerInit_mk _ _ _ _ h0i hcuri (by simp [uniformStartNat])
       (uniform_layout_start_lt_M N)
   have hnumI : σi uctFreshReg = (toThreeCNF φ).numVars := by
     have hr := hrew.2.2.2 uctFreshReg (by decide) (by decide) (by decide)
@@ -317,7 +317,7 @@ lemma uniform_producer_decoded_stats_bounds
     simp [K, N, bits, uniformEmitDispatchEnvelope, writerAppendRawSixBound,
       writerAppendRawThreeBound, writerAppendRawStepBound, uniformEmitSyntaxEnvelope,
       uniformEmitLongValueEnvelope, uniformEmitTightEnvelope, uniformMNat,
-      uniformStartNat, uniformSlackNat, relocateControlGap, uctCurJ] at h ⊢
+      uniformStartNat, uniformSlackNat, uctCurJ] at h ⊢
     ring_nf at h ⊢
     nlinarith
   exact ⟨by omega, by omega, by simpa [N, bits] using hpreFacts⟩
@@ -474,8 +474,7 @@ lemma programBoundedIn_uniform_producer_outer_loop
   let K := uniformEmitTightEnvelope N
   let B := uniformEmitDispatchEnvelope N
   have hK1 : 1 ≤ K := by
-    simp [K, uniformEmitTightEnvelope, uniformMNat, uniformStartNat, uniformSlackNat,
-      relocateControlGap]
+    simp [K, uniformEmitTightEnvelope, uniformMNat, uniformStartNat, uniformSlackNat]
   have hσ : StoreValuesLe K (uniformProducerResetStore φ) := by
     simpa [K, N] using uniformProducerResetStore_tight φ
   have hrel := uniformProducerResetStore_cnfEmitRel_reset φ

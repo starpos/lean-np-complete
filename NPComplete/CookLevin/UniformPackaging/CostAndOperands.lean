@@ -105,7 +105,7 @@ lemma uniformEmitDispatchPoly_eval (N : ℕ) :
   simp [uniformEmitDispatchPoly, uniformEmitDispatchEnvelope, writerAppendRawSixBound,
     writerAppendRawThreeBound, writerAppendRawStepBound, uniformEmitSyntaxEnvelope,
     uniformEmitLongValueEnvelope, uniformEmitTightEnvelope, uniformMNat, uniformStartNat,
-    uniformSlackNat, uctCurJ, relocateControlGap]
+    uniformSlackNat, uctCurJ]
   ring_nf
 
 def uniformSatToThreeCNFCostEnvelope (φ : CNF) : ℕ :=
