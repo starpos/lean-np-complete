@@ -68,11 +68,8 @@ lemma handoff_placement_satisfiable :
       M + ctlJmax + 1 < prefBase ∧ prefBase < outBase ∧
       M + emTblJ < tbl ∧ M + emRowJ < tbl ∧ M + emCurJ < tbl ∧
       outBase < tbl ∧ cur + 1 < M + emCurJ := by
-  have hc : ctlJmax = 7 := rfl
-  have h1 : emCurJ = 8 := rfl
-  have h2 : emRowJ = 12 := rfl
-  have h3 : emTblJ = 14 := rfl
-  exact ⟨100, 120, 130, 200, 1,
-    by omega, by omega, by omega, by omega, by omega, by omega, by omega⟩
+  refine ⟨100, 120, 130, 200, 1, ?_⟩
+  simp only [ctlJmax, emCurJ, emRowJ, emTblJ]
+  omega
 
 end NPComplete.CookLevin

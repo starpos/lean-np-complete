@@ -60,7 +60,7 @@ lemma programBoundedIn_generatorProgFull_valid_ctl_le (p time : Polynomial ℕ)
     which is the state the emitter starts from. -/
 lemma programBoundedIn_generatorProgFull_valid_ctl_state (M tbl : ℕ) (φ : CNF) (σ : Store)
     (hcore0 : σ 0 = M) (htable : ClauseTableAt σ tbl φ) (htbl : σ (M + emTblJ) = tbl)
-    (hrow : σ (M + rowCountReg) = φ.clauses.length) (hlo : ∀ j, j ≤ 12 → M + j < tbl) :
+    (hrow : σ (M + rowCountReg) = φ.clauses.length) (hlo : ∀ j, j ≤ emRowJ → M + j < tbl) :
     ∃ σ', σ' = (ctlAssign emCurJ (.const emitOutputStart)).eval σ ∧ σ' 0 = M ∧
       σ' (M + emCurJ) = emitOutputStart ∧ σ' (M + rowCountReg) = φ.clauses.length ∧
       σ' (M + emTblJ) = tbl ∧ ClauseTableAt σ' tbl φ := by
@@ -76,7 +76,7 @@ lemma programBoundedIn_generatorProgFull_valid_ctl_state (M tbl : ℕ) (φ : CNF
       (by rw [hcore0]; norm_num [emCurJ, emTblJ])]
     exact htbl
   · exact ctlAssign_preserves_clauseTableAt M emCurJ tbl φ σ hcore0
-      (hlo emCurJ (by norm_num [emCurJ])) htable
+      (hlo emCurJ (by norm_num [emCurJ, emRowJ])) htable
 
 /-- The encoded tableau CNF fits below the setup offset `M`. -/
 lemma programBoundedIn_generatorProgFull_valid_encode_le_setupM (p time : Polynomial ℕ)
@@ -149,9 +149,8 @@ lemma programBoundedIn_generatorProgFull_valid (p time : Polynomial ℕ)
   have hrow : σ (M + rowCountReg) = φ.clauses.length := by
     simpa [σ, M, φ, N] using
       generatorProgFromBits_row_count p time d allowedIdx outIdx bits
-  have hlo_of : ∀ j, j ≤ 12 → M + j < tbl := fun j hj => by
-    simpa [M, tbl] using
-      generator_em_reg_lt_table p time d allowedIdx outIdx N j (by simpa [emRowJ] using hj)
+  have hlo_of : ∀ j, j ≤ emRowJ → M + j < tbl := fun j hj => by
+    simpa [M, tbl] using generator_em_reg_lt_table p time d allowedIdx outIdx N j hj
   obtain ⟨σ', hσ', hM', hcur', hrow', htbl', htable'⟩ :=
     programBoundedIn_generatorProgFull_valid_ctl_state M tbl φ σ hcore0
       (by simpa [σ, tbl, φ, pref, M, N] using hpre.1) (by simpa [σ, tbl, M, N] using hpre.2)
@@ -187,11 +186,11 @@ lemma programBoundedIn_generatorProgFull_valid (p time : Polynomial ℕ)
       hM' hcur' (by norm_num [emitOutputStart])
       hrow' htbl' htable'.1 htable'.2.1 htable'.2.2
       hsepCnt hsepFull hsepTmpAll hsepCntAll hsepPtrAll hsepRowAll
-      (hlo_of emCurJ (by norm_num [emCurJ]))
-      (hlo_of emTmpJ (by norm_num [emTmpJ]))
-      (hlo_of emCntJ (by norm_num [emCntJ]))
-      (hlo_of emPtrJ (by norm_num [emPtrJ]))
-      (hlo_of emRowJ (by norm_num [emRowJ]))
+      (hlo_of emCurJ (by norm_num [emCurJ, emRowJ]))
+      (hlo_of emTmpJ (by norm_num [emTmpJ, emRowJ]))
+      (hlo_of emCntJ (by norm_num [emCntJ, emRowJ]))
+      (hlo_of emPtrJ (by norm_num [emPtrJ, emRowJ]))
+      (hlo_of emRowJ le_rfl)
       hbaseJ htmpJ hcntJ hptrJ hrowJ hrowCntJ htblJ hσ0B hσ1B hσ2B hσ3B hσ4B hσ5B hσ6B
       (hsepCnt.trans hσ5B)
       (programBoundedIn_generatorProgFull_valid_table_width p time d pref allowedIdx outIdx N φ rfl)
