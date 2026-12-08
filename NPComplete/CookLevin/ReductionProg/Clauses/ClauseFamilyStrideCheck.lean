@@ -158,14 +158,16 @@ lemma param_cells_above_emitter :
 lemma init_param_cells_agree :
     initWReg = persistWReg ∧ initTReg = persistTReg ∧
       initWReg = uniquenessWReg ∧ initTReg = uniquenessTReg ∧
-      initFreeLenReg = 17 ∧ initPrefLenReg = 18 ∧ initPrefBaseReg = 19 :=
-  ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+      initFreeLenReg ≠ initPrefLenReg ∧ initFreeLenReg < initPrefBaseReg ∧
+      initPrefLenReg < initPrefBaseReg :=
+  ⟨rfl, rfl, rfl, rfl, by decide, by decide, by decide⟩
 
 lemma persist_param_placement_of_init (Jmax wReg tReg fReg plReg pbReg : ℕ)
     (h : InitParamPlacement Jmax wReg tReg fReg plReg pbReg) :
     PersistParamPlacement Jmax wReg tReg := by
   have htf := h.t_f
-  have hfp := h.f_pl
+  have htp := h.t_pl
+  have hfb := h.f_pb
   have hpb := h.pl_pb
   have hle := h.pb_le
   exact persist_param_placement_of_ordered_wt Jmax wReg tReg h.ctl_le h.w_min h.w_t
@@ -178,12 +180,11 @@ lemma uniqueness_param_placement_of_init (Jmax wReg tReg fReg plReg pbReg : ℕ)
     (persist_param_placement_of_init Jmax wReg tReg fReg plReg pbReg h)
 
 lemma init_param_placement_of_persist (Jmax : ℕ)
-    (h : PersistParamPlacement Jmax initWReg initTReg)
+    (_h : PersistParamPlacement Jmax initWReg initTReg)
     (hpb : initPrefBaseReg ≤ Jmax) :
     InitParamPlacement Jmax initWReg initTReg initFreeLenReg initPrefLenReg
-      initPrefBaseReg := by
-  refine ⟨h.ctl_le, h.w_min, ?_, ?_, ?_, ?_, hpb⟩ <;>
-    simp [initWReg, initTReg, initFreeLenReg, initPrefLenReg, initPrefBaseReg]
+      initPrefBaseReg :=
+  init_param_fixed_placement_of_le Jmax hpb
 
 lemma init_param_placement_of_uniqueness (Jmax : ℕ)
     (h : UniquenessParamPlacement Jmax initWReg initTReg)
@@ -195,7 +196,8 @@ lemma init_param_placement_of_uniqueness (Jmax : ℕ)
 
 lemma init_param_cells_above_emitter :
     emTblJ < initWReg ∧ initWReg < initTReg ∧ initTReg < initFreeLenReg ∧
-      initFreeLenReg < initPrefLenReg ∧ initPrefLenReg < initPrefBaseReg := by
+      initTReg < initPrefLenReg ∧ initFreeLenReg < initPrefBaseReg ∧
+      initPrefLenReg < initPrefBaseReg := by
   simp [emTblJ, initWReg, initTReg, initFreeLenReg, initPrefLenReg, initPrefBaseReg]
 
 /-! ## Transition-family parameter placement and contracts -/
@@ -388,9 +390,8 @@ lemma init_writer_param_concrete_rows (d : TableauDescriptor) (allowedIdx : List
       (descBoundedPrefixInitClauses
         (denseLayout (d.numStates + 1) 2 (d.numLetters + 1)) d [0] 1 allowedIdx 2 3) := by
   have hplace : InitParamPlacement 30 initWReg initTReg initFreeLenReg initPrefLenReg
-      initPrefBaseReg := by
-    refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;>
-      simp [initWReg, initTReg, initFreeLenReg, initPrefLenReg, initPrefBaseReg, ctlJmax]
+      initPrefBaseReg :=
+    init_param_fixed_placement_of_le 30 (by simp [initPrefBaseReg])
   exact init_writer_param_nonvacuous 0 30 2 3 21 1 1 initWReg initTReg
     initFreeLenReg initPrefLenReg initPrefBaseReg d [0] allowedIdx initParamCheckStore 40
     hplace (by simp) (by simp [initPrefBaseReg]) (by simp) init_param_check_frozen
@@ -441,9 +442,8 @@ lemma initFamilyProgParam_serves_distinct_parameters
           initPrefBaseReg 4 5 2 2 25 [0, 1])
         (descBoundedPrefixInitClauses (denseLayout n 4 m) d [0, 1] 2 allowedIdx 4 5) := by
   have hplace : InitParamPlacement 30 initWReg initTReg initFreeLenReg initPrefLenReg
-      initPrefBaseReg := by
-    refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;>
-      simp [initWReg, initTReg, initFreeLenReg, initPrefLenReg, initPrefBaseReg, ctlJmax]
+      initPrefBaseReg :=
+    init_param_fixed_placement_of_le 30 (by simp [initPrefBaseReg])
   exact initFamilyProgParam_serves_any_parameters 0 30 n m d allowedIdx initWReg initTReg
     initFreeLenReg initPrefLenReg initPrefBaseReg hplace
     2 3 1 1 21 4 5 2 2 25 [0] [0, 1]
@@ -707,17 +707,19 @@ two groups may agree on shared cells while assigning different values to a cell
 named by only one of them.
 
 The allocation below makes the global separation explicit.  The control
-block, emitter registers, and the window and time cells are strictly ordered,
-and the three transition-table base cells are distinct and lie between the
-last init cell and the accept cell. -/
+block, emitter registers, and the window and time cells are strictly ordered;
+the two init length cells lie above the time cell, are distinct, and lie below
+the init base cell; and the three transition-table base cells are distinct and
+lie between the init base cell and the accept cell. -/
 
 /-- The generator's control region: the writers' control block, the emitter's
-registers, the window and time cells, the init cells, then the transition base
-cells (pairwise distinct) and the accept cell above all of them. -/
+registers, the window and time cells, the init cells (the base cell on top),
+then the transition base cells (pairwise distinct) and the accept cell above all of them. -/
 lemma param_cell_map_is_disjoint :
     ctlJmax < emCurJ ∧ emTblJ < persistWReg ∧ persistWReg < persistTReg ∧
-      persistTReg < initFreeLenReg ∧ initFreeLenReg < initPrefLenReg ∧
-      initPrefLenReg < initPrefBaseReg ∧
+      (persistTReg < initFreeLenReg ∧ persistTReg < initPrefLenReg) ∧
+      initFreeLenReg ≠ initPrefLenReg ∧
+      (initFreeLenReg < initPrefBaseReg ∧ initPrefLenReg < initPrefBaseReg) ∧
       (initPrefBaseReg < transKindBaseReg ∧ initPrefBaseReg < transArg1BaseReg ∧
         initPrefBaseReg < transArg2BaseReg) ∧
       (transKindBaseReg ≠ transArg1BaseReg ∧ transKindBaseReg ≠ transArg2BaseReg ∧

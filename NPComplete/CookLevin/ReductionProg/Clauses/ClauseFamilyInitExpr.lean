@@ -237,7 +237,9 @@ structure InitParamPlacement
   w_min : 15 ≤ wReg
   w_t : wReg < tReg
   t_f : tReg < fReg
-  f_pl : fReg < plReg
+  t_pl : tReg < plReg
+  f_ne_pl : fReg ≠ plReg
+  f_pb : fReg < pbReg
   pl_pb : plReg < pbReg
   pb_le : pbReg ≤ Jmax
 
@@ -248,12 +250,18 @@ def initPrefLenReg : ℕ := 18
 def initPrefBaseReg : ℕ := 19
 def initParamJmax : ℕ := 19
 
+lemma init_param_fixed_placement_of_le (Jmax : ℕ)
+    (hJ : initPrefBaseReg ≤ Jmax) :
+    InitParamPlacement Jmax initWReg initTReg initFreeLenReg
+      initPrefLenReg initPrefBaseReg := by
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, hJ⟩ <;>
+    simp only [initWReg, initTReg, initFreeLenReg, initPrefLenReg,
+      initPrefBaseReg, ctlJmax] at hJ ⊢ <;> omega
+
 lemma init_param_fixed_placement :
     InitParamPlacement initParamJmax initWReg initTReg initFreeLenReg
-      initPrefLenReg initPrefBaseReg := by
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;>
-    simp [initParamJmax, initWReg, initTReg, initFreeLenReg, initPrefLenReg,
-      initPrefBaseReg, ctlJmax]
+      initPrefLenReg initPrefBaseReg :=
+  init_param_fixed_placement_of_le _ (by simp [initParamJmax, initPrefBaseReg])
 
 lemma init_param_placement_satisfiable :
     ∃ Jmax wReg tReg fReg plReg pbReg,
@@ -268,9 +276,7 @@ lemma init_param_full_placement_satisfiable :
         M + initPrefBaseReg + 1 < prefBase ∧
         prefBase + prefIdx.length ≤ M + Jmax := by
   refine ⟨0, 22, 21, [0], ?_, ?_, ?_⟩
-  · refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;>
-      simp [initWReg, initTReg, initFreeLenReg, initPrefLenReg, initPrefBaseReg,
-        ctlJmax]
+  · exact init_param_fixed_placement_of_le _ (by simp [initPrefBaseReg])
   · simp [initPrefBaseReg]
   · simp
 
@@ -302,7 +308,8 @@ lemma init_param_pins0_ok
   have hw := hplace.w_min
   have hwt := hplace.w_t
   have htf := hplace.t_f
-  have hfp := hplace.f_pl
+  have htp := hplace.t_pl
+  have hfb := hplace.f_pb
   have hpb := hplace.pl_pb
   have hle := hplace.pb_le
   simp only [initParamPins0, List.mem_cons, List.not_mem_nil, or_false] at hq

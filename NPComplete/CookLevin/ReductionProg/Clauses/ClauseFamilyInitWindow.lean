@@ -253,7 +253,8 @@ lemma init_prefix_leaf_writer_param
     have := hplace.w_min
     have := hplace.w_t
     have := hplace.t_f
-    have := hplace.f_pl
+    have := hplace.t_pl
+    have := hplace.f_pb
     have := hplace.pl_pb
     unfold ctlJmax
     omega
@@ -261,7 +262,8 @@ lemma init_prefix_leaf_writer_param
     have := hplace.w_min
     have := hplace.w_t
     have := hplace.t_f
-    have := hplace.f_pl
+    have := hplace.t_pl
+    have := hplace.f_pb
     have := hplace.pl_pb
     unfold tmpJ
     omega
@@ -337,7 +339,8 @@ lemma init_window_leaf_writer_param
     have := hplace.w_min
     have := hplace.w_t
     have := hplace.t_f
-    have := hplace.f_pl
+    have := hplace.t_pl
+    have := hplace.f_pb
     have := hplace.pl_pb
     unfold ctlJmax
     omega
@@ -433,7 +436,8 @@ lemma init_window_loop_writer_param
     have := hplace.w_min
     have := hplace.w_t
     have := hplace.t_f
-    have := hplace.f_pl
+    have := hplace.t_pl
+    have := hplace.f_pb
     have := hplace.pl_pb
     unfold ctlJmax
     omega

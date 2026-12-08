@@ -723,12 +723,8 @@ lemma init_stage_io_param (M Jmax W T freeLen prefLen prefBase kindBase
     have hp : initPrefBaseReg = 19 := rfl
     omega
   have hplace : InitParamPlacement Jp initWReg initTReg initFreeLenReg
-      initPrefLenReg initPrefBaseReg := by
-    exact ⟨by have := hJp19; simp [ctlJmax, initPrefBaseReg] at *; omega,
-      by simp [initWReg], by simp [initWReg, initTReg],
-      by simp [initTReg, initFreeLenReg],
-      by simp [initFreeLenReg, initPrefLenReg],
-      by simp [initPrefLenReg, initPrefBaseReg], hJp19⟩
+      initPrefLenReg initPrefBaseReg :=
+    init_param_fixed_placement_of_le Jp hJp19
   have hraw := initFamilyProgParam_writer_param M Jp (d.numStates + 1) W
     (d.numLetters + 1) T prefBase prefLen freeLen d prefIdx allowedIdx
     initWReg initTReg initFreeLenReg initPrefLenReg initPrefBaseReg

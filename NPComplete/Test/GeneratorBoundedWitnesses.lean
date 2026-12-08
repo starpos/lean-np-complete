@@ -136,6 +136,9 @@ open NPComplete.BoundedWhile
 
 /-! ## Verification: non-vacuity and content extraction -/
 
+local macro "norm_num_roles" : tactic =>
+  `(tactic| norm_num [initWReg, initTReg, initFreeLenReg, initPrefLenReg, initPrefBaseReg])
+
 /-- Non-vacuity witness: `clauseWriterBounded_initFamilyProgParam`'s
 hypotheses hold simultaneously at concrete values.  `allowedIdx = [0]` makes
 the window's widest branch (`atLeastOne`) width `6`, matching the leaf
@@ -152,48 +155,56 @@ example :
       d.blankIdx ≤ K ∧ (∀ v ∈ allowedIdx, v ≤ K) ∧
       allowedIdx.length + 1 ≤ K ∧ (∀ v ∈ prefIdx, v ≤ K) ∧
       W ≤ K ∧ freeLen ≤ K ∧ d.startState ≤ K := by
-  refine ⟨(0:ℕ), (24:ℕ), (2:ℕ), (30:ℕ), (30:ℕ), (0:ℕ), (1:ℕ), (0:ℕ), (0:ℕ), (15:ℕ), (16:ℕ),
-    (17:ℕ), (18:ℕ), (19:ℕ), (⟨1, 0, 1, 0, 0, 0, []⟩ : TableauDescriptor),
-    ([0] : List ℕ), ([0] : List ℕ), (1:ℕ), (1:ℕ), (21:ℕ), ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩,
+  refine ⟨(0:ℕ), (24:ℕ), (2:ℕ), (30:ℕ), (30:ℕ), (0:ℕ), (1:ℕ), (0:ℕ), (0:ℕ), initWReg, initTReg,
+    initFreeLenReg, initPrefLenReg, initPrefBaseReg,
+    (⟨1, 0, 1, 0, 0, 0, []⟩ : TableauDescriptor),
+    ([0] : List ℕ), ([0] : List ℕ), (1:ℕ), (1:ℕ), (21:ℕ),
+    ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩,
     ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   all_goals first
     | (unfold ctlJmax; norm_num)
     | (unfold InitEnv; norm_num)
     | (intro v hv; simp at hv; omega)
-    | norm_num
+    | norm_num_roles
 
 /-- Content-extraction witness: at concrete `M`, `wp`, and a store satisfying
 all hypotheses, `clauseWriterBounded_initFamilyProgParam` actually yields a
 `ProgramBoundedIn` fact — not merely a proof from vacuous premises. -/
 example : ProgramBoundedIn 300
-    (fun r => if r = 1 then (25 : ℕ) else if r = 15 then 1 else if r = 16 then 0
-      else if r = 17 then 1 else if r = 18 then 1 else if r = 19 then 21
+    (fun r => if r = 1 then (25 : ℕ) else if r = initWReg then 1 else if r = initTReg then 0
+      else if r = initFreeLenReg then 1 else if r = initPrefLenReg then 1
+      else if r = initPrefBaseReg then 21
       else if r = 20 then 1 else if r = 21 then 0 else 0)
     (initFamilyProgParam 0 1 (⟨1, 0, 1, 0, 0, 0, []⟩ : TableauDescriptor) [0]
-      15 16 17 18 19) := by
-  have hplace : InitParamPlacement 24 15 16 17 18 19 :=
-    ⟨by unfold ctlJmax; norm_num, by norm_num, by norm_num, by norm_num, by norm_num, by norm_num,
-      by norm_num⟩
-  have hfam := clauseWriterBounded_initFamilyProgParam 0 24 25 300 300 0 1 1 0 15 16 17 18 19
-    (⟨1, 0, 1, 0, 0, 0, []⟩ : TableauDescriptor) [0] [0] 1 1 21 hplace (by norm_num)
-    (by norm_num) (by norm_num) (by norm_num) (by norm_num) (by norm_num) (by norm_num)
-    (by norm_num) (by norm_num)
-    (by unfold InitEnv; norm_num) (by unfold InitEnv; norm_num) (by norm_num) (by norm_num)
-    (by norm_num) (by norm_num) (by norm_num) (by norm_num) (by norm_num)
-    (by norm_num) (by intro v hv; simp at hv; omega) (by norm_num)
-    (by intro v hv; simp at hv; omega) (by norm_num) (by norm_num) (by norm_num)
-  refine (hfam _ 25 ?_ (by norm_num) (by simp only [wpJ]; norm_num) (by norm_num) (by norm_num)
+      initWReg initTReg initFreeLenReg initPrefLenReg initPrefBaseReg) := by
+  have hplace : InitParamPlacement 24 initWReg initTReg initFreeLenReg initPrefLenReg
+      initPrefBaseReg :=
+    init_param_fixed_placement_of_le 24 (by norm_num [initPrefBaseReg])
+  have hfam := clauseWriterBounded_initFamilyProgParam 0 24 25 300 300 0 1 1 0 initWReg initTReg
+    initFreeLenReg initPrefLenReg initPrefBaseReg
+    (⟨1, 0, 1, 0, 0, 0, []⟩ : TableauDescriptor) [0] [0] 1 1 21 hplace
+    (by norm_num_roles) (by norm_num_roles) (by norm_num_roles) (by norm_num_roles)
+    (by norm_num_roles) (by norm_num_roles) (by norm_num_roles) (by norm_num_roles)
+    (by norm_num_roles)
+    (by unfold InitEnv; norm_num_roles) (by unfold InitEnv; norm_num_roles)
+    (by norm_num_roles) (by norm_num_roles) (by norm_num_roles) (by norm_num_roles)
+    (by norm_num_roles) (by norm_num_roles) (by norm_num_roles)
+    (by norm_num_roles) (by intro v hv; simp at hv; omega) (by norm_num_roles)
+    (by intro v hv; simp at hv; omega) (by norm_num_roles) (by norm_num_roles)
+    (by norm_num_roles)
+  refine (hfam _ 25 ?_ (by norm_num_roles) (by simp only [wpJ]; norm_num) (by norm_num_roles)
+    (by norm_num_roles)
     ?_ ?_).1
   · unfold InitParamFrozen PinsAndWord PinsHold WordAt initParamPins0
     refine ⟨?_, ?_, ?_⟩
     · intro p hp
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hp
-      rcases hp with rfl | rfl | rfl | rfl | rfl <;> norm_num
-    · norm_num
+      rcases hp with rfl | rfl | rfl | rfl | rfl <;> norm_num_roles
+    · norm_num_roles
     · intro k hk
       simp only [List.length_cons, List.length_nil] at hk
       interval_cases k
-      norm_num
+      norm_num_roles
   · intro i; simp only; split_ifs <;> omega
   · intro j hj2 hj24; simp only; split_ifs <;> omega
 

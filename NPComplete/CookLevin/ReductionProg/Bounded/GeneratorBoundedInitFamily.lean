@@ -340,7 +340,7 @@ lemma clauseWriterBounded_init_window_prefix_branch
   have hw1 : ClauseWriter (ctlAssign tmpJ (initPrefixSymbolEParam tReg plReg pbReg blank))
       M Jmax wpJ Frozen [] := by
     have hw1 := hplace.w_min; have hw2 := hplace.w_t; have hw3 := hplace.t_f
-    have hw4 := hplace.f_pl; have hw5 := hplace.pl_pb
+    have hw4 := hplace.t_pl; have hw6 := hplace.f_pb; have hw5 := hplace.pl_pb
     exact clauseWriter_ctlAssign_scratch M Jmax tmpJ
       (initPrefixSymbolEParam tReg plReg pbReg blank)
       (initParamPins1 wReg tReg fReg plReg pbReg W T freeLen prefLen prefBase p)
@@ -384,7 +384,7 @@ lemma clauseWriterBounded_initWindowLeafProgParam
       τ (M + lvJ0) ≤ K ∧ τ (M + pbReg) ≤ K := by
     intro τ hF h0 ht
     have hw1 := hplace.w_min; have hw2 := hplace.w_t; have hw3 := hplace.t_f
-    have hw4 := hplace.f_pl; have hw5 := hplace.pl_pb
+    have hw4 := hplace.t_pl; have hw6 := hplace.f_pb; have hw5 := hplace.pl_pb
     have gw : τ (M + wReg) ≤ K := ht wReg (by omega) (by omega)
     have gt : τ (M + tReg) ≤ K := ht tReg (by omega) (by omega)
     have gf : τ (M + fReg) ≤ K := ht fReg (by omega) (by omega)
@@ -455,7 +455,7 @@ lemma clauseWriterBounded_initWindowProgParam
       (PinsAndWord M (initParamPins0 wReg tReg fReg plReg pbReg W T freeLen prefLen prefBase)
         prefBase prefIdx) := by
   have hw1 := hplace.w_min; have hw2 := hplace.w_t; have hw3 := hplace.t_f
-  have hw4 := hplace.f_pl; have hw5 := hplace.pl_pb
+  have hw4 := hplace.t_pl; have hw6 := hplace.f_pb; have hw5 := hplace.pl_pb
   have hctlbase : M + ctlJmax < prefBase := by unfold ctlJmax; omega
   have hlvJ0le : lvJ0 ≤ 24 := by unfold lvJ0; omega
   unfold initWindowProgParam
@@ -552,7 +552,7 @@ lemma clauseWriterBounded_initTailProgParam
     (prefIdx : List ℕ)
     (hplace : InitParamPlacement Jmax wReg tReg fReg plReg pbReg) (hJ : 24 ≤ Jmax)
     (hlen : prefLen = prefIdx.length)
-    (hwR2 : wReg ≤ 23) (htR2 : tReg ≤ 23) (hplR2 : plReg ≤ 23)
+    (hwR2 : wReg ≤ 23) (htR2 : tReg ≤ 23) (hpbR2 : pbReg ≤ 23)
     (hbase : M + pbReg + 1 < prefBase) (hfit : prefBase + prefIdx.length ≤ M + Jmax)
     (henvB : InitEnv K B n m) (henvS : InitEnv K S n m) (hn : n ≤ B) (hm : m ≤ B)
     (hMB : M + 24 ≤ B) (hSB : S ≤ B) (hKB : K + 1 ≤ B) (hKS : K ≤ S)
@@ -562,7 +562,7 @@ lemma clauseWriterBounded_initTailProgParam
       (PinsAndWord M (initParamPins0 wReg tReg fReg plReg pbReg W T freeLen prefLen prefBase)
         prefBase prefIdx) := by
   have hw1 := hplace.w_min; have hw2 := hplace.w_t; have hw3 := hplace.t_f
-  have hw4 := hplace.f_pl; have hw5 := hplace.pl_pb
+  have hw4 := hplace.t_pl; have hw6 := hplace.f_pb; have hw5 := hplace.pl_pb
   have hctlbase : M + ctlJmax < prefBase := by unfold ctlJmax; omega
   have hlvJ0le : lvJ0 ≤ 24 := by unfold lvJ0; omega
   unfold initTailProgParam
@@ -609,7 +609,7 @@ lemma clauseWriterBounded_initTailProgParam
       (by unfold lvJ0; omega) hlvJ0le hJ hMB hSB hKB hKS hfreeK
       (by simp [implyPosLits]; omega)
       (litsBounded_init_tail K S B M n m wReg tReg plReg blank (by omega) hwR2 (by omega) htR2
-        (by omega) hplR2 hMB henvB henvS hn hm hblank))
+        (by omega) (by omega) hMB henvB henvS hn hm hblank))
     (fun τ hF h0 => by
       have h1 : ((ctlAssign lvJ0 (.const 0)).eval τ) 0 = M := by
         unfold ctlAssign; rw [eval_assignInd]; simp only [Expr.eval, ctlAddr, h0]
@@ -718,7 +718,7 @@ lemma clauseWriterBounded_initFamilyProgParam
       M Jmax wpJ K S B (4 + (4 + (W * (2 + 2 * (allowedIdx.length + 1)) + freeLen * 6)))
       (InitParamFrozen M wReg tReg fReg plReg pbReg W T freeLen prefLen prefBase prefIdx) := by
   have hw1 := hplace.w_min; have hw2 := hplace.w_t; have hw3 := hplace.t_f
-  have hw4 := hplace.f_pl; have hw5 := hplace.pl_pb
+  have hw4 := hplace.t_pl; have hw6 := hplace.f_pb; have hw5 := hplace.pl_pb
   have hwindow := clauseWriterBounded_initWindowProgParam M Jmax K S B n W m T d.blankIdx prefBase
     prefLen freeLen wReg tReg fReg plReg pbReg prefIdx allowedIdx hplace hlen hwR2 hbase hfit
     hMB hKS (by omega) hWK
@@ -727,7 +727,7 @@ lemma clauseWriterBounded_initFamilyProgParam
       hfR2 hplR2 hpbR2 hbase henvB henvS hn hm hMB hSB hKB hKS hblank hallowed hlenK
       hprefAllowed)
   have htail := clauseWriterBounded_initTailProgParam M Jmax K S B n W m T d.blankIdx prefBase
-    prefLen freeLen wReg tReg fReg plReg pbReg prefIdx hplace hJ hlen hwR2 htR2 hplR2 hbase hfit
+    prefLen freeLen wReg tReg fReg plReg pbReg prefIdx hplace hJ hlen hwR2 htR2 hpbR2 hbase hfit
     henvB henvS hn hm hMB hSB hKB hKS hblank hfreeK h2S
   unfold initFamilyProgParam InitParamFrozen
   refine clauseWriterBounded_seq _ _ M Jmax wpJ K S B 4
