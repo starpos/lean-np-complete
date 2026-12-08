@@ -54,6 +54,8 @@ def emPtrJ : ℕ := 11
 def emRowJ : ℕ := 12
 def emTblJ : ℕ := 14
 
+lemma ctlJmax_lt_emCurJ : ctlJmax < emCurJ := by unfold ctlJmax emCurJ; omega
+
 /-! ## The two halves' placements do not collide
 
 The emitter's registers have to sit above the writer's control block, its table

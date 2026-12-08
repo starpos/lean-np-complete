@@ -41,14 +41,16 @@ separations — can be discharged at once, so the resulting `ClauseWriter` is a
 real (non-vacuous) obligation on a real program. -/
 lemma descTransClauses_writer_nonvacuous (W T : ℕ) :
     ∃ prog : Program, ClauseWriter prog 0
-      (transJM 0 8 (transCheckDesc.table.map transKind) 8
-        (transCheckDesc.table.map transArg1) 8 (transCheckDesc.table.map transArg2))
+      (transJM 0 (ctlJmax + 1) (transCheckDesc.table.map transKind) (ctlJmax + 1)
+        (transCheckDesc.table.map transArg1) (ctlJmax + 1)
+        (transCheckDesc.table.map transArg2))
       wpJ
-      (TransFrozen 0 ctlPins0 8 (transCheckDesc.table.map transKind) 8
-        (transCheckDesc.table.map transArg1) 8 (transCheckDesc.table.map transArg2))
+      (TransFrozen 0 ctlPins0 (ctlJmax + 1) (transCheckDesc.table.map transKind) (ctlJmax + 1)
+        (transCheckDesc.table.map transArg1) (ctlJmax + 1)
+        (transCheckDesc.table.map transArg2))
       (descTransClauses (denseLayout 1 W 1) transCheckDesc W T) :=
-  ⟨_, transFamilyProg_writer 0 1 W 1 T 8 8 8 transCheckDesc rfl rfl
-    (by unfold ctlJmax; omega) (by unfold ctlJmax; omega) (by unfold ctlJmax; omega)⟩
+  ⟨_, transFamilyProg_writer 0 1 W 1 T (ctlJmax + 1) (ctlJmax + 1) (ctlJmax + 1) transCheckDesc
+    rfl rfl (by omega) (by omega) (by omega)⟩
 
 /-- The generalized writer works when both layout strides exceed their loop counts. -/
 lemma trans_writer_gen_at_target_stride (M W T kindBase arg1Base arg2Base : ℕ)

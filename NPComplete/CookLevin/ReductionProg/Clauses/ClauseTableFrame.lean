@@ -72,20 +72,17 @@ lemma symbolAtE_frame (base blank len bound wpAddr : ℕ) (pE qE : Expr) (σ σ'
     cell is inside the control block, and the word is above it. -/
 lemma word_ne_ctl (M base k : ℕ) (hctl : M + ctlJmax < base) :
     base + k ≠ M + wpJ ∧ base - 1 ≠ M + wpJ := by
-  have hw : wpJ = 1 := rfl
-  have hmax : ctlJmax = 7 := rfl
+  have hw := wpJ_lt_ctlJmax
   exact ⟨by omega, by omega⟩
 
 lemma word_disjoint_ctl (M base addr k : ℕ)
     (hctl : M + ctlJmax < base) (haddr : addr < M + ctlJmax) :
     base + k ≠ addr := by
-  have hmax : ctlJmax = 7 := rfl
   omega
 
 lemma word_len_disjoint_ctl (M base addr : ℕ)
     (hctl : M + ctlJmax < base) (haddr : addr < M + ctlJmax) :
     base - 1 ≠ addr := by
-  have hmax : ctlJmax = 7 := rfl
   omega
 
 /-! ## Staged data belongs in `Frozen`
@@ -308,7 +305,7 @@ lemma pinsAndWords3_preserve_below (M Jmax : ℕ) (pins : List (ℕ × ℕ))
     (hagree : ∀ r, r < wp → r ≠ M + wpJ → σ' r = σ r) :
     PinsAndWords3 M pins basek xsk base1 xs1 base2 xs2 σ' := by
   have hw : wpJ = 1 := rfl
-  have hc : ctlJmax = 7 := rfl
+  have hc := wpJ_lt_ctlJmax
   refine pinsAndWords3_of_agree_ne M pins basek xsk base1 xs1 base2 xs2 σ σ' wp (M + wpJ) hF
     hwk.1 hwk.2 hw1w.1 hw1w.2 hw2w.1 hw2w.2
     (word_len_disjoint_ctl M basek (M + wpJ) hbasek (by omega))
@@ -331,7 +328,7 @@ lemma pinsAndWords3_writeReg_loop (M : ℕ) (pins : List (ℕ × ℕ))
     (hbasek : M + ctlJmax < basek) (hbase1 : M + ctlJmax < base1)
     (hbase2 : M + ctlJmax < base2) :
     PinsAndWords3 M pins basek xsk base1 xs1 base2 xs2 (writeReg τ (M + iJ) v) := by
-  have hc : ctlJmax = 7 := rfl
+  have hc := lvJ3_lt_ctlJmax
   have h3 : lvJ3 = 5 := rfl
   have haddr : M + iJ < M + ctlJmax := by omega
   refine pinsAndWords3_writeReg M pins basek xsk base1 xs1 base2 xs2 (M + iJ) v τ h hpin

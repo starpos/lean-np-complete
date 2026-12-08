@@ -87,7 +87,7 @@ lemma trans_col_e_frame (M base len bound m : ℕ) (σ σ' : Store)
       = (wordReadE base 0 len (transIdxE m)).eval σ := by
   obtain ⟨hb1, hb2⟩ := hw
   have hw1 : wpJ = 1 := rfl
-  have hc1 : ctlJmax = 7 := rfl
+  have hmax := wpJ_lt_ctlJmax
   have hctl' : ∀ j, 1 ≤ j → j ≤ ctlJmax → j ≠ wpJ → σ' (M + j) = σ (M + j) :=
     fun j hj1 hj2 hj3 => hagree (M + j) (by omega) (by omega)
   refine wordReadE_frame base 0 len bound (M + wpJ) (transIdxE m) σ σ' ⟨hb1, hb2⟩

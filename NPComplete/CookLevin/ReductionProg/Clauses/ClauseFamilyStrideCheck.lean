@@ -146,8 +146,7 @@ lemma persist_param_placement_of_ordered_wt (Jmax wReg tReg : ℕ)
 the writers share, and the seven registers the emitter reads. -/
 lemma param_cells_above_emitter :
     ctlJmax < emCurJ ∧ emTblJ < persistWReg ∧ persistWReg < persistTReg := by
-  have h1 : ctlJmax = 7 := rfl
-  have h2 : emCurJ = 8 := rfl
+  have h1 := ctlJmax_lt_emCurJ
   have h3 : emTblJ = 14 := rfl
   have h4 : persistWReg = 15 := rfl
   have h5 : persistTReg = 16 := rfl

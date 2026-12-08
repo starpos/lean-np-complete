@@ -31,11 +31,12 @@ def acceptCheckDesc : TableauDescriptor where
   trueIdx := 0
   table := [NatTrans.halt]
 
-/-- A store holding the one-symbol output word at base 8, with its length in the
-cell below.  Everything else is zero, which is what the word's own entry is. -/
-def acceptCheckStore : Store := fun r => if r = 7 then 1 else 0
+/-- A store holding the one-symbol output word just above the control block, with
+its length in the cell below.  Everything else is zero, which is what the word's
+own entry is. -/
+def acceptCheckStore : Store := fun r => if r = ctlJmax then 1 else 0
 
-lemma acceptCheckStore_word : WordAt acceptCheckStore 8 [0] := by
+lemma acceptCheckStore_word : WordAt acceptCheckStore (ctlJmax + 1) [0] := by
   refine ⟨by norm_num [acceptCheckStore], fun k hk => ?_⟩
   have hk0 : k = 0 := by simpa using hk
   subst hk0
@@ -44,22 +45,23 @@ lemma acceptCheckStore_word : WordAt acceptCheckStore 8 [0] := by
 /-- The accept family's `Frozen` is satisfiable, so the writer states a real
 obligation rather than one no store can trigger. -/
 lemma accept_frozen_satisfiable :
-    ∃ τ : Store, PinsAndWord 0 ctlPins0 8 [0] τ :=
+    ∃ τ : Store, PinsAndWord 0 ctlPins0 (ctlJmax + 1) [0] τ :=
   ⟨acceptCheckStore, fun _ hp => absurd hp (List.not_mem_nil), acceptCheckStore_word⟩
 
 /-- `acceptFamilyProg_writer` applied at concrete values: every hypothesis it asks
 for can be discharged at once. -/
 lemma descAcceptClauses_writer_nonvacuous (n W m T : ℕ) :
-    ∃ prog : Program, ClauseWriter prog 0 9 wpJ (PinsAndWord 0 ctlPins0 8 [0])
+    ∃ prog : Program, ClauseWriter prog 0 (ctlJmax + 2) wpJ
+      (PinsAndWord 0 ctlPins0 (ctlJmax + 1) [0])
       (descAcceptClauses (denseLayout n W m) acceptCheckDesc [0] W T) :=
-  ⟨_, acceptFamilyProg_writer 0 9 n W m T 8 acceptCheckDesc [0]
-    (by unfold ctlJmax; omega) (by unfold ctlJmax; omega) (by simp)⟩
+  ⟨_, acceptFamilyProg_writer 0 (ctlJmax + 2) n W m T (ctlJmax + 1) acceptCheckDesc [0]
+    (by omega) (by simp) (by simp)⟩
 
 /-- The contract is usable downstream: at a store meeting the entry conditions it
 delivers `RowsWritten` for the family's own clause list. -/
 lemma accept_writer_gives_rows (n W m T : ℕ) (τ : Store) (wp : ℕ)
-    (hF : PinsAndWord 0 ctlPins0 8 [0] τ) (h0 : τ 0 = 0) (hw : τ (0 + wpJ) = wp)
-    (hsep : 0 + 9 < wp) :
+    (hF : PinsAndWord 0 ctlPins0 (ctlJmax + 1) [0] τ) (h0 : τ 0 = 0)
+    (hw : τ (0 + wpJ) = wp) (hsep : 0 + (ctlJmax + 2) < wp) :
     ∃ prog : Program, RowsWritten (prog.eval τ) wp
       (descAcceptClauses (denseLayout n W m) acceptCheckDesc [0] W T) := by
   obtain ⟨prog, hprog⟩ := descAcceptClauses_writer_nonvacuous n W m T

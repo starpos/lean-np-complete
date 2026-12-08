@@ -43,8 +43,8 @@ lemma clauseWriter_clause_word (M Jmax base : ℕ) (xs : List ℕ)
     ClauseWriter (writeClauseProg wpJ lits) M Jmax wpJ
       (PinsAndWord M pins base xs) [c] := by
   intro τ wp hF h0 hw hsep
-  have hmax : ctlJmax = 7 := rfl
   have hwp1 : wpJ = 1 := rfl
+  have hmax := wpJ_lt_ctlJmax
   have hpins : PinsHold M pins τ := hF.1
   have hword : WordAt τ base xs := hF.2
   have hctlwp : M + ctlJmax < wp := by omega

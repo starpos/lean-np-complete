@@ -20,10 +20,12 @@ open NPComplete.BoundedWhile
 /-- A store staging five one-symbol words at the bases the placement lemma
 chooses, each with its length in the cell below it. -/
 def tableCheckStore : Store :=
-  fun r => if r = 8 ∨ r = 11 ∨ r = 14 ∨ r = 17 ∨ r = 20 then 1 else 0
+  fun r => if r = ctlJmax + 1 ∨ r = ctlJmax + 4 ∨ r = ctlJmax + 7 ∨ r = ctlJmax + 10 ∨
+    r = ctlJmax + 13 then 1 else 0
 
 lemma tableCheckStore_word (base : ℕ)
-    (h : base = 9 ∨ base = 12 ∨ base = 15 ∨ base = 18 ∨ base = 21) :
+    (h : base = ctlJmax + 2 ∨ base = ctlJmax + 5 ∨ base = ctlJmax + 8 ∨
+      base = ctlJmax + 11 ∨ base = ctlJmax + 14) :
     WordAt tableCheckStore base [0] := by
   rcases h with rfl | rfl | rfl | rfl | rfl <;>
     exact ⟨by norm_num [tableCheckStore],
@@ -34,14 +36,15 @@ lemma tableCheckStore_word (base : ℕ)
 /-- The concatenation's entry predicate is satisfiable, so `tableWriterProg_io`
 states an obligation some store actually triggers. -/
 lemma tableFrozen_satisfiable :
-    TableFrozen 0 ctlPins0 9 [0] 12 [0] 15 [0] 18 [0] 21 [0] tableCheckStore := by
+    TableFrozen 0 ctlPins0 (ctlJmax + 2) [0] (ctlJmax + 5) [0] (ctlJmax + 8) [0]
+      (ctlJmax + 11) [0] (ctlJmax + 14) [0] tableCheckStore := by
   refine ⟨⟨⟨⟨⟨?_, ?_⟩, ?_⟩, ?_⟩, ?_⟩, ?_⟩
   · intro p hp; exact absurd hp (List.not_mem_nil)
-  · exact tableCheckStore_word 9 (Or.inl rfl)
-  · exact tableCheckStore_word 12 (Or.inr (Or.inl rfl))
-  · exact tableCheckStore_word 15 (Or.inr (Or.inr (Or.inl rfl)))
-  · exact tableCheckStore_word 18 (Or.inr (Or.inr (Or.inr (Or.inl rfl))))
-  · exact tableCheckStore_word 21 (Or.inr (Or.inr (Or.inr (Or.inr rfl))))
+  · exact tableCheckStore_word _ (Or.inl rfl)
+  · exact tableCheckStore_word _ (Or.inr (Or.inl rfl))
+  · exact tableCheckStore_word _ (Or.inr (Or.inr (Or.inl rfl)))
+  · exact tableCheckStore_word _ (Or.inr (Or.inr (Or.inr (Or.inl rfl))))
+  · exact tableCheckStore_word _ (Or.inr (Or.inr (Or.inr (Or.inr rfl))))
 
 /-- The combined writer reaches the reduction's layout strides while iterating
 only over the descriptor's actual state and letter counts. -/
@@ -76,13 +79,15 @@ delivers `RowsWritten` for the generator's own clause list — the five families
 concatenated, not a restatement of them. -/
 lemma descTableauCNF_gives_rows (W T freeLen : ℕ) (allowedIdx : List ℕ)
     (τ : Store) (wp : ℕ)
-    (hF : TableFrozen 0 ctlPins0 9 [0] 12 (initCheckDesc.table.map transKind)
-      15 (initCheckDesc.table.map transArg1) 18 (initCheckDesc.table.map transArg2) 21 [0] τ)
-    (h0 : τ 0 = 0) (hw : τ (0 + wpJ) = wp) (hsep : 0 + 22 < wp) :
+    (hF : TableFrozen 0 ctlPins0 (ctlJmax + 2) [0] (ctlJmax + 5)
+      (initCheckDesc.table.map transKind) (ctlJmax + 8) (initCheckDesc.table.map transArg1)
+      (ctlJmax + 11) (initCheckDesc.table.map transArg2) (ctlJmax + 14) [0] τ)
+    (h0 : τ 0 = 0) (hw : τ (0 + wpJ) = wp) (hsep : 0 + (ctlJmax + 15) < wp) :
     ∃ prog : Program, RowsWritten (prog.eval τ) wp
       (descTableauCNF (denseLayout 1 W 1) initCheckDesc [0] freeLen allowedIdx [0] W T).clauses :=
-  ⟨_, (tableWriterProg_io 0 22 1 W 1 T initCheckDesc 9 freeLen [0] allowedIdx 12 15 18 21 [0]
-    rfl rfl (by unfold ctlJmax; omega) (by norm_num)
+  ⟨_, (tableWriterProg_io 0 (ctlJmax + 15) 1 W 1 T initCheckDesc (ctlJmax + 2) freeLen [0]
+    allowedIdx (ctlJmax + 5) (ctlJmax + 8) (ctlJmax + 11) (ctlJmax + 14) [0]
+    rfl rfl (by omega) (by norm_num)
     (by norm_num [initCheckDesc]) (by norm_num [initCheckDesc])
     (by norm_num [initCheckDesc]) (by norm_num)
     τ wp hF h0 hw hsep).2.2.2.1⟩

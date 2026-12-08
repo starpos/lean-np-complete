@@ -265,9 +265,9 @@ lemma trans_imply3_d_writer (M n W m t p qi ai : ℕ)
         ((denseLayout n W m).cell t p ai) dv] := by
   have hJ : ctlJmax ≤ transJM M kindBase colk arg1Base col1 arg2Base col2 :=
     transJM_ge_ctl M kindBase colk arg1Base col1 arg2Base col2
-  have hbposk : 1 ≤ kindBase := by have : ctlJmax = 7 := rfl; omega
-  have hbpos1 : 1 ≤ arg1Base := by have : ctlJmax = 7 := rfl; omega
-  have hbpos2 : 1 ≤ arg2Base := by have : ctlJmax = 7 := rfl; omega
+  have hbposk : 1 ≤ kindBase := by omega
+  have hbpos1 : 1 ≤ arg1Base := by omega
+  have hbpos2 : 1 ≤ arg2Base := by omega
   refine clauseWriter_clause_below_words3 M
       (transJM M kindBase colk arg1Base col1 arg2Base col2) _ _ _
       kindBase colk arg1Base col1 arg2Base col2
@@ -383,9 +383,9 @@ lemma trans_forbid3_writer (M n W m t p qi ai : ℕ)
         ((denseLayout n W m).cell t p ai)] := by
   have hJ : ctlJmax ≤ transJM M kindBase colk arg1Base col1 arg2Base col2 :=
     transJM_ge_ctl M kindBase colk arg1Base col1 arg2Base col2
-  have hbposk : 1 ≤ kindBase := by have : ctlJmax = 7 := rfl; omega
-  have hbpos1 : 1 ≤ arg1Base := by have : ctlJmax = 7 := rfl; omega
-  have hbpos2 : 1 ≤ arg2Base := by have : ctlJmax = 7 := rfl; omega
+  have hbposk : 1 ≤ kindBase := by omega
+  have hbpos1 : 1 ≤ arg1Base := by omega
+  have hbpos2 : 1 ≤ arg2Base := by omega
   refine clauseWriter_clause_below_words3 M
       (transJM M kindBase colk arg1Base col1 arg2Base col2) _ _ _
       kindBase colk arg1Base col1 arg2Base col2
@@ -890,8 +890,8 @@ lemma trans_accept_write_writer_gen
        imply3 ((denseLayout nS W mS).state t qi) ((denseLayout nS W mS).head t p)
         ((denseLayout nS W mS).cell t p ai)
         ((denseLayout nS W mS).cell (t + 1) p (col2.getD (qi * mC + ai) 0))] := by
-  have hbpos1 : 1 ≤ arg1Base := by have : ctlJmax = 7 := rfl; omega
-  have hbpos2 : 1 ≤ arg2Base := by have : ctlJmax = 7 := rfl; omega
+  have hbpos1 : 1 ≤ arg1Base := by omega
+  have hbpos2 : 1 ≤ arg2Base := by omega
   refine trans_imply3_block_writer M nS W mS t p qi ai kindBase colk arg1Base col1
     arg2Base col2 (transStateNextEGen nS W mS mC arg1Base col1.length)
     (transHeadSameE nS W mS) (transCellWriteEGen nS W mS mC arg2Base col2.length)
@@ -950,8 +950,8 @@ lemma trans_accept_move_writer_gen
         ((denseLayout nS W mS).cell t p ai) ((denseLayout nS W mS).head (t + 1) p'),
        imply3 ((denseLayout nS W mS).state t qi) ((denseLayout nS W mS).head t p)
         ((denseLayout nS W mS).cell t p ai) ((denseLayout nS W mS).cell (t + 1) p ai)] := by
-  have hbpos1 : 1 ≤ arg1Base := by have : ctlJmax = 7 := rfl; omega
-  have hbpos2 : 1 ≤ arg2Base := by have : ctlJmax = 7 := rfl; omega
+  have hbpos1 : 1 ≤ arg1Base := by omega
+  have hbpos2 : 1 ≤ arg2Base := by omega
   refine trans_imply3_block_writer M nS W mS t p qi ai kindBase colk arg1Base col1
     arg2Base col2 (transStateNextEGen nS W mS mC arg1Base col1.length)
     (transHeadMoveEGen nS W mS mC arg2Base col2.length) (transCellSameE nS W mS)

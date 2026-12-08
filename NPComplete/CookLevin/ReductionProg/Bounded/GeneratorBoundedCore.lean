@@ -42,7 +42,7 @@ open NPComplete.BoundedWhile
 
 /-! ## The cells the expressions multiply
 
-The control block runs to `ctlJmax = 7`, the emitter registers to `M + 14`, and
+The control block runs to `ctlJmax`, the emitter registers to `M + emTblJ`, and
 the run-time parameters to `M + 24`.  A dense variable expression reads its
 counters and its window width from that range, so bounding it is what makes the
 arithmetic bounds available; cells above it are the clause table, which the

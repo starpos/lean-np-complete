@@ -53,11 +53,13 @@ lemma transFrozen_satisfiable :
 -- At a store meeting the entry conditions, the writer delivers `RowsWritten` for the family's
 -- own clause list.
 lemma trans_writer_gives_rows (W T : ℕ) (τ : Store) (wp : ℕ)
-    (hF : TransFrozen 0 ctlPins0 8 (transCheckDesc.table.map transKind) 8
-      (transCheckDesc.table.map transArg1) 8 (transCheckDesc.table.map transArg2) τ)
+    (hF : TransFrozen 0 ctlPins0 (ctlJmax + 1) (transCheckDesc.table.map transKind) (ctlJmax + 1)
+      (transCheckDesc.table.map transArg1) (ctlJmax + 1)
+      (transCheckDesc.table.map transArg2) τ)
     (h0 : τ 0 = 0) (hw : τ (0 + wpJ) = wp)
-    (hsep : 0 + transJM 0 8 (transCheckDesc.table.map transKind) 8
-      (transCheckDesc.table.map transArg1) 8 (transCheckDesc.table.map transArg2) < wp) :
+    (hsep : 0 + transJM 0 (ctlJmax + 1) (transCheckDesc.table.map transKind) (ctlJmax + 1)
+      (transCheckDesc.table.map transArg1) (ctlJmax + 1)
+      (transCheckDesc.table.map transArg2) < wp) :
     ∃ prog : Program, RowsWritten (prog.eval τ) wp
       (descTransClauses (denseLayout 1 W 1) transCheckDesc W T) := by
   obtain ⟨prog, hprog⟩ := descTransClauses_writer_nonvacuous W T

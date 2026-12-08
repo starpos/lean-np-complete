@@ -186,9 +186,9 @@ lemma table_writer_placement_satisfiable :
       arg1Base + (d.table.map transArg1).length + 1 < arg2Base ∧
       arg2Base + (d.table.map transArg2).length + 1 < outBase ∧
       outBase + outIdx.length ≤ M + Jmax := by
-  refine ⟨0, 22, 1, 1, 1, 1, 9, 0, 12, 15, 18, 21, initCheckDesc, [0], [0], [0],
-    rfl, rfl, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  · unfold ctlJmax; omega
+  refine ⟨0, ctlJmax + 15, 1, 1, 1, 1, ctlJmax + 2, 0, ctlJmax + 5, ctlJmax + 8, ctlJmax + 11,
+    ctlJmax + 14, initCheckDesc, [0], [0], [0], rfl, rfl, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  · omega
   · norm_num
   · norm_num [initCheckDesc]
   · norm_num [initCheckDesc]

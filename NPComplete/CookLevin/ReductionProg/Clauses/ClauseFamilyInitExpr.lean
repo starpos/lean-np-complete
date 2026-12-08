@@ -185,11 +185,12 @@ lemma clauseWriter_unitPos_word (M Jmax prefBase : ℕ) (prefIdx : List ℕ) (aE
     ClauseWriter (writeClauseProg wpJ (unitPosLits aE))
       M Jmax wpJ (PinsAndWord M pins prefBase prefIdx) [unitPos av] := by
   intro τ wp hF h0 hw hsep
-  have hmax : ctlJmax = 7 := rfl
   have hwp1 : wpJ = 1 := rfl
+  have hmax := wpJ_lt_ctlJmax
   have hpins : PinsHold M pins τ := hF.1
   have hword : WordAt τ prefBase prefIdx := hF.2
-  have hctlwp : M + ctlJmax < wp := by omega
+  have hctlwp : M + ctlJmax < wp :=
+    Nat.lt_of_le_of_lt (Nat.add_le_add_left hJ M) hsep
   have hbelow : WordBelow prefBase prefIdx.length wp := ⟨by omega, by omega⟩
   have hinv : ∀ q ∈ unitPosLits aE, ∀ σ σ' : Store, σ 0 = M → σ' 0 = M →
       (∀ r, r < wp → r ≠ M + wpJ → σ' r = σ r) →

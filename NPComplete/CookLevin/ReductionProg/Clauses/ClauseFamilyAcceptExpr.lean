@@ -132,8 +132,8 @@ lemma accept_word_preserved (M Jmax outBase wp : ℕ) (outIdx : List ℕ) (τ σ
     (hword : WordAt τ outBase outIdx)
     (hagree : ∀ r, r < wp → r ≠ M + wpJ → σ2 r = τ r) :
     WordAt σ2 outBase outIdx := by
-  have hmax : ctlJmax = 7 := rfl
   have hwp1 : wpJ = 1 := rfl
+  have hmax := wpJ_lt_ctlJmax
   have hctlwp : M + ctlJmax < wp :=
     Nat.lt_of_le_of_lt (Nat.add_le_add_left hJ M) hsep
   obtain ⟨hlen, hdata⟩ := hword
@@ -181,7 +181,7 @@ lemma pinsAndWord_writeReg_loop (M : ℕ) (pins : List (ℕ × ℕ))
     (hpin : ∀ p ∈ pins, M + p.1 ≠ M + iJ)
     (hbase : M + ctlJmax < base) :
     PinsAndWord M pins base xs (writeReg τ (M + iJ) v) := by
-  have hc : ctlJmax = 7 := rfl
+  have hc := lvJ3_lt_ctlJmax
   have h3 : lvJ3 = 5 := rfl
   have haddr : M + iJ < M + ctlJmax := by omega
   refine pinsAndWord_writeReg M pins base xs (M + iJ) v τ h hpin
@@ -284,8 +284,8 @@ lemma accept_leaf_writer_pinned (M Jmax n W m T outBase blank pHead p : ℕ)
         ((denseLayout n W m).cell T p
           (natInitSymbol blank outIdx ((p : ℤ) - (pHead : ℤ))))] := by
   intro τ wp hF h0 hw hsep
-  have hmax : ctlJmax = 7 := rfl
   have hwp1 : wpJ = 1 := rfl
+  have hmax := wpJ_lt_ctlJmax
   have hlv0 : lvJ0 = 2 := rfl
   have hlv1 : lvJ1 = 3 := rfl
   have hpins2 : PinsHold M (ctlPins2 pHead p) τ := hF.1
@@ -476,7 +476,6 @@ lemma pinsAndWord_writeReg_ctl (M : ℕ) (pins : List (ℕ × ℕ))
     (hpin : ∀ p ∈ pins, M + p.1 ≠ M + iJ)
     (hbase : M + ctlJmax < base) :
     PinsAndWord M pins base xs (writeReg τ (M + iJ) v) := by
-  have hc : ctlJmax = 7 := rfl
   have haddr : M + iJ < M + ctlJmax := by omega
   refine pinsAndWord_writeReg M pins base xs (M + iJ) v τ h hpin
     (word_len_disjoint_ctl M base (M + iJ) hbase haddr)
@@ -500,8 +499,8 @@ lemma clauseWriter_atLeastOne_word (M Jmax iInner : ℕ) (cntE varE : Expr)
     ClauseWriter (writeAtLeastOneProg wpJ iInner cntE varE) M Jmax wpJ
       (PinsAndWord M pins base xs) [atLeastOne vs] := by
   intro τ wp hF h0 hw hsep
-  have hmax : ctlJmax = 7 := rfl
   have hwp1 : wpJ = 1 := rfl
+  have hmax := wpJ_lt_ctlJmax
   obtain ⟨w1, w2, w3, w4, w5, w6⟩ :=
     writeAtLeastOneProg_eval_state wpJ iInner cntE varE M (M + Jmax + 1) wp τ
       (by omega) hiIn (Ne.symm hne) h0 hw (by omega) (by omega) (by omega) hcntE hvarE
@@ -528,7 +527,6 @@ lemma clauseWriter_atLeastOne_word (M Jmax iInner : ℕ) (cntE varE : Expr)
       rw [hagree (M + p.1) (by omega) (by omega) (by omega)]
       exact hF.1 p hp
     · obtain ⟨hlen, hdata⟩ := hF.2
-      have hmax : ctlJmax = 7 := rfl
       have hb1 : 1 ≤ base := by omega
       refine ⟨?_, fun k hk => ?_⟩
       · rw [hagree (base - 1) (by omega) (by omega) (by omega)]; exact hlen
