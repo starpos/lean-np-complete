@@ -187,7 +187,8 @@ lemma satVerifierProg_correct (φ : CNF) (w : List Bool) :
     have h1 := cnfVarBound_gt φ c hc l hl
     have h2 := cnfVarBound_le_encodeCNF φ
     omega
-  have hbelowW : 16 ≤ τ 5 := by have := hSpec.bases.1; omega
+  have hbelowW : stdLayout.top ≤ τ 5 := by
+    have := stdLayout_top_le_prelude; have := hSpec.bases.1; omega
   have hWA : τ 5 < τ 1 := hSpec.bases.2
   have hXend : τ 1 + (encodeCNF φ).length ≤ pairPreludeBound L := by
     have h := hSpec.x_end_le
@@ -202,7 +203,7 @@ lemma satVerifierProg_correct (φ : CNF) (w : List Bool) :
     omega
   have hstage : LayoutStage stdLayout (200 * (L + 1) ^ 4) (decodeCNFEvalProgramAtL stdLayout.reg)
       (clauseInvFact stdLayout (τ 1) 1 (τ 5) L (encodeList encodeClause φ.clauses ++ ([] : Bits))
-        φ.clauses w (by rw [stdLayout_top]; omega) (by rw [stdLayout_top]; omega))
+        φ.clauses w (by omega) (by omega))
       (LayoutFact.reg .cnf (if ∀ c ∈ φ.clauses, clauseSatBool w c = true then 1 else 0))
       (progFoot stdLayout) := by
     have hwb : τ 5 + L ≤ 200 * (L + 1) ^ 4 := by
@@ -215,11 +216,11 @@ lemma satVerifierProg_correct (φ : CNF) (w : List Bool) :
       have haddr' : τ 1 ≤ 5 * L + 101 := by simpa [pairPreludeBound] using haddr
       nlinarith [haddr', sq_nonneg L, sq_nonneg (L * L)]
     exact decodeCNFEvalProgramAt_stage_of_bounds stdLayout (200 * (L + 1) ^ 4) (τ 1) (τ 5) L
-      φ.clauses ([] : Bits) w (by rw [stdLayout_top]; omega) (by rw [stdLayout_top]; omega)
+      φ.clauses ([] : Bits) w (by omega) (by omega)
       hWA hboundc hboundc2 hvarbound hwb houter
   have hfact : (clauseInvFact stdLayout (τ 1) 1 (τ 5) L (encodeList encodeClause φ.clauses ++
-      ([] : Bits)) φ.clauses w (by rw [stdLayout_top]; omega)
-      (by rw [stdLayout_top]; omega)).holds σ3 := by
+      ([] : Bits)) φ.clauses w (by omega)
+      (by omega)).holds σ3 := by
     refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩
     · show σ3 (stdLayout.reg .cursor) = τ 1
       rw [stdLayout_reg_cursor]
@@ -317,7 +318,8 @@ lemma satVerifierProg_bounded_in_phase2 (φ : CNF) (w : List Bool) :
   have hbase : τ 5 ≤ pairPreludeBound L := by
     have hlt := hSpec.bases.2
     omega
-  have hbelowW : 16 ≤ τ 5 := by have := hSpec.bases.1; omega
+  have hbelowW : stdLayout.top ≤ τ 5 := by
+    have := stdLayout_top_le_prelude; have := hSpec.bases.1; omega
   have hWA : τ 5 < τ 1 := hSpec.bases.2
   have hsum := encodeCNF_sum_lits_succ_le φ
   have hboundc : φ.clauses.length + 1 ≤ L := by omega
@@ -334,7 +336,7 @@ lemma satVerifierProg_bounded_in_phase2 (φ : CNF) (w : List Bool) :
     omega
   have hstage : LayoutStage stdLayout B (decodeCNFEvalProgramAtL stdLayout.reg)
       (clauseInvFact stdLayout (τ 1) 1 (τ 5) L (encodeList encodeClause φ.clauses ++ ([] : Bits))
-        φ.clauses w (by rw [stdLayout_top]; omega) (by rw [stdLayout_top]; omega))
+        φ.clauses w (by omega) (by omega))
       (LayoutFact.reg .cnf (if ∀ c ∈ φ.clauses, clauseSatBool w c = true then 1 else 0))
       (progFoot stdLayout) := by
     have hwb : τ 5 + L ≤ B := by
@@ -348,11 +350,11 @@ lemma satVerifierProg_bounded_in_phase2 (φ : CNF) (w : List Bool) :
       have haddr' : τ 1 ≤ 5 * L + 101 := by simpa [pairPreludeBound] using haddr
       nlinarith [haddr', sq_nonneg L, sq_nonneg (L * L)]
     exact decodeCNFEvalProgramAt_stage_of_bounds stdLayout B (τ 1) (τ 5) L φ.clauses
-      ([] : Bits) w (by rw [stdLayout_top]; omega) (by rw [stdLayout_top]; omega)
+      ([] : Bits) w (by omega) (by omega)
       hWA hboundc hboundc2 hvarbound hwb houter
   have hfact : (clauseInvFact stdLayout (τ 1) 1 (τ 5) L (encodeList encodeClause φ.clauses ++
-      ([] : Bits)) φ.clauses w (by rw [stdLayout_top]; omega)
-      (by rw [stdLayout_top]; omega)).holds σ3 := by
+      ([] : Bits)) φ.clauses w (by omega)
+      (by omega)).holds σ3 := by
     refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩
     · show σ3 (stdLayout.reg .cursor) = τ 1
       rw [stdLayout_reg_cursor]

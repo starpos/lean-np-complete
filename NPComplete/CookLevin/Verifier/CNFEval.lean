@@ -84,6 +84,11 @@ end CNFEvalRole
 @[stage_layout] def stdLayout : RegLayout CNFEvalRole := ⟨16, ⟨stdReg, stdReg_injective⟩⟩
 
 @[stage_layout] lemma stdLayout_top : stdLayout.top = 16 := rfl
+
+/-- The role registers stay below the witness base, which `PairPreludeSpec.bases` places at or above
+`100`; the `100` here is that same bound. -/
+lemma stdLayout_top_le_prelude : stdLayout.top ≤ 100 := by decide
+
 @[stage_layout] lemma stdLayout_reg_bound : stdLayout.reg .bound = 0 := rfl
 @[stage_layout] lemma stdLayout_reg_cursor : stdLayout.reg .cursor = 1 := rfl
 @[stage_layout] lemma stdLayout_reg_wBase : stdLayout.reg .wBase = 5 := rfl
