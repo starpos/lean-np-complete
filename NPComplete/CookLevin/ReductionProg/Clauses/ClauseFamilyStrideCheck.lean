@@ -362,8 +362,8 @@ lemma init_writer_param_nonvacuous
 
 def initParamCheckStore : Store := fun r =>
   if r = 1 then 40
-  else if r = 15 then 2
-  else if r = 16 then 3
+  else if r = initWReg then 2
+  else if r = initTReg then 3
   else if r = 17 then 1
   else if r = 18 then 1
   else if r = 19 then 21
@@ -379,10 +379,10 @@ lemma init_param_check_frozen :
     rcases hq with rfl | rfl | rfl | rfl | rfl <;>
       norm_num [initParamCheckStore, initWReg, initTReg, initFreeLenReg,
         initPrefLenReg, initPrefBaseReg]
-  · refine ⟨by norm_num [initParamCheckStore], fun k hk => ?_⟩
+  · refine ⟨by norm_num [initParamCheckStore, initWReg, initTReg], fun k hk => ?_⟩
     have hk0 : k = 0 := by simpa using hk
     subst k
-    norm_num [initParamCheckStore]
+    norm_num [initParamCheckStore, initWReg, initTReg]
 
 lemma init_writer_param_concrete_rows (d : TableauDescriptor) (allowedIdx : List ℕ) :
     ∃ prog : Program, RowsWritten (prog.eval initParamCheckStore) 40
@@ -394,8 +394,8 @@ lemma init_writer_param_concrete_rows (d : TableauDescriptor) (allowedIdx : List
   exact init_writer_param_nonvacuous 0 30 2 3 21 1 1 initWReg initTReg
     initFreeLenReg initPrefLenReg initPrefBaseReg d [0] allowedIdx initParamCheckStore 40
     hplace (by simp) (by simp [initPrefBaseReg]) (by simp) init_param_check_frozen
-    (by norm_num [initParamCheckStore])
-    (by norm_num [initParamCheckStore, wpJ]) (by norm_num)
+    (by norm_num [initParamCheckStore, initWReg, initTReg])
+    (by norm_num [initParamCheckStore, initWReg, initTReg, wpJ]) (by norm_num)
 
 lemma initFamilyProgParam_serves_any_parameters
     (M Jmax n m : ℕ) (d : TableauDescriptor) (allowedIdx : List ℕ)
@@ -470,8 +470,8 @@ lemma trans_writer_param_nonvacuous
 
 def transParamCheckStore : Store := fun r =>
   if r = 1 then 40
-  else if r = 15 then 2
-  else if r = 16 then 3
+  else if r = transWReg then 2
+  else if r = transTReg then 3
   else if r = transKindBaseReg then 24
   else if r = transArg1BaseReg then 26
   else if r = transArg2BaseReg then 28
@@ -491,29 +491,29 @@ lemma trans_param_check_frozen :
     rcases hq with rfl | rfl | rfl | rfl | rfl <;>
       norm_num [transParamCheckStore, transWReg, transTReg, transKindBaseReg,
         transArg1BaseReg, transArg2BaseReg]
-  · refine ⟨by norm_num [transParamCheckStore, transKindBaseReg, transArg1BaseReg,
+  · refine ⟨by norm_num [transParamCheckStore, transWReg, transTReg, transKindBaseReg, transArg1BaseReg,
       transArg2BaseReg, transCheckDesc], fun k hk => ?_⟩
     simp only [transCheckDesc, List.map_cons, List.map_nil, List.length_cons,
       List.length_nil] at hk
     have hk0 : k = 0 := by omega
     subst k
-    norm_num [transParamCheckStore, transKindBaseReg, transArg1BaseReg,
+    norm_num [transParamCheckStore, transWReg, transTReg, transKindBaseReg, transArg1BaseReg,
       transArg2BaseReg, transCheckDesc, transKind]
-  · refine ⟨by norm_num [transParamCheckStore, transKindBaseReg, transArg1BaseReg,
+  · refine ⟨by norm_num [transParamCheckStore, transWReg, transTReg, transKindBaseReg, transArg1BaseReg,
       transArg2BaseReg, transCheckDesc], fun k hk => ?_⟩
     simp only [transCheckDesc, List.map_cons, List.map_nil, List.length_cons,
       List.length_nil] at hk
     have hk0 : k = 0 := by omega
     subst k
-    norm_num [transParamCheckStore, transKindBaseReg, transArg1BaseReg,
+    norm_num [transParamCheckStore, transWReg, transTReg, transKindBaseReg, transArg1BaseReg,
       transArg2BaseReg, transCheckDesc, transArg1]
-  · refine ⟨by norm_num [transParamCheckStore, transKindBaseReg, transArg1BaseReg,
+  · refine ⟨by norm_num [transParamCheckStore, transWReg, transTReg, transKindBaseReg, transArg1BaseReg,
       transArg2BaseReg, transCheckDesc], fun k hk => ?_⟩
     simp only [transCheckDesc, List.map_cons, List.map_nil, List.length_cons,
       List.length_nil] at hk
     have hk0 : k = 0 := by omega
     subst k
-    norm_num [transParamCheckStore, transKindBaseReg, transArg1BaseReg,
+    norm_num [transParamCheckStore, transWReg, transTReg, transKindBaseReg, transArg1BaseReg,
       transArg2BaseReg, transCheckDesc, transArg2]
 
 lemma trans_writer_param_concrete_rows :
@@ -532,9 +532,9 @@ lemma trans_writer_param_concrete_rows :
     transWReg transTReg transKindBaseReg transArg1BaseReg transArg2BaseReg
     hplace htable
   exact ⟨_, (hw transParamCheckStore 40 trans_param_check_frozen
-    (by norm_num [transParamCheckStore, transKindBaseReg, transArg1BaseReg,
+    (by norm_num [transParamCheckStore, transWReg, transTReg, transKindBaseReg, transArg1BaseReg,
       transArg2BaseReg])
-    (by norm_num [transParamCheckStore, transKindBaseReg, transArg1BaseReg,
+    (by norm_num [transParamCheckStore, transWReg, transTReg, transKindBaseReg, transArg1BaseReg,
       transArg2BaseReg, wpJ]) (by norm_num)).2.2.2.1⟩
 
 lemma transFamilyProgParam_serves_any_parameters
@@ -625,8 +625,8 @@ lemma accept_writer_param_nonvacuous
 
 def acceptParamCheckStore : Store := fun r =>
   if r = 1 then 40
-  else if r = 15 then 2
-  else if r = 16 then 3
+  else if r = acceptWReg then 2
+  else if r = acceptTReg then 3
   else if r = 23 then 25
   else if r = 24 then 1
   else 0
@@ -639,10 +639,10 @@ lemma accept_param_check_frozen :
     simp only [acceptParamPins0, List.mem_cons, List.not_mem_nil, or_false] at hq
     rcases hq with rfl | rfl | rfl <;>
       norm_num [acceptParamCheckStore, acceptWReg, acceptTReg, acceptOutBaseReg]
-  · refine ⟨by norm_num [acceptParamCheckStore], fun k hk => ?_⟩
+  · refine ⟨by norm_num [acceptParamCheckStore, acceptWReg, acceptTReg], fun k hk => ?_⟩
     have hk0 : k = 0 := by simpa using hk
     subst k
-    norm_num [acceptParamCheckStore]
+    norm_num [acceptParamCheckStore, acceptWReg, acceptTReg]
 
 lemma accept_writer_param_concrete_rows :
     ∃ prog : Program, RowsWritten (prog.eval acceptParamCheckStore) 40
@@ -653,8 +653,8 @@ lemma accept_writer_param_concrete_rows :
   exact accept_writer_param_nonvacuous 0 30 2 2 2 3 25 transCheckDesc [0]
     acceptWReg acceptTReg acceptOutBaseReg acceptParamCheckStore 40 hplace
     (by norm_num [acceptOutBaseReg]) (by norm_num) accept_param_check_frozen
-    (by norm_num [acceptParamCheckStore])
-    (by norm_num [acceptParamCheckStore, wpJ]) (by norm_num)
+    (by norm_num [acceptParamCheckStore, acceptWReg, acceptTReg])
+    (by norm_num [acceptParamCheckStore, acceptWReg, acceptTReg, wpJ]) (by norm_num)
 
 lemma acceptFamilyProgParam_serves_any_parameters
     (M Jmax n m : ℕ) (d : TableauDescriptor) (outIdx : List ℕ)
