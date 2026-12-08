@@ -29,9 +29,7 @@ open NPComplete.RAMToTM.Generic (ReductionOutput outAddrCell outLenCell)
 
 def uniformProducerResetStore (φ : CNF) : Store :=
   let bits := encodeCNF φ
-  let σ0 := uniformControlInitProg.eval
-    ((uniformCursorInitProg uctCursorReg uctInputBaseReg).eval
-      (uniformRelocateProg.eval (bitInputStore bits)))
+  let σ0 := uniformDecodeInitProg.eval (uniformRelocateProg.eval (bitInputStore bits))
   let σd :=
     (decodeCNFProgramAtSeen uctCursorReg uctPolReg uctVarReg uctDoneReg uctOuterReg
       uctRemainingReg uctMaxReg uctLengthReg uctFreshReg uctCountReg uctTmpReg

@@ -31,8 +31,7 @@ lemma uniform_loopEval_succ_right (body : Program) (k : ℕ) (σ : Store) :
 lemma scanFree_uniformSatToThreeCNFProg : ScanFree uniformSatToThreeCNFProg := by
   unfold uniformSatToThreeCNFProg
   refine ⟨scanFree_uniformRelocateProg, ?_⟩
-  refine ⟨scanFree_uniformCursorInitProg _ _, ?_⟩
-  refine ⟨scanFree_uniformControlInitProg, ?_⟩
+  refine ⟨scanFree_uniformDecodeInitProg, ?_⟩
   refine ⟨scanFree_decodeCNFProgramAtSeen _ _ _ _ _ _ _ _ _ _ _ _ _, ?_⟩
   refine ⟨scanFree_uniformPostDecodeStatsProg, ?_⟩
   refine ⟨scanFree_uniformSaveBoundProg, ?_⟩

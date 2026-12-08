@@ -336,9 +336,7 @@ lemma uniform_decode_cursor_le_tight_end (φ : CNF) :
 lemma uniform_decode_cursor_le_tight (φ : CNF) :
     let bits := encodeCNF φ
     let N := bits.length
-    let σ0 := uniformControlInitProg.eval
-      ((uniformCursorInitProg uctCursorReg uctInputBaseReg).eval
-        (uniformRelocateProg.eval (bitInputStore bits)))
+    let σ0 := uniformDecodeInitProg.eval (uniformRelocateProg.eval (bitInputStore bits))
     let σd :=
       (decodeCNFProgramAtSeen uctCursorReg uctPolReg uctVarReg uctDoneReg uctOuterReg
         uctRemainingReg uctMaxReg uctLengthReg uctFreshReg uctCountReg uctTmpReg
@@ -346,21 +344,19 @@ lemma uniform_decode_cursor_le_tight (φ : CNF) :
     σd uctCursorReg ≤ uniformEmitTightEnvelope N := by
   set bits := encodeCNF φ
   set N := bits.length
-  set σ0 := uniformControlInitProg.eval
-    ((uniformCursorInitProg uctCursorReg uctInputBaseReg).eval
-      (uniformRelocateProg.eval (bitInputStore bits)))
+  set σ0 := uniformDecodeInitProg.eval (uniformRelocateProg.eval (bitInputStore bits))
   set σd :=
     (decodeCNFProgramAtSeen uctCursorReg uctPolReg uctVarReg uctDoneReg uctOuterReg
       uctRemainingReg uctMaxReg uctLengthReg uctFreshReg uctCountReg uctTmpReg
       uctBoundReg uctSeenReg).eval σ0
   change σd uctCursorReg ≤ uniformEmitTightEnvelope N
   obtain ⟨hb0, hbase0, hcursor0, hpol0, hvar0, hdone0, houter0, hrem0, hmax0, hlen0,
-    hfresh0, hcount0, htmp0, hseen0⟩ := uniformControlInitProg_after_cursor bits
+    hfresh0, hcount0, htmp0, hseen0⟩ := uniformDecodeInitProg_after_relocate bits
   have hlists : BitsFrom σ0 (uniformAddrNat N)
       (encodeList (encodeList encodeLiteral) (φ.clauses.map (fun c => c.lits)) ++
         ([] : Bits)) := by
     simpa [σ0, bits, N, encodeCNF_eq_lists, List.append_nil] using
-      uniformControlInitProg_bitsFrom bits
+      uniformDecodeInitProg_bitsFrom bits
   obtain ⟨σ2, hAtEq, houter, hcursor, hmax, hfresh, hcount, hseen, hrem, hbound, hbits⟩ :=
     uniform_decode_cursor_le_tight_outer φ σ0 hb0 hcursor0 hrem0 hmax0 hfresh0 hcount0 hseen0
       hlists
@@ -542,9 +538,7 @@ lemma programBoundedIn_uniform_writer_append_header_tight (φ : CNF) (σi : Stor
 tight envelope. -/
 lemma uniformProducerResetStore_tight_init (φ : CNF) :
     StoreValuesLe (uniformEmitTightEnvelope (encodeCNF φ).length)
-      (uniformControlInitProg.eval
-        ((uniformCursorInitProg uctCursorReg uctInputBaseReg).eval
-          (uniformRelocateProg.eval (bitInputStore (encodeCNF φ))))) := by
+      (uniformDecodeInitProg.eval (uniformRelocateProg.eval (bitInputStore (encodeCNF φ)))) := by
   set bits := encodeCNF φ
   set N := bits.length
   set K := uniformEmitTightEnvelope N
@@ -579,22 +573,12 @@ lemma uniformProducerResetStore_tight_init (φ : CNF) :
     have h := uniform_split_tail_input_end_le_tight N
     change uniformAddrNat N ≤ uniformEmitTightEnvelope N
     omega
-  have hσ1 : StoreValuesLe K ((Program.assign uctInputBaseReg uniformAddrE).eval σR) :=
-    storeValuesLe_assign hσR haddr
-  have hσC : StoreValuesLe K ((uniformCursorInitProg uctCursorReg uctInputBaseReg).eval σR) := by
-    have hcursorExpr : (.reg uctInputBaseReg : Expr).eval
-        ((Program.assign uctInputBaseReg uniformAddrE).eval σR) ≤ K := by
-      simpa [Expr.eval] using hσ1 uctInputBaseReg
-    simpa [uniformCursorInitProg, eval_seq] using storeValuesLe_assign hσ1 hcursorExpr
-  exact program_eval_storeValuesLe _ uniformControlInitProg hK1 hσC
-    (programBoundedIn_uniformControlInitProg K _ hKtop) scanFree_uniformControlInitProg
+  exact storeValuesLe_uniformDecodeInitProg K σR hK1 hσR hKtop haddr
 
 /-- The decoder pass computes the variable maximum, fresh base, clause count and seen flag
 statistics, and fixes every register outside its working set. -/
 lemma uniformProducerResetStore_tight_decode_stats (φ : CNF) (σ0 σd : Store)
-    (hσ0 : σ0 = uniformControlInitProg.eval
-      ((uniformCursorInitProg uctCursorReg uctInputBaseReg).eval
-        (uniformRelocateProg.eval (bitInputStore (encodeCNF φ)))))
+    (hσ0 : σ0 = uniformDecodeInitProg.eval (uniformRelocateProg.eval (bitInputStore (encodeCNF φ))))
     (hσd : σd = (decodeCNFProgramAtSeen uctCursorReg uctPolReg uctVarReg uctDoneReg uctOuterReg
       uctRemainingReg uctMaxReg uctLengthReg uctFreshReg uctCountReg uctTmpReg
       uctBoundReg uctSeenReg).eval σ0) :
@@ -609,7 +593,7 @@ lemma uniformProducerResetStore_tight_decode_stats (φ : CNF) (σ0 σd : Store)
   set bits := encodeCNF φ
   set N := bits.length
   obtain ⟨hb0, hbase0, hcursor0, hpol0, hvar0, hdone0, houter0, hrem0, hmax0, hlen0, hfresh0,
-    hcount0, htmp0, hseen0⟩ := uniformControlInitProg_after_cursor bits
+    hcount0, htmp0, hseen0⟩ := uniformDecodeInitProg_after_relocate bits
   have hscan : ∀ ls ∈ φ.clauses.map (fun c => c.lits),
       ls.length + 1 ≤ N ∧ ∀ l ∈ ls, l.var + 1 ≤ N := by
     simpa [N, bits] using encodeCNF_scan_bounds φ
@@ -617,7 +601,7 @@ lemma uniformProducerResetStore_tight_decode_stats (φ : CNF) (σ0 σd : Store)
       (encodeList (encodeList encodeLiteral) (φ.clauses.map (fun c => c.lits)) ++
         ([] : Bits)) := by
     simpa [hσ0, bits, N, encodeCNF_eq_lists, List.append_nil] using
-      uniformControlInitProg_bitsFrom bits
+      uniformDecodeInitProg_bitsFrom bits
   subst hσd
   obtain ⟨hmaxD, hfreshD, hcountD, hseenD, hremD, houterD, hboundD, hframeD⟩ :=
     decodeCNFProgramAtSeen_uct_append N (φ.clauses.map (fun c => c.lits)) ([] : Bits)
@@ -637,9 +621,7 @@ lemma uniformProducerResetStore_tight_fresh_base_le (φ : CNF) :
     cnfFreshBaseStat 0 (φ.clauses.map (fun c => c.lits)) ≤ (toThreeCNF φ).numVars := by
   have hpre := uniform_producer_pre_startup φ
   simp only at hpre
-  set σ0 := uniformControlInitProg.eval
-      ((uniformCursorInitProg uctCursorReg uctInputBaseReg).eval
-        (uniformRelocateProg.eval (bitInputStore (encodeCNF φ)))) with hσ0
+  set σ0 := uniformDecodeInitProg.eval (uniformRelocateProg.eval (bitInputStore (encodeCNF φ))) with hσ0
   set σd := (decodeCNFProgramAtSeen uctCursorReg uctPolReg uctVarReg uctDoneReg uctOuterReg
         uctRemainingReg uctMaxReg uctLengthReg uctFreshReg uctCountReg uctTmpReg
         uctBoundReg uctSeenReg).eval σ0 with hσd
@@ -658,9 +640,7 @@ lemma uniformProducerResetStore_tight_fresh_base_le (φ : CNF) :
 
 /-- The store after the decoder pass respects the tight envelope. -/
 lemma uniformProducerResetStore_tight_decoded_store (φ : CNF) (σ0 σd : Store)
-    (hσ0 : σ0 = uniformControlInitProg.eval
-      ((uniformCursorInitProg uctCursorReg uctInputBaseReg).eval
-        (uniformRelocateProg.eval (bitInputStore (encodeCNF φ)))))
+    (hσ0 : σ0 = uniformDecodeInitProg.eval (uniformRelocateProg.eval (bitInputStore (encodeCNF φ))))
     (hσd : σd = (decodeCNFProgramAtSeen uctCursorReg uctPolReg uctVarReg uctDoneReg uctOuterReg
       uctRemainingReg uctMaxReg uctLengthReg uctFreshReg uctCountReg uctTmpReg
       uctBoundReg uctSeenReg).eval σ0)
@@ -694,7 +674,7 @@ lemma uniformProducerResetStore_tight_decoded_store (φ : CNF) (σ0 σd : Store)
     rw [hfreshD]; exact uniformProducerResetStore_tight_fresh_base_le φ
   have htmpD : σd uctTmpReg ≤ K := by
     obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, htmp0, -⟩ :=
-      uniformControlInitProg_after_cursor (encodeCNF φ)
+      uniformDecodeInitProg_after_relocate (encodeCNF φ)
     have htmpFrame := decodeCNFProgramAtSeen_uct_tmp_frame σ0
     rw [show σd uctTmpReg = σ0 uctTmpReg by subst hσd; simpa using htmpFrame,
       show σ0 uctTmpReg = 0 by subst hσ0; simpa using htmp0]
@@ -735,9 +715,7 @@ lemma uniformProducerResetStore_tight_pre_facts (φ : CNF) (σa : Store)
         ((decodeCNFProgramAtSeen uctCursorReg uctPolReg uctVarReg uctDoneReg uctOuterReg
           uctRemainingReg uctMaxReg uctLengthReg uctFreshReg uctCountReg uctTmpReg
           uctBoundReg uctSeenReg).eval
-          (uniformControlInitProg.eval
-            ((uniformCursorInitProg uctCursorReg uctInputBaseReg).eval
-              (uniformRelocateProg.eval (bitInputStore (encodeCNF φ))))))))) :
+          (uniformDecodeInitProg.eval (uniformRelocateProg.eval (bitInputStore (encodeCNF φ)))))))) :
     UniformProducerPreStartupFacts φ (encodeCNF φ).length σa := by
   have hpre := uniform_producer_pre_startup φ
   simp only at hpre

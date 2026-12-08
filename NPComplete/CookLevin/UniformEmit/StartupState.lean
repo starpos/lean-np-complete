@@ -249,32 +249,18 @@ lemma uniform_decode_bitsFrom (φ : CNF) :
       ((decodeCNFProgramAtSeen uctCursorReg uctPolReg uctVarReg uctDoneReg uctOuterReg
         uctRemainingReg uctMaxReg uctLengthReg uctFreshReg uctCountReg uctTmpReg
         uctBoundReg uctSeenReg).eval
-        (uniformControlInitProg.eval
-          ((uniformCursorInitProg uctCursorReg uctInputBaseReg).eval
-            (uniformRelocateProg.eval (bitInputStore (encodeCNF φ))))))
+        (uniformDecodeInitProg.eval (uniformRelocateProg.eval (bitInputStore (encodeCNF φ)))))
       (uniformAddrNat (encodeCNF φ).length) (encodeCNF φ) := by
   set bits := encodeCNF φ
-  set σ0 := uniformControlInitProg.eval
-    ((uniformCursorInitProg uctCursorReg uctInputBaseReg).eval
-      (uniformRelocateProg.eval (bitInputStore bits)))
-  have hs := uniformControlInitProg_after_cursor bits
-  have hbits0 := uniformControlInitProg_bitsFrom bits
+  set σ0 := uniformDecodeInitProg.eval (uniformRelocateProg.eval (bitInputStore bits))
+  have hs := uniformDecodeInitProg_after_relocate bits
+  have hbits0 := uniformDecodeInitProg_bitsFrom bits
   have haddr := uctRegTop_le_uniformAddrNat bits.length
-  have hrem0 : σ0 uctRemainingReg = 0 := by
-    simpa [σ0] using
-      uniformControlInitProg_zero uctRemainingReg _ (by simp [uctControlRegs])
-  have hmax0 : σ0 uctMaxReg = 0 := by
-    simpa [σ0] using
-      uniformControlInitProg_zero uctMaxReg _ (by simp [uctControlRegs])
-  have hfresh0 : σ0 uctFreshReg = 0 := by
-    simpa [σ0] using
-      uniformControlInitProg_zero uctFreshReg _ (by simp [uctControlRegs])
-  have hcount0 : σ0 uctCountReg = 0 := by
-    simpa [σ0] using
-      uniformControlInitProg_zero uctCountReg _ (by simp [uctControlRegs])
-  have hseen0 : σ0 uctSeenReg = 0 := by
-    simpa [σ0] using
-      uniformControlInitProg_zero uctSeenReg _ (by simp [uctControlRegs])
+  have hrem0 : σ0 uctRemainingReg = 0 := hs.2.2.2.2.2.2.2.1
+  have hmax0 : σ0 uctMaxReg = 0 := hs.2.2.2.2.2.2.2.2.1
+  have hfresh0 : σ0 uctFreshReg = 0 := hs.2.2.2.2.2.2.2.2.2.2.1
+  have hcount0 : σ0 uctCountReg = 0 := hs.2.2.2.2.2.2.2.2.2.2.2.1
+  have hseen0 : σ0 uctSeenReg = 0 := hs.2.2.2.2.2.2.2.2.2.2.2.2.2
   have hlists : BitsFrom σ0 (uniformAddrNat bits.length)
       (encodeList (encodeList encodeLiteral)
         (φ.clauses.map (fun c => c.lits)) ++ ([] : Bits)) := by

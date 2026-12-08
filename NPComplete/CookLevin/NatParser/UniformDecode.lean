@@ -549,36 +549,6 @@ def uniformCursorInitProg (cursorReg inputBaseReg : ℕ) : Program :=
   .seq (.assign inputBaseReg uniformAddrE)
     (.assign cursorReg (.reg inputBaseReg))
 
-lemma uniformCursorInitProg_eval
-    (cursorReg inputBaseReg : ℕ) (σ : Store) (N : ℕ)
-    (h0 : σ 0 = N) (hci : cursorReg ≠ inputBaseReg) (h0c : cursorReg ≠ 0)
-    (h0i : inputBaseReg ≠ 0) :
-    (uniformCursorInitProg cursorReg inputBaseReg).eval σ inputBaseReg =
-        uniformAddrNat N ∧
-    (uniformCursorInitProg cursorReg inputBaseReg).eval σ cursorReg =
-        uniformAddrNat N ∧
-    (uniformCursorInitProg cursorReg inputBaseReg).eval σ 0 = N := by
-  have hC : uniformAddrE.eval σ = uniformAddrNat N := by
-    rw [uniformAddrE_eval, h0]
-  have hσ :
-      (uniformCursorInitProg cursorReg inputBaseReg).eval σ =
-        writeReg (writeReg σ inputBaseReg (uniformAddrNat N))
-          cursorReg (uniformAddrNat N) := by
-    simp [uniformCursorInitProg, eval_seq, eval_assign, Expr.eval, hC]
-  rw [hσ]
-  refine ⟨?_, ?_, ?_⟩
-  · rw [writeReg_diff _ cursorReg _ inputBaseReg (Ne.symm hci), writeReg_same]
-  · rw [writeReg_same]
-  · rw [writeReg_diff _ cursorReg _ 0 (Ne.symm h0c),
-      writeReg_diff _ inputBaseReg _ 0 (Ne.symm h0i), h0]
-
-lemma uniformCursorInitProg_frame
-    (cursorReg inputBaseReg r : ℕ) (σ : Store)
-    (hrc : r ≠ cursorReg) (hri : r ≠ inputBaseReg) :
-    (uniformCursorInitProg cursorReg inputBaseReg).eval σ r = σ r := by
-  simp [uniformCursorInitProg, eval_seq, eval_assign, Expr.eval,
-    writeReg_diff _ cursorReg _ r hrc, writeReg_diff _ inputBaseReg _ r hri]
-
 lemma encodeList_length_ge_count {α : Type} (enc : α → Bits) (xs : List α) :
     xs.length + 1 ≤ (encodeList enc xs).length :=
   encodeList_length_ge enc xs
@@ -661,67 +631,50 @@ def uctControlRegs : List ℕ :=
 def uniformControlInitProg : Program :=
   zeroRegsProg uctControlRegs
 
-lemma uctControlRegs_not_bound : uctBoundReg ∉ uctControlRegs := by
-  simp [uctControlRegs, uctBoundReg, uctPolReg, uctVarReg, uctDoneReg, uctOuterReg,
-    uctRemainingReg, uctMaxReg, uctLengthReg, uctFreshReg, uctCountReg, uctTmpReg,
-    uctSeenReg]
+/-- The cursor and control initialisation as one stage, so that later proofs do not depend on the
+order of its two parts. -/
+def uniformDecodeInitProg : Program :=
+  (uniformCursorInitProg uctCursorReg uctInputBaseReg).seq uniformControlInitProg
 
-lemma uctControlRegs_not_cursor : uctCursorReg ∉ uctControlRegs := by
-  simp [uctControlRegs, uctCursorReg, uctPolReg, uctVarReg, uctDoneReg, uctOuterReg,
-    uctRemainingReg, uctMaxReg, uctLengthReg, uctFreshReg, uctCountReg, uctTmpReg,
-    uctSeenReg]
+/-- Registers the decoder initialisation may write. -/
+def uctDecodeInitRegs : List ℕ := uctCursorReg :: uctInputBaseReg :: uctControlRegs
 
-lemma uctControlRegs_not_inputBase : uctInputBaseReg ∉ uctControlRegs := by
-  simp [uctControlRegs, uctInputBaseReg, uctPolReg, uctVarReg, uctDoneReg, uctOuterReg,
-    uctRemainingReg, uctMaxReg, uctLengthReg, uctFreshReg, uctCountReg, uctTmpReg,
-    uctSeenReg]
+lemma uniformDecodeInitProg_avoids :
+    uniformDecodeInitProg.Avoids (· ∉ uctDecodeInitRegs) := by
+  decide +kernel
 
-lemma not_mem_uctControlRegs_of_ge (r : ℕ) (hr : uctRegTop ≤ r) :
-    r ∉ uctControlRegs := by
+lemma uniformDecodeInitProg_frame (σ : Store) {r : ℕ} (hr : r ∉ uctDecodeInitRegs) :
+    uniformDecodeInitProg.eval σ r = σ r :=
+  uniformDecodeInitProg_avoids.eval_frame σ hr
+
+lemma not_mem_uctDecodeInitRegs_of_ge (r : ℕ) (hr : uctRegTop ≤ r) :
+    r ∉ uctDecodeInitRegs := by
   have hlt := uctDecodeRegs_lt_uctRegTop
-  simp only [uctControlRegs, List.mem_cons, List.not_mem_nil, or_false, not_or]
+  simp only [uctDecodeInitRegs, uctControlRegs, List.mem_cons, List.not_mem_nil, or_false, not_or]
   omega
 
-lemma uniformControlInitProg_zero (r : ℕ) (σ : Store) (hr : r ∈ uctControlRegs) :
-    (uniformControlInitProg.eval σ) r = 0 :=
-  zeroRegsProg_zero uctControlRegs r σ hr
+lemma uctBoundReg_not_mem_uctDecodeInitRegs : uctBoundReg ∉ uctDecodeInitRegs := by
+  decide
 
-lemma uniformControlInitProg_frame (r : ℕ) (σ : Store) (hr : r ∉ uctControlRegs) :
-    (uniformControlInitProg.eval σ) r = σ r :=
-  zeroRegsProg_frame uctControlRegs r σ hr
+lemma uniformDecodeInitProg_base (σ : Store) :
+    uniformDecodeInitProg.eval σ uctInputBaseReg = uniformAddrNat (σ 0) ∧
+    uniformDecodeInitProg.eval σ uctCursorReg = uniformAddrNat (σ 0) := by
+  simp [uniformDecodeInitProg, uniformCursorInitProg, uniformControlInitProg, zeroRegsProg,
+    uctControlRegs, eval_seq, eval_assign, Expr.eval, writeReg, uctCursorReg, uctInputBaseReg,
+    uctPolReg, uctVarReg, uctDoneReg, uctOuterReg, uctRemainingReg, uctMaxReg, uctLengthReg,
+    uctFreshReg, uctCountReg, uctTmpReg, uctSeenReg, uniformAddrE_eval]
 
-lemma uniformCursorInitProg_after_relocate (bits : Bits) :
-    let σ := (uniformCursorInitProg uctCursorReg uctInputBaseReg).eval
-      (uniformRelocateProg.eval (bitInputStore bits))
-    σ uctBoundReg = bits.length ∧
-    σ uctInputBaseReg = uniformAddrNat bits.length ∧
-    σ uctCursorReg = uniformAddrNat bits.length := by
-  have hp := uniformRelocateProg_bitInputStore bits
-  have h := uniformCursorInitProg_eval uctCursorReg uctInputBaseReg
-    (uniformRelocateProg.eval (bitInputStore bits)) bits.length hp.1
-    (by decide) (by decide) (by decide)
-  exact ⟨h.2.2, h.1, h.2.1⟩
+lemma uniformDecodeInitProg_zero (σ : Store) {r : ℕ} (hr : r ∈ uctControlRegs) :
+    uniformDecodeInitProg.eval σ r = 0 := by
+  simp only [uctControlRegs, List.mem_cons, List.not_mem_nil, or_false] at hr
+  rcases hr with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
+  simp [uniformDecodeInitProg, uniformCursorInitProg, uniformControlInitProg, zeroRegsProg,
+    uctControlRegs, eval_seq, eval_assign, Expr.eval, writeReg, uctCursorReg, uctInputBaseReg,
+    uctPolReg, uctVarReg, uctDoneReg, uctOuterReg, uctRemainingReg, uctMaxReg, uctLengthReg,
+    uctFreshReg, uctCountReg, uctTmpReg, uctSeenReg]
 
-lemma uniformCursorInitProg_bitsFrom (bits : Bits) :
-    BitsFrom
-      ((uniformCursorInitProg uctCursorReg uctInputBaseReg).eval
-        (uniformRelocateProg.eval (bitInputStore bits)))
-      (uniformAddrNat bits.length) bits := by
-  have hp := uniformRelocateProg_bitInputStore bits
-  intro i hi
-  have hge := uctRegTop_le_uniformAddrNat bits.length
-  have hlt := uctDecodeRegs_lt_uctRegTop
-  have haddr : uctCursorReg ≠ uniformAddrNat bits.length + i := by omega
-  have hbase : uctInputBaseReg ≠ uniformAddrNat bits.length + i := by omega
-  rw [uniformCursorInitProg_frame uctCursorReg uctInputBaseReg
-    (uniformAddrNat bits.length + i)
-    (uniformRelocateProg.eval (bitInputStore bits)) (Ne.symm haddr) (Ne.symm hbase)]
-  exact hp.2 i hi
-
-lemma uniformControlInitProg_after_cursor (bits : Bits) :
-    let σ := uniformControlInitProg.eval
-      ((uniformCursorInitProg uctCursorReg uctInputBaseReg).eval
-        (uniformRelocateProg.eval (bitInputStore bits)))
+lemma uniformDecodeInitProg_after_relocate (bits : Bits) :
+    let σ := uniformDecodeInitProg.eval (uniformRelocateProg.eval (bitInputStore bits))
     σ uctBoundReg = bits.length ∧
     σ uctInputBaseReg = uniformAddrNat bits.length ∧
     σ uctCursorReg = uniformAddrNat bits.length ∧
@@ -729,39 +682,33 @@ lemma uniformControlInitProg_after_cursor (bits : Bits) :
     σ uctRemainingReg = 0 ∧ σ uctMaxReg = 0 ∧ σ uctLengthReg = 0 ∧
     σ uctFreshReg = 0 ∧ σ uctCountReg = 0 ∧ σ uctTmpReg = 0 ∧
     σ uctSeenReg = 0 := by
-  set σc := (uniformCursorInitProg uctCursorReg uctInputBaseReg).eval
-    (uniformRelocateProg.eval (bitInputStore bits))
-  have hc := uniformCursorInitProg_after_relocate bits
-  have hb := uniformControlInitProg_frame uctBoundReg σc uctControlRegs_not_bound
-  have hi := uniformControlInitProg_frame uctInputBaseReg σc uctControlRegs_not_inputBase
-  have hcur := uniformControlInitProg_frame uctCursorReg σc uctControlRegs_not_cursor
-  refine ⟨hb.trans hc.1, hi.trans hc.2.1, hcur.trans hc.2.2, ?_, ?_, ?_, ?_,
-    ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  · exact uniformControlInitProg_zero _ σc (by simp [uctControlRegs])
-  · exact uniformControlInitProg_zero _ σc (by simp [uctControlRegs])
-  · exact uniformControlInitProg_zero _ σc (by simp [uctControlRegs])
-  · exact uniformControlInitProg_zero _ σc (by simp [uctControlRegs])
-  · exact uniformControlInitProg_zero _ σc (by simp [uctControlRegs])
-  · exact uniformControlInitProg_zero _ σc (by simp [uctControlRegs])
-  · exact uniformControlInitProg_zero _ σc (by simp [uctControlRegs])
-  · exact uniformControlInitProg_zero _ σc (by simp [uctControlRegs])
-  · exact uniformControlInitProg_zero _ σc (by simp [uctControlRegs])
-  · exact uniformControlInitProg_zero _ σc (by simp [uctControlRegs])
-  · exact uniformControlInitProg_zero _ σc (by simp [uctControlRegs])
+  have h0 := (uniformRelocateProg_bitInputStore bits).1
+  have hb := uniformDecodeInitProg_frame (uniformRelocateProg.eval (bitInputStore bits))
+    uctBoundReg_not_mem_uctDecodeInitRegs
+  have hbase := uniformDecodeInitProg_base (uniformRelocateProg.eval (bitInputStore bits))
+  rw [h0] at hbase
+  exact ⟨hb.trans h0, hbase.1, hbase.2,
+    uniformDecodeInitProg_zero _ (by simp [uctControlRegs]),
+    uniformDecodeInitProg_zero _ (by simp [uctControlRegs]),
+    uniformDecodeInitProg_zero _ (by simp [uctControlRegs]),
+    uniformDecodeInitProg_zero _ (by simp [uctControlRegs]),
+    uniformDecodeInitProg_zero _ (by simp [uctControlRegs]),
+    uniformDecodeInitProg_zero _ (by simp [uctControlRegs]),
+    uniformDecodeInitProg_zero _ (by simp [uctControlRegs]),
+    uniformDecodeInitProg_zero _ (by simp [uctControlRegs]),
+    uniformDecodeInitProg_zero _ (by simp [uctControlRegs]),
+    uniformDecodeInitProg_zero _ (by simp [uctControlRegs]),
+    uniformDecodeInitProg_zero _ (by simp [uctControlRegs])⟩
 
-lemma uniformControlInitProg_bitsFrom (bits : Bits) :
+lemma uniformDecodeInitProg_bitsFrom (bits : Bits) :
     BitsFrom
-      (uniformControlInitProg.eval
-        ((uniformCursorInitProg uctCursorReg uctInputBaseReg).eval
-          (uniformRelocateProg.eval (bitInputStore bits))))
+      (uniformDecodeInitProg.eval (uniformRelocateProg.eval (bitInputStore bits)))
       (uniformAddrNat bits.length) bits := by
   intro i hi
-  have hr : uniformAddrNat bits.length + i ∉ uctControlRegs :=
-    not_mem_uctControlRegs_of_ge _ (by
-      have hge := uctRegTop_le_uniformAddrNat bits.length
-      omega)
-  rw [uniformControlInitProg_frame _ _ hr]
-  exact uniformCursorInitProg_bitsFrom bits i hi
+  rw [uniformDecodeInitProg_frame _ (not_mem_uctDecodeInitRegs_of_ge _ (by
+    have hge := uctRegTop_le_uniformAddrNat bits.length
+    omega))]
+  exact (uniformRelocateProg_bitInputStore bits).2 i hi
 
 lemma decodeCNFStepDynamic_uct_eval
     (bound a m base c k : ℕ) (ls : List Literal) (tail : Bits) (τ : Store)

@@ -150,8 +150,7 @@ lemma secondPassStartupProgramAt_bound_frame
 lemma uniformSatToThreeCNFProg_eval (σ : Store) :
     uniformSatToThreeCNFProg.eval σ =
       let σr := uniformRelocateProg.eval σ
-      let σc := (uniformCursorInitProg uctCursorReg uctInputBaseReg).eval σr
-      let σi := uniformControlInitProg.eval σc
+      let σi := uniformDecodeInitProg.eval σr
       let σd :=
         (decodeCNFProgramAtSeen uctCursorReg uctPolReg uctVarReg uctDoneReg uctOuterReg
           uctRemainingReg uctMaxReg uctLengthReg uctFreshReg uctCountReg uctTmpReg

@@ -193,8 +193,7 @@ def uniformSetArenaProg : Program :=
 /-- Single input-independent SAT→3CNF producer: relocate, decode, emit, publish ABI. -/
 def uniformSatToThreeCNFProg : Program :=
   Program.seq uniformRelocateProg <|
-  Program.seq (uniformCursorInitProg uctCursorReg uctInputBaseReg) <|
-  Program.seq uniformControlInitProg <|
+  Program.seq uniformDecodeInitProg <|
   Program.seq
     (decodeCNFProgramAtSeen uctCursorReg uctPolReg uctVarReg uctDoneReg uctOuterReg
       uctRemainingReg uctMaxReg uctLengthReg uctFreshReg uctCountReg uctTmpReg

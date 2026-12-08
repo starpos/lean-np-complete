@@ -218,9 +218,7 @@ lemma cnfVarBound_eq_seen_max (φ : CNF) :
 
 lemma decodeCNFProgramAtSeen_uct_encodeCNF_zero_seed (φ : CNF) :
     let bits := encodeCNF φ
-    let σ := uniformControlInitProg.eval
-      ((uniformCursorInitProg uctCursorReg uctInputBaseReg).eval
-        (uniformRelocateProg.eval (bitInputStore bits)))
+    let σ := uniformDecodeInitProg.eval (uniformRelocateProg.eval (bitInputStore bits))
     (decodeCNFProgramAtSeen uctCursorReg uctPolReg uctVarReg uctDoneReg uctOuterReg
       uctRemainingReg uctMaxReg uctLengthReg uctFreshReg uctCountReg uctTmpReg
       uctBoundReg uctSeenReg).eval σ uctMaxReg =
@@ -238,32 +236,20 @@ lemma decodeCNFProgramAtSeen_uct_encodeCNF_zero_seed (φ : CNF) :
       uctBoundReg uctSeenReg).eval σ uctSeenReg =
         cnfSeenStat 0 (φ.clauses.map (fun c => c.lits)) := by
   set bits := encodeCNF φ
-  set σ := uniformControlInitProg.eval
-    ((uniformCursorInitProg uctCursorReg uctInputBaseReg).eval
-      (uniformRelocateProg.eval (bitInputStore bits)))
-  have hs := uniformControlInitProg_after_cursor bits
+  set σ := uniformDecodeInitProg.eval (uniformRelocateProg.eval (bitInputStore bits))
+  have hs := uniformDecodeInitProg_after_relocate bits
   have haddr : uctRegTop ≤ uniformAddrNat bits.length :=
     uctRegTop_le_uniformAddrNat _
   have hlists : BitsFrom σ (uniformAddrNat bits.length)
       (encodeList (encodeList encodeLiteral)
         (φ.clauses.map (fun c => c.lits)) ++ ([] : Bits)) := by
     simpa [σ, bits, encodeCNF_eq_lists, List.append_nil] using
-      uniformControlInitProg_bitsFrom bits
-  have hrem0 : σ uctRemainingReg = 0 := by
-    simpa [σ] using
-      uniformControlInitProg_zero uctRemainingReg _ (by simp [uctControlRegs])
-  have hmax0 : σ uctMaxReg = 0 := by
-    simpa [σ] using
-      uniformControlInitProg_zero uctMaxReg _ (by simp [uctControlRegs])
-  have hfresh0 : σ uctFreshReg = 0 := by
-    simpa [σ] using
-      uniformControlInitProg_zero uctFreshReg _ (by simp [uctControlRegs])
-  have hcount0 : σ uctCountReg = 0 := by
-    simpa [σ] using
-      uniformControlInitProg_zero uctCountReg _ (by simp [uctControlRegs])
-  have hseen0 : σ uctSeenReg = 0 := by
-    simpa [σ] using
-      uniformControlInitProg_zero uctSeenReg _ (by simp [uctControlRegs])
+      uniformDecodeInitProg_bitsFrom bits
+  have hrem0 : σ uctRemainingReg = 0 := hs.2.2.2.2.2.2.2.1
+  have hmax0 : σ uctMaxReg = 0 := hs.2.2.2.2.2.2.2.2.1
+  have hfresh0 : σ uctFreshReg = 0 := hs.2.2.2.2.2.2.2.2.2.2.1
+  have hcount0 : σ uctCountReg = 0 := hs.2.2.2.2.2.2.2.2.2.2.2.1
+  have hseen0 : σ uctSeenReg = 0 := hs.2.2.2.2.2.2.2.2.2.2.2.2.2
   obtain ⟨hmax', hfresh', hcount', hseen', _, _, _, _⟩ :=
     decodeCNFProgramAtSeen_uct_append bits.length
       (φ.clauses.map (fun c => c.lits)) ([] : Bits)
@@ -274,9 +260,7 @@ lemma decodeCNFProgramAtSeen_uct_encodeCNF_zero_seed (φ : CNF) :
 
 lemma uniformPostDecodeStatsProg_zero_seed (φ : CNF) :
     let bits := encodeCNF φ
-    let σ0 := uniformControlInitProg.eval
-      ((uniformCursorInitProg uctCursorReg uctInputBaseReg).eval
-        (uniformRelocateProg.eval (bitInputStore bits)))
+    let σ0 := uniformDecodeInitProg.eval (uniformRelocateProg.eval (bitInputStore bits))
     let σd :=
       (decodeCNFProgramAtSeen uctCursorReg uctPolReg uctVarReg uctDoneReg uctOuterReg
         uctRemainingReg uctMaxReg uctLengthReg uctFreshReg uctCountReg uctTmpReg
@@ -289,9 +273,7 @@ lemma uniformPostDecodeStatsProg_zero_seed (φ : CNF) :
   obtain ⟨hmax, hfresh, hcount, hseen⟩ :=
     decodeCNFProgramAtSeen_uct_encodeCNF_zero_seed φ
   set bits := encodeCNF φ
-  set σ0 := uniformControlInitProg.eval
-    ((uniformCursorInitProg uctCursorReg uctInputBaseReg).eval
-      (uniformRelocateProg.eval (bitInputStore bits)))
+  set σ0 := uniformDecodeInitProg.eval (uniformRelocateProg.eval (bitInputStore bits))
   set σd :=
     (decodeCNFProgramAtSeen uctCursorReg uctPolReg uctVarReg uctDoneReg uctOuterReg
       uctRemainingReg uctMaxReg uctLengthReg uctFreshReg uctCountReg uctTmpReg

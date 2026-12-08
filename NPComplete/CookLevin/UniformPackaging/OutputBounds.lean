@@ -68,6 +68,9 @@ lemma scanFree_uniformRelocateProg : ScanFree uniformRelocateProg := by
 lemma scanFree_uniformControlInitProg : ScanFree uniformControlInitProg := by
   simpa [uniformControlInitProg] using scanFree_zeroRegsProg uctControlRegs
 
+lemma scanFree_uniformDecodeInitProg : ScanFree uniformDecodeInitProg := by
+  simp [uniformDecodeInitProg, ScanFree, uniformCursorInitProg, scanFree_uniformControlInitProg]
+
 lemma scanFree_uniformPostDecodeStatsProg : ScanFree uniformPostDecodeStatsProg := by
   simp [ScanFree, uniformPostDecodeStatsProg]
 
@@ -86,10 +89,6 @@ lemma scanFree_uniformEmitResetProg : ScanFree uniformEmitResetProg := by
 lemma scanFree_finalizeOutputProg :
     ScanFree (finalizeOutputProg uctOutBaseReg uctOutLenReg) := by
   simp [ScanFree, finalizeOutputProg]
-
-lemma scanFree_uniformCursorInitProg (cursorReg inputBaseReg : ℕ) :
-    ScanFree (uniformCursorInitProg cursorReg inputBaseReg) := by
-  simp [ScanFree, uniformCursorInitProg]
 
 lemma scanFree_decodeUnaryStep (cursorReg countReg doneReg : ℕ) :
     ScanFree (decodeUnaryStep cursorReg countReg doneReg) := by

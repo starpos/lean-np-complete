@@ -32,9 +32,8 @@ lemma uniform_producer_pre_startup_arena_frame (σ : Store) {r : ℕ} (h0 : r �
 /-- The decode phase leaves the bound cell `0` and the input base register at their start values;
 these two cells feed the arena setup. -/
 lemma uniform_producer_pre_startup_decode_cells (φ : CNF) :
-    let σ0 := uniformControlInitProg.eval
-      ((uniformCursorInitProg uctCursorReg uctInputBaseReg).eval
-        (uniformRelocateProg.eval (bitInputStore (encodeCNF φ))))
+    let σ0 := uniformDecodeInitProg.eval
+      (uniformRelocateProg.eval (bitInputStore (encodeCNF φ)))
     let σd :=
       (decodeCNFProgramAtSeen uctCursorReg uctPolReg uctVarReg uctDoneReg uctOuterReg
         uctRemainingReg uctMaxReg uctLengthReg uctFreshReg uctCountReg uctTmpReg
@@ -42,9 +41,9 @@ lemma uniform_producer_pre_startup_decode_cells (φ : CNF) :
     σd 0 = (encodeCNF φ).length ∧
     σd uctInputBaseReg = uniformAddrNat (encodeCNF φ).length := by
   intro σ0 σd
-  have hs := uniformControlInitProg_after_cursor (encodeCNF φ)
+  have hs := uniformDecodeInitProg_after_relocate (encodeCNF φ)
   have hz : ∀ r, r ∈ uctControlRegs → σ0 r = 0 := fun r hr =>
-    uniformControlInitProg_zero r _ hr
+    uniformDecodeInitProg_zero _ hr
   have hfr := decodeCNFProgramAtSeen_uct_append (encodeCNF φ).length
     (φ.clauses.map (fun c => c.lits)) ([] : Bits) (uniformAddrNat (encodeCNF φ).length)
     0 0 0 0 σ0
@@ -54,7 +53,7 @@ lemma uniform_producer_pre_startup_decode_cells (φ : CNF) :
     (hz _ (by simp [uctControlRegs])) (hz _ (by simp [uctControlRegs]))
     (hz _ (by simp [uctControlRegs])) hs.1 (encodeCNF_scan_bounds φ)
     (by simpa [σ0, encodeCNF_eq_lists, List.append_nil] using
-      uniformControlInitProg_bitsFrom (encodeCNF φ))
+      uniformDecodeInitProg_bitsFrom (encodeCNF φ))
   refine ⟨hfr.2.2.2.2.2.2.1, ?_⟩
   exact (hfr.2.2.2.2.2.2.2 uctInputBaseReg (by decide) (by decide) (by decide) (by decide)
     (by decide) (by decide) (by decide) (by decide) (by decide)
@@ -63,9 +62,7 @@ lemma uniform_producer_pre_startup_decode_cells (φ : CNF) :
 lemma uniform_producer_pre_startup (φ : CNF) :
     let bits := encodeCNF φ
     let N := bits.length
-    let σ0 := uniformControlInitProg.eval
-      ((uniformCursorInitProg uctCursorReg uctInputBaseReg).eval
-        (uniformRelocateProg.eval (bitInputStore bits)))
+    let σ0 := uniformDecodeInitProg.eval (uniformRelocateProg.eval (bitInputStore bits))
     let σd :=
       (decodeCNFProgramAtSeen uctCursorReg uctPolReg uctVarReg uctDoneReg uctOuterReg
         uctRemainingReg uctMaxReg uctLengthReg uctFreshReg uctCountReg uctTmpReg
@@ -82,9 +79,7 @@ lemma uniform_producer_pre_startup (φ : CNF) :
     BitsFrom σa (uniformAddrNat N) bits := by
   set bits := encodeCNF φ
   set N := bits.length
-  set σ0 := uniformControlInitProg.eval
-    ((uniformCursorInitProg uctCursorReg uctInputBaseReg).eval
-      (uniformRelocateProg.eval (bitInputStore bits)))
+  set σ0 := uniformDecodeInitProg.eval (uniformRelocateProg.eval (bitInputStore bits))
   set σd :=
     (decodeCNFProgramAtSeen uctCursorReg uctPolReg uctVarReg uctDoneReg uctOuterReg
       uctRemainingReg uctMaxReg uctLengthReg uctFreshReg uctCountReg uctTmpReg
@@ -365,9 +360,7 @@ lemma uniform_producer_startup_aux_state (φ : CNF) :
         ((decodeCNFProgramAtSeen uctCursorReg uctPolReg uctVarReg uctDoneReg uctOuterReg
           uctRemainingReg uctMaxReg uctLengthReg uctFreshReg uctCountReg uctTmpReg
           uctBoundReg uctSeenReg).eval
-        (uniformControlInitProg.eval
-          ((uniformCursorInitProg uctCursorReg uctInputBaseReg).eval
-            (uniformRelocateProg.eval (bitInputStore bits)))))))
+        (uniformDecodeInitProg.eval (uniformRelocateProg.eval (bitInputStore bits))))))
     let σst :=
       (secondPassStartupProgramAt uctCursorReg uctInputBaseReg uctOuterReg uctDoneReg
         uctSavedBoundReg uctCurJ uctTmpJ uniformStartE uctFreshReg uctCountReg).eval σa
@@ -381,9 +374,7 @@ lemma uniform_producer_startup_aux_state (φ : CNF) :
     BitsFrom σf (uniformAddrNat N + φ.clauses.length + 1)
       (φ.clauses.map encodeClause).flatten := by
   intro bits N σa σst σf
-  set σ0 := uniformControlInitProg.eval
-    ((uniformCursorInitProg uctCursorReg uctInputBaseReg).eval
-      (uniformRelocateProg.eval (bitInputStore bits)))
+  set σ0 := uniformDecodeInitProg.eval (uniformRelocateProg.eval (bitInputStore bits))
   set σd :=
     (decodeCNFProgramAtSeen uctCursorReg uctPolReg uctVarReg uctDoneReg uctOuterReg
       uctRemainingReg uctMaxReg uctLengthReg uctFreshReg uctCountReg uctTmpReg
@@ -417,9 +408,7 @@ lemma uniform_producer_startup_aux_state (φ : CNF) :
 lemma uniform_producer_cnfEmitRel (φ : CNF) :
     let bits := encodeCNF φ
     let N := bits.length
-    let σ0 := uniformControlInitProg.eval
-      ((uniformCursorInitProg uctCursorReg uctInputBaseReg).eval
-        (uniformRelocateProg.eval (bitInputStore bits)))
+    let σ0 := uniformDecodeInitProg.eval (uniformRelocateProg.eval (bitInputStore bits))
     let σd :=
       (decodeCNFProgramAtSeen uctCursorReg uctPolReg uctVarReg uctDoneReg uctOuterReg
         uctRemainingReg uctMaxReg uctLengthReg uctFreshReg uctCountReg uctTmpReg

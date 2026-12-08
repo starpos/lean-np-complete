@@ -133,9 +133,7 @@ lemma uniform_decode_state_low_regs_cells (σ2 σ0 : Store)
 /-- The relocated CNF encoding, read as a clause list with empty tail, is readable from the
 decode phase's initial store. -/
 lemma uniform_decode_state_low_regs_lists (φ : CNF) :
-    BitsFrom (uniformControlInitProg.eval
-        ((uniformCursorInitProg uctCursorReg uctInputBaseReg).eval
-          (uniformRelocateProg.eval (bitInputStore (encodeCNF φ)))))
+    BitsFrom (uniformDecodeInitProg.eval (uniformRelocateProg.eval (bitInputStore (encodeCNF φ))))
       (uniformAddrNat (encodeCNF φ).length)
       (encodeList (encodeList encodeLiteral)
         (φ.clauses.map (fun c => c.lits)) ++ ([] : Bits)) := by
@@ -143,7 +141,7 @@ lemma uniform_decode_state_low_regs_lists (φ : CNF) :
       ([] : Bits) = encodeCNF φ := by
     simp [← encodeCNF_eq_lists φ, List.append_nil]
   rw [henc]
-  exact uniformControlInitProg_bitsFrom (encodeCNF φ)
+  exact uniformDecodeInitProg_bitsFrom (encodeCNF φ)
 
 /-- The decode phase's exit state: the scratch registers `pol`, `var`,
     `done`, `length`, and the seen flag all stay within the tight envelope's
@@ -152,43 +150,33 @@ lemma uniform_decode_state_low_regs (φ : CNF) :
     (decodeCNFProgramAtSeen uctCursorReg uctPolReg uctVarReg uctDoneReg uctOuterReg
       uctRemainingReg uctMaxReg uctLengthReg uctFreshReg uctCountReg uctTmpReg
       uctBoundReg uctSeenReg).eval
-      (uniformControlInitProg.eval
-        ((uniformCursorInitProg uctCursorReg uctInputBaseReg).eval
-          (uniformRelocateProg.eval (bitInputStore (encodeCNF φ)))))
+      (uniformDecodeInitProg.eval (uniformRelocateProg.eval (bitInputStore (encodeCNF φ))))
       uctPolReg ≤ 1 ∧
     (decodeCNFProgramAtSeen uctCursorReg uctPolReg uctVarReg uctDoneReg uctOuterReg
       uctRemainingReg uctMaxReg uctLengthReg uctFreshReg uctCountReg uctTmpReg
       uctBoundReg uctSeenReg).eval
-      (uniformControlInitProg.eval
-        ((uniformCursorInitProg uctCursorReg uctInputBaseReg).eval
-          (uniformRelocateProg.eval (bitInputStore (encodeCNF φ)))))
+      (uniformDecodeInitProg.eval (uniformRelocateProg.eval (bitInputStore (encodeCNF φ))))
       uctVarReg ≤ (encodeCNF φ).length ∧
     (decodeCNFProgramAtSeen uctCursorReg uctPolReg uctVarReg uctDoneReg uctOuterReg
       uctRemainingReg uctMaxReg uctLengthReg uctFreshReg uctCountReg uctTmpReg
       uctBoundReg uctSeenReg).eval
-      (uniformControlInitProg.eval
-        ((uniformCursorInitProg uctCursorReg uctInputBaseReg).eval
-          (uniformRelocateProg.eval (bitInputStore (encodeCNF φ)))))
+      (uniformDecodeInitProg.eval (uniformRelocateProg.eval (bitInputStore (encodeCNF φ))))
       uctDoneReg ≤ 1 ∧
     (decodeCNFProgramAtSeen uctCursorReg uctPolReg uctVarReg uctDoneReg uctOuterReg
       uctRemainingReg uctMaxReg uctLengthReg uctFreshReg uctCountReg uctTmpReg
       uctBoundReg uctSeenReg).eval
-      (uniformControlInitProg.eval
-        ((uniformCursorInitProg uctCursorReg uctInputBaseReg).eval
-          (uniformRelocateProg.eval (bitInputStore (encodeCNF φ)))))
+      (uniformDecodeInitProg.eval (uniformRelocateProg.eval (bitInputStore (encodeCNF φ))))
       uctLengthReg ≤ (encodeCNF φ).length ∧
     (decodeCNFProgramAtSeen uctCursorReg uctPolReg uctVarReg uctDoneReg uctOuterReg
       uctRemainingReg uctMaxReg uctLengthReg uctFreshReg uctCountReg uctTmpReg
       uctBoundReg uctSeenReg).eval
-      (uniformControlInitProg.eval
-        ((uniformCursorInitProg uctCursorReg uctInputBaseReg).eval
-          (uniformRelocateProg.eval (bitInputStore (encodeCNF φ)))))
+      (uniformDecodeInitProg.eval (uniformRelocateProg.eval (bitInputStore (encodeCNF φ))))
       uctSeenReg ≤ 1 := by
   set bits := encodeCNF φ with hbitsdef
   set N := bits.length
   obtain ⟨hb0, hbase0, hcursor0, hpol0, hvar0, hdone0, houter0, hrem0, hmax0, hlen0,
     hfresh0, hcount0, htmp0, hseen0⟩ :=
-    uniformControlInitProg_after_cursor bits
+    uniformDecodeInitProg_after_relocate bits
   have haddr : uctRegTop ≤ uniformAddrNat N := uctRegTop_le_uniformAddrNat N
   have hlt := uctDecodeRegs_lt_uctRegTop
   have hlists := uniform_decode_state_low_regs_lists φ
@@ -201,16 +189,12 @@ lemma uniform_decode_state_low_regs (φ : CNF) :
   obtain ⟨hcur0, houter0', hdone0', hframe0⟩ :=
     decode_cnf_outer_decode uctCursorReg uctOuterReg uctDoneReg N (uniformAddrNat N)
       (φ.clauses.map (fun c => c.lits)) ([] : Bits)
-      (uniformControlInitProg.eval
-        ((uniformCursorInitProg uctCursorReg uctInputBaseReg).eval
-          (uniformRelocateProg.eval (bitInputStore bits))))
+      (uniformDecodeInitProg.eval (uniformRelocateProg.eval (bitInputStore bits)))
       (by decide) (by decide) (by decide) houterBelow hcursor0 houterLe hlists
   set σ2 := (decodeNatProgram uctCursorReg uctOuterReg uctDoneReg N).eval
     ((Program.assign uctOuterReg (.const 0)).eval
       ((Program.assign uctDoneReg (.const 0)).eval
-        (uniformControlInitProg.eval
-          ((uniformCursorInitProg uctCursorReg uctInputBaseReg).eval
-            (uniformRelocateProg.eval (bitInputStore bits)))))) with hσ2def
+        (uniformDecodeInitProg.eval (uniformRelocateProg.eval (bitInputStore bits))))) with hσ2def
   have hprogeq := uniform_decode_state_low_regs_prog_eq N
     (φ.clauses.map (fun c => c.lits)).length _ σ2 hb0 hσ2def houter0'
   have hcells := uniform_decode_state_low_regs_cells σ2 _ hframe0 N hmax0 hfresh0 hcount0 hseen0

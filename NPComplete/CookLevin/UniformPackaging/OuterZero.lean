@@ -270,8 +270,7 @@ lemma uniformProducerResetStore_cellsZeroFrom (φ : CNF) :
   set C := uniformAddrNat N
   set n := C + N with hn
   set σR := uniformRelocateProg.eval (bitInputStore bits)
-  set σC := (uniformCursorInitProg uctCursorReg uctInputBaseReg).eval σR
-  set σ0 := uniformControlInitProg.eval σC
+  set σ0 := uniformDecodeInitProg.eval σR
   set σd :=
     (decodeCNFProgramAtSeen uctCursorReg uctPolReg uctVarReg uctDoneReg uctOuterReg
       uctRemainingReg uctMaxReg uctLengthReg uctFreshReg uctCountReg uctTmpReg
@@ -289,7 +288,7 @@ lemma uniformProducerResetStore_cellsZeroFrom (φ : CNF) :
   have hlt := uctDecodeRegs_lt_uctRegTop
   have hltE := uctEmitRegs_lt_uctRegTop
   obtain ⟨hb0, hbase0, hcursor0, hpol0, hvar0, hdone0, houter0, hrem0, hmax0, hlen0,
-    hfresh0, hcount0, htmp0, hseen0⟩ := uniformControlInitProg_after_cursor bits
+    hfresh0, hcount0, htmp0, hseen0⟩ := uniformDecodeInitProg_after_relocate bits
   have hinit : CellsZeroFrom n (bitInputStore bits) := by
     intro i hi
     exact bitInputStore_eq_zero_of_ge_inputEnd bits i
@@ -298,16 +297,10 @@ lemma uniformProducerResetStore_cellsZeroFrom (φ : CNF) :
     refine cellsZeroFrom_of_frame ?_ hinit
     exact fun r hr => uniformRelocateProg_frame_ge (bitInputStore bits) N n hR0
       (by simp only [n, C]; exact le_rfl) r hr
-  have hcur : CellsZeroFrom n σC := by
+  have hctl : CellsZeroFrom n σ0 := by
     refine cellsZeroFrom_of_frame ?_ hreloc
     intro r hr
-    exact uniformCursorInitProg_frame uctCursorReg uctInputBaseReg r σR
-      (by omega)
-      (by omega)
-  have hctl : CellsZeroFrom n σ0 := by
-    refine cellsZeroFrom_of_frame ?_ hcur
-    intro r hr
-    exact uniformControlInitProg_frame r σC (not_mem_uctControlRegs_of_ge r (by omega))
+    exact uniformDecodeInitProg_frame σR (not_mem_uctDecodeInitRegs_of_ge r (by omega))
   have hbits0 : BitsFrom σ0 C
       (encodeList (encodeList encodeLiteral) (φ.clauses.map (fun c => c.lits)) ++
         ([] : Bits)) := by
@@ -315,7 +308,7 @@ lemma uniformProducerResetStore_cellsZeroFrom (φ : CNF) :
         ([] : Bits) = encodeCNF φ := by
       simp [encodeCNF_eq_lists, List.append_nil]
     rw [henc]
-    exact uniformControlInitProg_bitsFrom bits
+    exact uniformDecodeInitProg_bitsFrom bits
   have hdec : CellsZeroFrom n σd := by
     refine cellsZeroFrom_of_frame ?_ hctl
     intro r hr

@@ -96,6 +96,38 @@ lemma storeValuesLe_uniformEmitScratchResetProg (B : ℕ) (σ : Store)
   fun i => valuesLeOn_uniformEmitScratchResetProg B σ Set.univ hB1
     (valuesLeOn_of_storeValuesLe hσ) i (Set.mem_univ i)
 
+lemma exprBoundedIn_uniformAddrE_of_eval_le (B : ℕ) (σ : Store)
+    (h : uniformAddrE.eval σ ≤ B) : ExprBoundedIn B σ uniformAddrE := by
+  simp [uniformAddrE, uniformMFromN, uniformSlackE, ExprBoundedIn, Expr.eval] at h ⊢
+  have hp : 0 < σ 0 + 1 := Nat.succ_pos _
+  have h1 : σ 0 + 1 ≤ (σ 0 + 1) * (σ 0 + 1) := Nat.le_mul_of_pos_right _ hp
+  have h2 : (σ 0 + 1) * (σ 0 + 1) ≤ (σ 0 + 1) * ((σ 0 + 1) * (σ 0 + 1)) :=
+    Nat.le_mul_of_pos_left _ hp
+  omega
+
+lemma exprBoundedIn_uniformAddrE_congr (B : ℕ) {σ τ : Store} (h : τ 0 = σ 0)
+    (hσ : ExprBoundedIn B σ uniformAddrE) : ExprBoundedIn B τ uniformAddrE := by
+  simpa [uniformAddrE, uniformMFromN, uniformSlackE, ExprBoundedIn, Expr.eval, h] using hσ
+
+lemma uniformDecodeInitProg_stage_bound_cell {p : Program}
+    (hp : p = uniformCursorInitProg uctCursorReg uctInputBaseReg ∨ p = uniformControlInitProg)
+    (σ : Store) : p.eval σ uctBoundReg = σ uctBoundReg := by
+  rcases hp with rfl | rfl
+  · simp [uniformCursorInitProg, eval_seq, eval_assign, Expr.eval, writeReg_diff, uctBoundReg,
+      uctCursorReg, uctInputBaseReg]
+  · exact zeroRegsProg_frame uctControlRegs _ σ (by decide)
+
+lemma programBoundedIn_uniformCursorInitProg (B : ℕ) (σ : Store) (hB : uctRegTop ≤ B)
+    (haddr : ExprBoundedIn B σ uniformAddrE) :
+    ProgramBoundedIn B σ (uniformCursorInitProg uctCursorReg uctInputBaseReg) := by
+  have hlt := uctDecodeRegs_lt_uctRegTop
+  unfold uniformCursorInitProg
+  simp only [ProgramBoundedIn]
+  refine ⟨⟨by omega, haddr⟩, ?_⟩
+  refine ⟨by omega, ?_⟩
+  simp [ExprBoundedIn]
+  omega
+
 lemma programBoundedIn_uniformControlInitProg (B : ℕ) (σ : Store)
     (hB : uctRegTop ≤ B) :
     ProgramBoundedIn B σ uniformControlInitProg := by
@@ -103,6 +135,29 @@ lemma programBoundedIn_uniformControlInitProg (B : ℕ) (σ : Store)
   simp [uniformControlInitProg, zeroRegsProg, ProgramBoundedIn,
     ExprBoundedIn, uctControlRegs]
   omega
+
+lemma programBoundedIn_uniformDecodeInitProg (B : ℕ) (σ : Store)
+    (hB : uctRegTop ≤ B) (haddr : ExprBoundedIn B σ uniformAddrE) :
+    ProgramBoundedIn B σ uniformDecodeInitProg := by
+  have hstage : ∀ p : Program,
+      (p = uniformCursorInitProg uctCursorReg uctInputBaseReg ∨ p = uniformControlInitProg) →
+      ∀ τ : Store, τ uctBoundReg = σ uctBoundReg → ProgramBoundedIn B τ p := by
+    rintro p (rfl | rfl) τ h
+    · exact programBoundedIn_uniformCursorInitProg B τ hB
+        (exprBoundedIn_uniformAddrE_congr B h haddr)
+    · exact programBoundedIn_uniformControlInitProg B τ hB
+  simp only [uniformDecodeInitProg, ProgramBoundedIn]
+  exact ⟨hstage _ (by simp) σ rfl, hstage _ (by simp) _
+    (uniformDecodeInitProg_stage_bound_cell (by simp) σ)⟩
+
+lemma storeValuesLe_uniformDecodeInitProg (B : ℕ) (σ : Store)
+    (hB1 : 1 ≤ B) (hσ : StoreValuesLe B σ) (hBtop : uctRegTop ≤ B)
+    (haddr : uniformAddrE.eval σ ≤ B) :
+    StoreValuesLe B (uniformDecodeInitProg.eval σ) :=
+  program_eval_storeValuesLe σ uniformDecodeInitProg hB1 hσ
+    (programBoundedIn_uniformDecodeInitProg B σ hBtop
+      (exprBoundedIn_uniformAddrE_of_eval_le B σ haddr))
+    scanFree_uniformDecodeInitProg
 
 lemma storeValuesLe_uniformEmitAuxPairProg (B : ℕ) (σ : Store)
     (hB1 : 1 ≤ B) (hσ : StoreValuesLe B σ) (hBtop : uctRegTop ≤ B) :

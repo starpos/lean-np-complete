@@ -28,23 +28,20 @@ lemma uniform_producer_decode_prefix_bounded
     let bits := encodeCNF φ
     let σI := bitInputStore bits
     let σR := uniformRelocateProg.eval σI
-    let σC := (uniformCursorInitProg uctCursorReg uctInputBaseReg).eval σR
-    let σ0 := uniformControlInitProg.eval σC
+    let σ0 := uniformDecodeInitProg.eval σR
     let decoder := decodeCNFProgramAtSeen uctCursorReg uctPolReg uctVarReg uctDoneReg
       uctOuterReg uctRemainingReg uctMaxReg uctLengthReg uctFreshReg uctCountReg uctTmpReg
       uctBoundReg uctSeenReg
     let σd := decoder.eval σ0
     ProgramBoundedIn B σI uniformRelocateProg ∧
-      ProgramBoundedIn B σR (uniformCursorInitProg uctCursorReg uctInputBaseReg) ∧
-      ProgramBoundedIn B σC uniformControlInitProg ∧
+      ProgramBoundedIn B σR uniformDecodeInitProg ∧
       ProgramBoundedIn B σ0 decoder ∧ StoreValuesLe B σd := by
   dsimp only
   let bits := encodeCNF φ
   let N := bits.length
   let σI := bitInputStore bits
   let σR := uniformRelocateProg.eval σI
-  let σC := (uniformCursorInitProg uctCursorReg uctInputBaseReg).eval σR
-  let σ0 := uniformControlInitProg.eval σC
+  let σ0 := uniformDecodeInitProg.eval σR
   let decoder := decodeCNFProgramAtSeen uctCursorReg uctPolReg uctVarReg uctDoneReg uctOuterReg
     uctRemainingReg uctMaxReg uctLengthReg uctFreshReg uctCountReg uctTmpReg
     uctBoundReg uctSeenReg
@@ -76,23 +73,17 @@ lemma uniform_producer_decode_prefix_bounded
     apply exprBoundedIn_uniformAddrE_of_input φ B σR
     · exact h0R
     · exact hB
-  have hcursor : ProgramBoundedIn B σR
-      (uniformCursorInitProg uctCursorReg uctInputBaseReg) :=
-    programBoundedIn_uniformCursorInitProg_of_bounds B σR hBtop haddrE
-  have hσC : StoreValuesLe B σC := by
-    exact program_eval_storeValuesLe σR _ hB1 hσR hcursor
-      (scanFree_uniformCursorInitProg _ _)
-  have hcontrol : ProgramBoundedIn B σC uniformControlInitProg :=
-    programBoundedIn_uniformControlInitProg B σC hBtop
-  have hσ0 : StoreValuesLe B σ0 := by
-    exact program_eval_storeValuesLe σC _ hB1 hσC hcontrol scanFree_uniformControlInitProg
+  have hinit : ProgramBoundedIn B σR uniformDecodeInitProg :=
+    programBoundedIn_uniformDecodeInitProg B σR hBtop haddrE
+  have hσ0 : StoreValuesLe B σ0 :=
+    program_eval_storeValuesLe σR _ hB1 hσR hinit scanFree_uniformDecodeInitProg
   have hdecode : ProgramBoundedIn B σ0 decoder := by
-    simpa [decoder, σ0, σC, σR, σI, bits, N] using
+    simpa [decoder, σ0, σR, σI, bits, N] using
       programBoundedIn_decodeCNFProgramAtSeen_of_input φ B hB
   have hσd : StoreValuesLe B σd := by
     exact program_eval_storeValuesLe σ0 decoder hB1 hσ0 hdecode
       (by simpa [decoder] using scanFree_decodeCNFProgramAtSeen _ _ _ _ _ _ _ _ _ _ _ _ _)
-  exact ⟨hreloc, hcursor, hcontrol, hdecode, hσd⟩
+  exact ⟨hreloc, hinit, hdecode, hσd⟩
 
 lemma programBoundedIn_uniform_second_pass_rewind_of_pre_startup
     (φ : CNF) (B : ℕ) (σ : Store)
@@ -244,8 +235,7 @@ lemma uniform_producer_decoded_stats_bounds
     let bits := encodeCNF φ
     let σI := bitInputStore bits
     let σR := uniformRelocateProg.eval σI
-    let σC := (uniformCursorInitProg uctCursorReg uctInputBaseReg).eval σR
-    let σ0 := uniformControlInitProg.eval σC
+    let σ0 := uniformDecodeInitProg.eval σR
     let decoder := decodeCNFProgramAtSeen uctCursorReg uctPolReg uctVarReg uctDoneReg
       uctOuterReg uctRemainingReg uctMaxReg uctLengthReg uctFreshReg uctCountReg uctTmpReg
       uctBoundReg uctSeenReg
@@ -261,8 +251,7 @@ lemma uniform_producer_decoded_stats_bounds
   let K := uniformEmitTightEnvelope N
   let σI := bitInputStore bits
   let σR := uniformRelocateProg.eval σI
-  let σC := (uniformCursorInitProg uctCursorReg uctInputBaseReg).eval σR
-  let σ0 := uniformControlInitProg.eval σC
+  let σ0 := uniformDecodeInitProg.eval σR
   let decoder := decodeCNFProgramAtSeen uctCursorReg uctPolReg uctVarReg uctDoneReg uctOuterReg
     uctRemainingReg uctMaxReg uctLengthReg uctFreshReg uctCountReg uctTmpReg
     uctBoundReg uctSeenReg
@@ -277,20 +266,20 @@ lemma uniform_producer_decoded_stats_bounds
         σa uctFreshReg = (toThreeCNF φ).numVars ∧
         σa uctCountReg = (toThreeCNF φ).clauses.length ∧
         σa uctMaxReg = cnfVarBound φ ∧ BitsFrom σa (uniformAddrNat N) bits := by
-      simpa [σa, σs, σp, σd, decoder, σ0, σC, σR, σI, bits, N] using hpre
+      simpa [σa, σs, σp, σd, decoder, σ0, σR, σI, bits, N] using hpre
     exact ⟨hpre'.1, hpre'.2.1, hpre'.2.2.1, hpre'.2.2.2.1,
       hpre'.2.2.2.2.1, hpre'.2.2.2.2.2.1, hpre'.2.2.2.2.2.2⟩
   obtain ⟨hmaxD0, hfreshD0, _, hseenD0⟩ :=
     decodeCNFProgramAtSeen_uct_encodeCNF_zero_seed φ
   have hmaxD : σd uctMaxReg = cnfLiteralVarMaxStat 0
       (φ.clauses.map (fun c => c.lits)) := by
-    simpa [σd, decoder, σ0, σC, σR, σI, bits, N] using hmaxD0
+    simpa [σd, decoder, σ0, σR, σI, bits, N] using hmaxD0
   have hfreshD : σd uctFreshReg = cnfFreshBaseStat 0
       (φ.clauses.map (fun c => c.lits)) := by
-    simpa [σd, decoder, σ0, σC, σR, σI, bits, N] using hfreshD0
+    simpa [σd, decoder, σ0, σR, σI, bits, N] using hfreshD0
   have hseenD : σd uctSeenReg = cnfSeenStat 0
       (φ.clauses.map (fun c => c.lits)) := by
-    simpa [σd, decoder, σ0, σC, σR, σI, bits, N] using hseenD0
+    simpa [σd, decoder, σ0, σR, σI, bits, N] using hseenD0
   have hbounds : ∀ ls ∈ φ.clauses.map (fun c => c.lits),
       ls.length + 1 ≤ N ∧ ∀ l ∈ ls, l.var + 1 ≤ N := by
     simpa [N, bits] using encodeCNF_scan_bounds φ
@@ -440,8 +429,7 @@ lemma programBoundedIn_uniformProducerSetupProg
   set N := bits.length
   set σI := bitInputStore bits
   set σR := uniformRelocateProg.eval σI
-  set σC := (uniformCursorInitProg uctCursorReg uctInputBaseReg).eval σR
-  set σ0 := uniformControlInitProg.eval σC
+  set σ0 := uniformDecodeInitProg.eval σR
   set decoder := decodeCNFProgramAtSeen uctCursorReg uctPolReg uctVarReg uctDoneReg uctOuterReg
     uctRemainingReg uctMaxReg uctLengthReg uctFreshReg uctCountReg uctTmpReg
     uctBoundReg uctSeenReg
@@ -449,18 +437,14 @@ lemma programBoundedIn_uniformProducerSetupProg
   have hprefix := uniform_producer_decode_prefix_bounded φ B hB
   dsimp only at hprefix
   have hprefix' : ProgramBoundedIn B σI uniformRelocateProg ∧
-      ProgramBoundedIn B σR (uniformCursorInitProg uctCursorReg uctInputBaseReg) ∧
-      ProgramBoundedIn B σC uniformControlInitProg ∧
+      ProgramBoundedIn B σR uniformDecodeInitProg ∧
       ProgramBoundedIn B σ0 decoder ∧ StoreValuesLe B σd := by
-    simpa [σd, decoder, σ0, σC, σR, σI, bits] using hprefix
-  obtain ⟨hreloc, hcursor, hcontrol, hdecode, _⟩ := hprefix'
+    simpa [σd, decoder, σ0, σR, σI, bits] using hprefix
+  obtain ⟨hreloc, hinit, hdecode, _⟩ := hprefix'
   have h0R : σR 0 = N := by
     simpa [σR, σI, bits, N] using (uniformRelocateProg_bitInputStore bits).1
   have hσ0root : σ0 0 = N := by
-    have hc := uniformCursorInitProg_frame uctCursorReg uctInputBaseReg 0 σR
-      (by decide) (by decide)
-    have hcc := uniformControlInitProg_frame 0 σC uctControlRegs_not_bound
-    exact hcc.trans (hc.trans h0R)
+    exact (uniformDecodeInitProg_frame σR uctBoundReg_not_mem_uctDecodeInitRegs).trans h0R
   have hσd0 : σd 0 = N := by
     simpa [σd, decoder, uctBoundReg] using
       (decodeCNFProgramAtSeen_uct_bound_frame σ0).trans hσ0root
@@ -472,16 +456,15 @@ lemma programBoundedIn_uniformProducerSetupProg
   have hstats' : σd uctMaxReg + 1 ≤ B ∧
       σd uctMaxReg + 1 + σd uctFreshReg ≤ B ∧
       UniformProducerPreStartupFacts φ N σa := by
-    simpa [σa, σs, σp, σd, decoder, σ0, σC, σR, σI, bits, N] using hstats
+    simpa [σa, σs, σp, σd, decoder, σ0, σR, σI, bits, N] using hstats
   have htail := programBoundedIn_uniformProducerSetupProg_after_decode φ B σd hB
     (by simpa [N, bits] using hσd0)
     (by simpa [σa, σs, σp, N, bits] using hstats')
   unfold uniformProducerSetupProg uniformProducerSetupWith
   refine ⟨hreloc, ?_⟩
-  refine ⟨hcursor, ?_⟩
-  refine ⟨hcontrol, ?_⟩
+  refine ⟨hinit, ?_⟩
   refine ⟨hdecode, ?_⟩
-  simpa [σd, decoder, σ0, σC, σR, σI, bits, N] using htail
+  simpa [σd, decoder, σ0, σR, σI, bits, N] using htail
 
 lemma programBoundedIn_uniform_producer_outer_loop
     (φ : CNF) :

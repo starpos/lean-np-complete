@@ -413,15 +413,13 @@ lemma programBoundedIn_decodeCNFProgramAtSeen_of_input_global_bounds
 /-- Control registers right after the uniform startup of the decoder. -/
 lemma programBoundedIn_decodeCNFProgramAtSeen_of_input_init_values
     (bits : Bits) (σ0 : Store)
-    (hσ0 : σ0 = uniformControlInitProg.eval
-      ((uniformCursorInitProg uctCursorReg uctInputBaseReg).eval
-        (uniformRelocateProg.eval (bitInputStore bits)))) :
+    (hσ0 : σ0 = uniformDecodeInitProg.eval (uniformRelocateProg.eval (bitInputStore bits))) :
     σ0 uctBoundReg = bits.length ∧ σ0 uctCursorReg = uniformAddrNat bits.length ∧
       σ0 uctOuterReg = 0 ∧ σ0 uctRemainingReg = 0 ∧ σ0 uctMaxReg = 0 ∧
       σ0 uctFreshReg = 0 ∧ σ0 uctCountReg = 0 ∧ σ0 uctSeenReg = 0 ∧
       σ0 uctLengthReg = 0 := by
   obtain ⟨hb, -, hcursor, -, -, -, houter, hrem, hmax, hlen, hfresh, hcount, -, hseen⟩ :=
-    uniformControlInitProg_after_cursor bits
+    uniformDecodeInitProg_after_relocate bits
   subst hσ0
   exact ⟨hb, hcursor, houter, hrem, hmax, hfresh, hcount, hseen, hlen⟩
 
@@ -429,27 +427,13 @@ lemma programBoundedIn_decodeCNFProgramAtSeen_of_input_init_values
 lemma programBoundedIn_decodeCNFProgramAtSeen_of_input_init_store_le
     (φ : CNF) (B : ℕ) (hB : uniformEmitDispatchEnvelope (encodeCNF φ).length ≤ B)
     (σ0 : Store)
-    (hσ0 : σ0 = uniformControlInitProg.eval
-      ((uniformCursorInitProg uctCursorReg uctInputBaseReg).eval
-        (uniformRelocateProg.eval (bitInputStore (encodeCNF φ))))) :
+    (hσ0 : σ0 = uniformDecodeInitProg.eval (uniformRelocateProg.eval (bitInputStore (encodeCNF φ)))) :
     StoreValuesLe B σ0 := by
   have hKtop := uctRegTop_le_uniformEmitTightEnvelope (encodeCNF φ).length
   have hpos := uctRegTop_pos
   have hKtoB : uniformEmitTightEnvelope (encodeCNF φ).length ≤ B :=
     ((uniformEmitTightEnvelope_le_long_value_envelope _).trans
       (uniformEmitLongValueEnvelope_le_dispatch_envelope _)).trans hB
-  have hNK : (encodeCNF φ).length ≤ uniformEmitTightEnvelope (encodeCNF φ).length := by
-    simp [uniformEmitTightEnvelope, uniformMNat, uniformStartNat, uniformSlackNat,
-      relocateControlGap]
-    omega
-  have hσI : StoreValuesLe (uniformEmitTightEnvelope (encodeCNF φ).length)
-      (bitInputStore (encodeCNF φ)) := by
-    intro r
-    cases r with
-    | zero => exact hNK
-    | succ r =>
-        simp [bitInputStore]
-        split <;> omega
   have hR0 : (uniformRelocateProg.eval (bitInputStore (encodeCNF φ))) 0 =
       (encodeCNF φ).length := (uniformRelocateProg_bitInputStore (encodeCNF φ)).1
   have haddr : uniformAddrE.eval (uniformRelocateProg.eval (bitInputStore (encodeCNF φ))) ≤
@@ -458,28 +442,15 @@ lemma programBoundedIn_decodeCNFProgramAtSeen_of_input_init_store_le
     have h := uniform_split_tail_input_end_le_tight (encodeCNF φ).length
     simp [uniformAddrNat] at h ⊢
     omega
-  have hσ1 := storeValuesLe_assign (r := uctInputBaseReg)
-    (storeValuesLe_uniformRelocateProg_tight φ) haddr
-  have hσC : StoreValuesLe (uniformEmitTightEnvelope (encodeCNF φ).length)
-      ((uniformCursorInitProg uctCursorReg uctInputBaseReg).eval
-        (uniformRelocateProg.eval (bitInputStore (encodeCNF φ)))) := by
-    have hcursorExpr : (.reg uctInputBaseReg : Expr).eval
-        ((Program.assign uctInputBaseReg uniformAddrE).eval
-          (uniformRelocateProg.eval (bitInputStore (encodeCNF φ)))) ≤
-        uniformEmitTightEnvelope (encodeCNF φ).length := by
-      simpa [Expr.eval] using hσ1 uctInputBaseReg
-    simpa [uniformCursorInitProg, eval_seq] using storeValuesLe_assign hσ1 hcursorExpr
   subst hσ0
-  have hσ0K := program_eval_storeValuesLe _ uniformControlInitProg (by have := uctRegTop_pos; omega) hσC
-    (programBoundedIn_uniformControlInitProg _ _ hKtop) scanFree_uniformControlInitProg
-  exact fun r => (hσ0K r).trans hKtoB
+  exact fun r =>
+    (storeValuesLe_uniformDecodeInitProg _ _ (by have := uctRegTop_pos; omega)
+      (storeValuesLe_uniformRelocateProg_tight φ) hKtop haddr r).trans hKtoB
 
 /-- Cells at and above the end of the relocated input are zero after startup. -/
 lemma programBoundedIn_decodeCNFProgramAtSeen_of_input_init_zero
     (bits : Bits) (σ0 : Store)
-    (hσ0 : σ0 = uniformControlInitProg.eval
-      ((uniformCursorInitProg uctCursorReg uctInputBaseReg).eval
-        (uniformRelocateProg.eval (bitInputStore bits)))) :
+    (hσ0 : σ0 = uniformDecodeInitProg.eval (uniformRelocateProg.eval (bitInputStore bits))) :
     CellsZeroFrom (uniformAddrNat bits.length + bits.length) σ0 := by
   have hCtop := uctRegTop_le_uniformAddrNat bits.length
   have hlt := uctDecodeRegs_lt_uctRegTop
@@ -489,22 +460,14 @@ lemma programBoundedIn_decodeCNFProgramAtSeen_of_input_init_zero
       (uniformRelocateProg.eval (bitInputStore bits)) :=
     cellsZeroFrom_of_frame (fun r hr => uniformRelocateProg_frame_ge (bitInputStore bits)
       bits.length _ rfl le_rfl r hr) hzeroI
-  have hzeroC : CellsZeroFrom (uniformAddrNat bits.length + bits.length)
-      ((uniformCursorInitProg uctCursorReg uctInputBaseReg).eval
-        (uniformRelocateProg.eval (bitInputStore bits))) :=
-    cellsZeroFrom_of_frame (fun r hr => uniformCursorInitProg_frame uctCursorReg
-      uctInputBaseReg r _ (by omega)
-      (by omega)) hzeroR
   subst hσ0
-  exact cellsZeroFrom_of_frame (fun r hr => uniformControlInitProg_frame r _
-    (not_mem_uctControlRegs_of_ge r (by omega))) hzeroC
+  exact cellsZeroFrom_of_frame (fun r hr => uniformDecodeInitProg_frame _
+    (not_mem_uctDecodeInitRegs_of_ge r (by omega))) hzeroR
 
 /-- The relocated input window holds the encoded CNF after startup. -/
 lemma programBoundedIn_decodeCNFProgramAtSeen_of_input_init_bits
     (φ : CNF) (σ0 : Store)
-    (hσ0 : σ0 = uniformControlInitProg.eval
-      ((uniformCursorInitProg uctCursorReg uctInputBaseReg).eval
-        (uniformRelocateProg.eval (bitInputStore (encodeCNF φ))))) :
+    (hσ0 : σ0 = uniformDecodeInitProg.eval (uniformRelocateProg.eval (bitInputStore (encodeCNF φ)))) :
     BitsFrom σ0 (uniformAddrNat (encodeCNF φ).length)
       (encodeList (encodeList encodeLiteral) (φ.clauses.map (fun c => c.lits)) ++
         ([] : Bits)) := by
@@ -512,7 +475,7 @@ lemma programBoundedIn_decodeCNFProgramAtSeen_of_input_init_bits
       ([] : Bits) = encodeCNF φ := by
     simp [encodeCNF_eq_lists, List.append_nil]
   rw [henc, hσ0]
-  exact uniformControlInitProg_bitsFrom _
+  exact uniformDecodeInitProg_bitsFrom _
 
 /-- The two assignments before the outer-count decode keep the store bounded and
 leave the decode program bounded. -/
@@ -671,17 +634,13 @@ lemma programBoundedIn_decodeCNFProgramAtSeen_of_input
     (φ : CNF) (B : ℕ)
     (hB : uniformEmitDispatchEnvelope (encodeCNF φ).length ≤ B) :
     ProgramBoundedIn B
-      (uniformControlInitProg.eval
-        ((uniformCursorInitProg uctCursorReg uctInputBaseReg).eval
-          (uniformRelocateProg.eval (bitInputStore (encodeCNF φ)))))
+      (uniformDecodeInitProg.eval (uniformRelocateProg.eval (bitInputStore (encodeCNF φ))))
       (decodeCNFProgramAtSeen uctCursorReg uctPolReg uctVarReg uctDoneReg uctOuterReg
         uctRemainingReg uctMaxReg uctLengthReg uctFreshReg uctCountReg uctTmpReg
         uctBoundReg uctSeenReg) := by
   obtain ⟨hB1, hBtop, hinputTop, hglobal⟩ :=
     programBoundedIn_decodeCNFProgramAtSeen_of_input_global_bounds (encodeCNF φ).length B hB
-  generalize hσ0 : uniformControlInitProg.eval
-    ((uniformCursorInitProg uctCursorReg uctInputBaseReg).eval
-      (uniformRelocateProg.eval (bitInputStore (encodeCNF φ)))) = σ0
+  generalize hσ0 : uniformDecodeInitProg.eval (uniformRelocateProg.eval (bitInputStore (encodeCNF φ))) = σ0
   have hσ0' := hσ0.symm
   obtain ⟨hb0, hcursor0, -, hrem0, hmax0, hfresh0, hcount0, hseen0, hlen0⟩ :=
     programBoundedIn_decodeCNFProgramAtSeen_of_input_init_values (encodeCNF φ) σ0 hσ0'
@@ -983,18 +942,6 @@ lemma programBoundedIn_uniformRelocateProg_of_input
   change ProgramBoundedIn B σ
       (uniformRelocateSetup.seq (.forN (relocateCtlCell relocateLenJ) relocateStep))
   exact ⟨hsetup, ⟨hlen, by simpa [hbound] using hbody⟩⟩
-
-lemma programBoundedIn_uniformCursorInitProg_of_bounds
-    (B : ℕ) (σ : Store) (hBtop : uctRegTop ≤ B)
-    (haddr : ExprBoundedIn B σ uniformAddrE) :
-    ProgramBoundedIn B σ (uniformCursorInitProg uctCursorReg uctInputBaseReg) := by
-  have hlt := uctDecodeRegs_lt_uctRegTop
-  unfold uniformCursorInitProg
-  simp only [ProgramBoundedIn]
-  refine ⟨⟨by omega, haddr⟩, ?_⟩
-  refine ⟨by omega, ?_⟩
-  simp [ExprBoundedIn]
-  omega
 
 lemma programBoundedIn_uniformPostDecodeStatsProg_of_bounds
     (B : ℕ) (σ : Store) (hBtop : uctRegTop ≤ B)
