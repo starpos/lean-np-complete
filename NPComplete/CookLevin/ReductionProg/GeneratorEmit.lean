@@ -107,15 +107,23 @@ lemma emitter_rowCountReg_regs_distinct :
     emPtrJ ≠ emTblJ ∧ emRowJ ≠ rowCountReg ∧ emRowJ ≠ emTblJ := by
   norm_num [emCurJ, emTmpJ, emCntJ, emPtrJ, emRowJ, rowCountReg, emTblJ]
 
-/-- Every emitter register sits below the staged table, because the table starts
-past `generatorJmax` and that extent already clears `emRowJ`. -/
-lemma generator_em_reg_lt_table (p time : Polynomial ℕ) (d : TableauDescriptor)
-    (allowedIdx outIdx : List ℕ) (N j : ℕ) (hj : j ≤ emRowJ) :
-    setupM p time d allowedIdx N + j <
-      generatorTableBase p time d allowedIdx outIdx N := by
+/-- Each emitter register sits below the staged table, because the table starts
+past `generatorJmax` and that extent clears all five registers. -/
+lemma generator_em_regs_lt_table (p time : Polynomial ℕ) (d : TableauDescriptor)
+    (allowedIdx outIdx : List ℕ) (N : ℕ) :
+    setupM p time d allowedIdx N + emCurJ <
+        generatorTableBase p time d allowedIdx outIdx N ∧
+      setupM p time d allowedIdx N + emTmpJ <
+        generatorTableBase p time d allowedIdx outIdx N ∧
+      setupM p time d allowedIdx N + emCntJ <
+        generatorTableBase p time d allowedIdx outIdx N ∧
+      setupM p time d allowedIdx N + emPtrJ <
+        generatorTableBase p time d allowedIdx outIdx N ∧
+      setupM p time d allowedIdx N + emRowJ <
+        generatorTableBase p time d allowedIdx outIdx N := by
   simp [generatorTableBase, generatorJmax, generatorOutOffset,
     generatorArg2Offset, generatorArg1Offset, generatorKindOffset,
-    generatorPrefOffset, generatorPrefLen, emRowJ] at hj ⊢
+    generatorPrefOffset, generatorPrefLen, emCurJ, emTmpJ, emCntJ, emPtrJ, emRowJ]
   omega
 
 /-- The encoding fits in the workspace below `M`, so the ABI output range cannot
@@ -212,20 +220,10 @@ lemma generatorProgFull_meets_emitter_output (p time : Polynomial ℕ)
   have hrow : σ (M + rowCountReg) = φ.clauses.length := by
     simpa [σ, M, φ, N] using
       generatorProgFromBits_row_count p time d allowedIdx outIdx bits
-  have hloCur : M + emCurJ < tbl :=
-    generator_em_reg_lt_table p time d allowedIdx outIdx N emCurJ
-      (by norm_num [emCurJ, emRowJ])
-  have hloTmp : M + emTmpJ < tbl :=
-    generator_em_reg_lt_table p time d allowedIdx outIdx N emTmpJ
-      (by norm_num [emTmpJ, emRowJ])
-  have hloCnt : M + emCntJ < tbl :=
-    generator_em_reg_lt_table p time d allowedIdx outIdx N emCntJ
-      (by norm_num [emCntJ, emRowJ])
-  have hloPtr : M + emPtrJ < tbl :=
-    generator_em_reg_lt_table p time d allowedIdx outIdx N emPtrJ
-      (by norm_num [emPtrJ, emRowJ])
-  have hloRow : M + emRowJ < tbl :=
-    generator_em_reg_lt_table p time d allowedIdx outIdx N emRowJ (by omega)
+  obtain ⟨hloCur, hloTmp, hloCnt, hloPtr, hloRow⟩ :
+      M + emCurJ < tbl ∧ M + emTmpJ < tbl ∧ M + emCntJ < tbl ∧
+        M + emPtrJ < tbl ∧ M + emRowJ < tbl :=
+    generator_em_regs_lt_table p time d allowedIdx outIdx N
   have hM' : σ' 0 = M := by
     dsimp [σ']
     rw [ctlAssign_zero emCurJ _ σ (by norm_num [emCurJ]), hcore0]
