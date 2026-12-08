@@ -50,17 +50,6 @@ structure LongClauseRegisterSafety
       negPolReg remainingReg pol2Reg var2Reg pol3Reg var3Reg carryPolReg carryValReg
       posPolReg freshReg, r ≠ 0
 
-lemma long_clause_fixed_register_safety :
-    LongClauseRegisterSafety 32 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 := by
-  refine { register_nodup := ?_, below := ?_, nonzero := ?_ }
-  · decide
-  · intro r hr
-    simp [longClauseRegisterList] at hr
-    omega
-  · intro r hr
-    simp [longClauseRegisterList] at hr
-    omega
-
 lemma LongClauseRegisterSafety.outer_not_mem_splitTailEmitStepWriteSet
     {start cursorReg lengthReg polReg varReg doneReg outerReg negPolReg remainingReg
       pol2Reg var2Reg pol3Reg var3Reg carryPolReg carryValReg posPolReg freshReg : ℕ}

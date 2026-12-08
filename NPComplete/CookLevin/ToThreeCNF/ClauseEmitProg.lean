@@ -614,27 +614,6 @@ structure ClauseEmitSafety
     (clauseEmitRegs cursorReg lengthReg polReg varReg doneReg outerReg freshReg
       posPolReg negPolReg).Nodup
 
-lemma clause_emit_fixed_safety : ClauseEmitSafety 10 1 2 3 4 5 6 7 8 9 :=
-  { cursor_below := by decide
-    length_below := by decide
-    pol_below := by decide
-    var_below := by decide
-    done_below := by decide
-    outer_below := by decide
-    fresh_below := by decide
-    pos_below := by decide
-    neg_below := by decide
-    cursor_nonzero := by decide
-    length_nonzero := by decide
-    pol_nonzero := by decide
-    var_nonzero := by decide
-    done_nonzero := by decide
-    outer_nonzero := by decide
-    fresh_nonzero := by decide
-    pos_nonzero := by decide
-    neg_nonzero := by decide
-    register_nodup := by decide }
-
 lemma ClauseEmitSafety.core_distinct
     {start cursorReg lengthReg polReg varReg doneReg outerReg freshReg posPolReg negPolReg : ℕ}
     (hs : ClauseEmitSafety start cursorReg lengthReg polReg varReg doneReg outerReg freshReg
