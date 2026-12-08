@@ -257,12 +257,14 @@ lemma relocateCtlAssign_programBoundedIn (τ : Store) (N B j : ℕ) (e : Expr)
 lemma relocateSetup_programBoundedIn (σ : Store) (N B : ℕ)
     (h0 : σ 0 = N) (hB : N + relocateControlGap + N ≤ B) :
     ProgramBoundedIn B σ relocateSetup := by
-  have hB' : N + 8 + N ≤ B := by simp [relocateControlGap] at hB ⊢; omega
-  simp [relocateControlGap] at hB
-  have hN1 : N + relocateSrcJ ≤ B := by simp [relocateSrcJ]; omega
-  have hN2 : N + relocateDstJ ≤ B := by simp [relocateDstJ]; omega
-  have hN3 : N + relocateLenJ ≤ B := by simp [relocateLenJ]; omega
-  have hN4 : N + relocateBaseJ ≤ B := by simp [relocateBaseJ]; omega
+  have hgap : N + relocateControlGap ≤ B := by omega
+  have hlt := relocate_ctl_lt_of_gap hgap
+  have hJ : relocateSrcJ ≤ relocateBaseJ ∧ relocateDstJ ≤ relocateBaseJ ∧
+      relocateLenJ ≤ relocateBaseJ := by decide
+  have hN1 : N + relocateSrcJ ≤ B := by omega
+  have hN2 : N + relocateDstJ ≤ B := by omega
+  have hN3 : N + relocateLenJ ≤ B := by omega
+  have hN4 : N + relocateBaseJ ≤ B := by omega
   have he1 : ExprBoundedIn B σ (.const 1) := by simp [ExprBoundedIn]; omega
   have hp1 := relocateCtlAssign_programBoundedIn σ N B relocateSrcJ (.const 1) h0 he1 hN1
   let σ1 := (relocateCtlAssign relocateSrcJ (.const 1)).eval σ
@@ -270,7 +272,7 @@ lemma relocateSetup_programBoundedIn (σ : Store) (N B : ℕ)
     dsimp [σ1]
     simp [relocateCtlAssign, relocateCtlAddr, relocateSrcJ, Expr.eval, writeReg, h0]
   have he2 : ExprBoundedIn B σ1 (.add (.reg 0) (.const relocateControlGap)) := by
-    simp [ExprBoundedIn, Expr.eval, relocateControlGap, h01]
+    simp [ExprBoundedIn, Expr.eval, h01]
     omega
   have hp2 := relocateCtlAssign_programBoundedIn σ1 N B relocateDstJ
     (.add (.reg 0) (.const relocateControlGap)) h01 he2 hN2
@@ -287,7 +289,7 @@ lemma relocateSetup_programBoundedIn (σ : Store) (N B : ℕ)
     dsimp [σ3]
     simp [relocateCtlAssign, relocateCtlAddr, relocateLenJ, Expr.eval, writeReg, h02]
   have he4 : ExprBoundedIn B σ3 (.add (.reg 0) (.const relocateControlGap)) := by
-    simp [ExprBoundedIn, Expr.eval, relocateControlGap, h03]
+    simp [ExprBoundedIn, Expr.eval, h03]
     omega
   have hp4 := relocateCtlAssign_programBoundedIn σ3 N B relocateBaseJ
     (.add (.reg 0) (.const relocateControlGap)) h03 he4 hN4
@@ -322,9 +324,10 @@ lemma relocateProg_programBoundedIn (σ : Store) (N B : ℕ)
     simp [relocateSrcJ, relocateDstJ, relocateLenJ, relocateBaseJ, h0]
   have hlen : ExprBoundedIn B (relocateSetup.eval σ)
       (relocateCtlCell relocateLenJ) := by
-    have hB' : N + 8 + N ≤ B := by simp [relocateControlGap] at hB ⊢; omega
+    have hlt := relocate_ctl_lt_of_gap (show N + relocateControlGap ≤ B by omega)
+    have hJ : relocateLenJ ≤ relocateBaseJ := by decide
     exact relocateCtlCell_exprBoundedIn (relocateSetup.eval σ) N B relocateLenJ hsetup0
-      (by simp [relocateLenJ]; omega)
+      (by omega)
   change ProgramBoundedIn B σ relocateSetup ∧
     ProgramBoundedIn B (relocateSetup.eval σ)
       (.forN (relocateCtlCell relocateLenJ) relocateStep)
