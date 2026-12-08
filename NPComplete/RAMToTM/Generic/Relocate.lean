@@ -65,6 +65,13 @@ def relocateSetup : Program :=
 def relocateProg : Program :=
   .seq relocateSetup (.forN (relocateCtlCell relocateLenJ) relocateStep)
 
+lemma relocateBaseJ_lt_relocateControlGap : relocateBaseJ < relocateControlGap := by
+  decide
+
+lemma relocate_ctl_lt_of_gap {N C : ℕ} (hgap : N + relocateControlGap ≤ C) :
+    N + relocateBaseJ < C :=
+  lt_of_lt_of_le (Nat.add_lt_add_left relocateBaseJ_lt_relocateControlGap N) hgap
+
 lemma relocateCtlAddr_eval (j : ℕ) (σ : Store) :
     (relocateCtlAddr j).eval σ = σ 0 + j := by
   simp [relocateCtlAddr, Expr.eval]
@@ -152,7 +159,7 @@ lemma relocateStep_invariant (σ τ : Store) (N C t : ℕ)
     RelocateInvariant σ (relocateStep.eval τ) N C (t + 1) := by
   obtain ⟨h0, hs, hd, hlen, hbase, hc, hlow⟩ := hInv
   have he := relocateStep_apply hgap ht h0 hs hd
-  have hg : N + 100 ≤ C := hgap
+  have hg : N + 4 < C := relocate_ctl_lt_of_gap hgap
   change τ (N + 1) = 1 + t at hs
   change τ (N + 2) = C + t at hd
   change τ (N + 3) = N at hlen
@@ -293,7 +300,7 @@ lemma relocateStep_programBoundedIn (τ : Store) (N C t B : ℕ)
     (hgap : N + relocateControlGap ≤ C) (ht : t < N)
     (hB : C + N ≤ B) :
     ProgramBoundedIn B τ relocateStep := by
-  have hg : N + 100 ≤ C := hgap
+  have hg : N + 4 < C := relocate_ctl_lt_of_gap hgap
   exact forwardCopyLoopStep_bounded (relocateStep_layout hgap ht)
     (forwardCopyLoopInv_zero h0 hs hd) Nat.one_pos (Nat.zero_le _) (show N + 1 ≤ B by omega)
     (show N + 2 ≤ B by omega) (show 1 + t + 1 ≤ B by omega) (show C + t + 1 ≤ B by omega)

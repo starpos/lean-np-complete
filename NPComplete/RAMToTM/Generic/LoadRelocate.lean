@@ -26,6 +26,14 @@ def loadRelocDstJ : ℕ := 2
 def loadRelocLenJ : ℕ := 3
 def loadRelocBaseJ : ℕ := 4
 
+lemma relocateControlGap_le_loadRelocControlGap :
+    relocateControlGap ≤ loadRelocControlGap := by
+  decide
+
+lemma relocate_gap_of_loadReloc_gap {N C : ℕ} (hgap : N + loadRelocControlGap ≤ C) :
+    N + relocateControlGap ≤ C :=
+  le_trans (Nat.add_le_add_left relocateControlGap_le_loadRelocControlGap N) hgap
+
 def loadRelocCtlAddr (j : ℕ) : Expr := .add (.reg 0) (.const j)
 def loadRelocCtlCell (j : ℕ) : Expr := .regInd (loadRelocCtlAddr j)
 def loadRelocCtlAssign (j : ℕ) (e : Expr) : Program :=
@@ -103,7 +111,7 @@ lemma loadRelocStep_invariant (σ τ : Store) (N C t : ℕ)
     (hgap : N + loadRelocControlGap ≤ C) (ht : t < N)
     (hInv : LoadRelocInvariant σ τ N C t) :
     LoadRelocInvariant σ (loadRelocStep.eval τ) N C (t + 1) := by
-  exact relocateStep_invariant σ τ N C t hgap ht hInv
+  exact relocateStep_invariant σ τ N C t (relocate_gap_of_loadReloc_gap hgap) ht hInv
 
 lemma loadRelocSetup_invariant (σ : Store) (N : ℕ) (h0 : σ 0 = N) :
     LoadRelocInvariant σ (loadRelocSetup.eval σ) N (N + (N + loadRelocControlGap)) 0 := by
@@ -160,8 +168,10 @@ lemma loadRelocStep_frame (τ : Store) (N C t : ℕ)
     (hd : τ (N + loadRelocDstJ) = C + t) :
     ∀ r, r < N + 1 ∨ C + N ≤ r → loadRelocStep.eval τ r = τ r := by
   intro r hr
-  have he := relocateStep_apply (τ := τ) hgap ht h0 hs hd r
-  have hg : N + 100 ≤ C := hgap
+  have hgap' := relocate_gap_of_loadReloc_gap hgap
+  have he := relocateStep_apply (τ := τ) hgap' ht h0 hs hd r
+  have hg : N + relocateBaseJ < C := relocate_ctl_lt_of_gap hgap'
+  simp only [relocateBaseJ] at hg
   rw [show loadRelocStep = relocateStep from rfl, he]
   split_ifs <;> omega
 
@@ -285,7 +295,7 @@ lemma loadRelocStep_programBoundedIn (τ : Store) (N C t B : ℕ)
     ProgramBoundedIn B τ loadRelocStep := by
   have hs' : τ (N + relocateSrcJ) = 1 + t := by simpa [relocateSrcJ, loadRelocSrcJ] using hs
   have hd' : τ (N + relocateDstJ) = C + t := by simpa [relocateDstJ, loadRelocDstJ] using hd
-  have hg' : N + relocateControlGap ≤ C := by simpa [relocateControlGap, loadRelocControlGap] using hgap
+  have hg' : N + relocateControlGap ≤ C := relocate_gap_of_loadReloc_gap hgap
   simpa [loadRelocStep, relocateStep, loadRelocCtlCell, relocateCtlCell,
     loadRelocCtlAddr, relocateCtlAddr, loadRelocCtlAssign, relocateCtlAssign,
     loadRelocSrcJ, relocateSrcJ, loadRelocDstJ, relocateDstJ] using

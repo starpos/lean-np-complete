@@ -127,7 +127,7 @@ lemma relocateStep_frame_ge (τ : Store) (N C n t : ℕ)
     (hd : τ (N + relocateDstJ) = C + t)
     (r : ℕ) (hr : n ≤ r) :
     (relocateStep.eval τ) r = τ r := by
-  have hgap100 : 100 = relocateControlGap := rfl
+  have hlt : N + 4 < C := relocate_ctl_lt_of_gap hgap
   rw [relocateStep_eval N C t τ h0 hs hd hgap]
   have h1 : ¬ r = C + t := by omega
   have h2 : ¬ r = N + relocateSrcJ := by
@@ -172,8 +172,8 @@ lemma relocate_loop_frame_ge (σ τ0 : Store) (N C n : ℕ)
 lemma uniformRelocateProg_frame_ge (σ : Store) (N n : ℕ)
     (h0 : σ 0 = N) (hn : uniformAddrNat N + N ≤ n) (r : ℕ) (hr : n ≤ r) :
     (uniformRelocateProg.eval σ) r = σ r := by
-  have hg100 : relocateControlGap = 100 := rfl
   have hgapge : N + relocateControlGap ≤ uniformAddrNat N := uniformAddrNat_ge_gap N
+  have hlt : N + 4 < uniformAddrNat N := relocate_ctl_lt_of_gap hgapge
   have hsetupInv : RelocateInvariant σ (uniformRelocateSetup.eval σ) N (uniformAddrNat N)
       0 := uniformRelocateSetup_invariant σ N h0
   have hsetupFrame : (uniformRelocateSetup.eval σ) r = σ r := by
