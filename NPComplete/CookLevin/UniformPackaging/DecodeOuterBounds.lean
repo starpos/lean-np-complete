@@ -1001,6 +1001,25 @@ lemma programBoundedIn_uniformPostDecodeStatsProg_of_bounds
         (.assign uctFreshReg (.add (.reg uctMaxReg) (.reg uctTmpReg)))) from
       ⟨hif, hlast⟩)
 
+lemma programBoundedIn_uniformStatsSaveProg (B : ℕ) (σ : Store) (hBtop : uctRegTop ≤ B)
+    (hmax : σ uctMaxReg + 1 ≤ B)
+    (hsum : σ uctMaxReg + 1 + σ uctFreshReg ≤ B) :
+    ProgramBoundedIn B σ uniformStatsSaveProg := by
+  have hsave : ∀ τ, ProgramBoundedIn B τ uniformSaveBoundProg := by
+    intro τ
+    apply programBoundedIn_uniformSaveBoundProg
+    have h := uctEmitRegs_lt_uctRegTop.2.2.2.2.2.2.2.2.2.2
+    omega
+  have hstats : ProgramBoundedIn B σ uniformPostDecodeStatsProg :=
+    programBoundedIn_uniformPostDecodeStatsProg_of_bounds B σ hBtop hmax hsum
+  have hstats' : ProgramBoundedIn B (uniformSaveBoundProg.eval σ) uniformPostDecodeStatsProg := by
+    apply programBoundedIn_uniformPostDecodeStatsProg_of_bounds B _ hBtop
+    · simpa [(uniformSaveBoundProg_eval σ).2 uctMaxReg (by decide)] using hmax
+    · simpa [(uniformSaveBoundProg_eval σ).2 uctMaxReg (by decide),
+        (uniformSaveBoundProg_eval σ).2 uctFreshReg (by decide)] using hsum
+  simp only [uniformStatsSaveProg, ProgramBoundedIn]
+  aesop
+
 lemma decodeCNFProgramAtSeen_uct_bound_frame (σ : Store) :
     (decodeCNFProgramAtSeen uctCursorReg uctPolReg uctVarReg uctDoneReg uctOuterReg
       uctRemainingReg uctMaxReg uctLengthReg uctFreshReg uctCountReg uctTmpReg

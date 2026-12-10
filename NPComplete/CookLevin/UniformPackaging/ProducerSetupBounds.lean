@@ -240,8 +240,7 @@ lemma uniform_producer_decoded_stats_bounds
       uctOuterReg uctRemainingReg uctMaxReg uctLengthReg uctFreshReg uctCountReg uctTmpReg
       uctBoundReg uctSeenReg
     let σd := decoder.eval σ0
-    let σp := uniformPostDecodeStatsProg.eval σd
-    let σs := uniformSaveBoundProg.eval σp
+    let σs := uniformStatsSaveProg.eval σd
     let σa := uniformSetArenaProg.eval σs
     σd uctMaxReg + 1 ≤ B ∧ σd uctMaxReg + 1 + σd uctFreshReg ≤ B ∧
       UniformProducerPreStartupFacts φ (encodeCNF φ).length σa := by
@@ -256,8 +255,7 @@ lemma uniform_producer_decoded_stats_bounds
     uctRemainingReg uctMaxReg uctLengthReg uctFreshReg uctCountReg uctTmpReg
     uctBoundReg uctSeenReg
   let σd := decoder.eval σ0
-  let σp := uniformPostDecodeStatsProg.eval σd
-  let σs := uniformSaveBoundProg.eval σp
+  let σs := uniformStatsSaveProg.eval σd
   let σa := uniformSetArenaProg.eval σs
   have hpre := uniform_producer_pre_startup φ
   have hpreFacts : UniformProducerPreStartupFacts φ N σa := by
@@ -266,7 +264,7 @@ lemma uniform_producer_decoded_stats_bounds
         σa uctFreshReg = (toThreeCNF φ).numVars ∧
         σa uctCountReg = (toThreeCNF φ).clauses.length ∧
         σa uctMaxReg = cnfVarBound φ ∧ BitsFrom σa (uniformAddrNat N) bits := by
-      simpa [σa, σs, σp, σd, decoder, σ0, σR, σI, bits, N] using hpre
+      simpa [σa, σs, σd, decoder, σ0, σR, σI, bits, N] using hpre
     exact ⟨hpre'.1, hpre'.2.1, hpre'.2.2.1, hpre'.2.2.2.1,
       hpre'.2.2.2.2.1, hpre'.2.2.2.2.2.1, hpre'.2.2.2.2.2.2⟩
   obtain ⟨hmaxD0, hfreshD0, _, hseenD0⟩ :=
@@ -287,24 +285,17 @@ lemma uniform_producer_decoded_stats_bounds
     rw [hmaxD]
     exact cnfLiteralVarMaxStat_le N 0 _ (by omega)
       (fun ls hls l hl => (hbounds ls hls).2 l hl)
-  have hσpFresh : σp uctFreshReg = (toThreeCNF φ).numVars := by
-    calc
-      σp uctFreshReg = σs uctFreshReg :=
-        ((uniformSaveBoundProg_eval σp).2 uctFreshReg (by decide)).symm
-      _ = σa uctFreshReg :=
-        (uniformSetArenaProg_frame σs (r := uctFreshReg) (by decide)).symm
-      _ = (toThreeCNF φ).numVars := hpreFacts.fresh
-  have hpostFresh : σp uctFreshReg =
+  have hσsFresh : σs uctFreshReg = (toThreeCNF φ).numVars := by
+    exact (uniformSetArenaProg_frame σs (r := uctFreshReg) (by decide)).symm.trans
+      hpreFacts.fresh
+  have hpostFresh : σs uctFreshReg =
       (if cnfSeenStat 0 (φ.clauses.map (fun c => c.lits)) ≠ 0 then
         cnfLiteralVarMaxStat 0 (φ.clauses.map (fun c => c.lits)) + 1
       else cnfLiteralVarMaxStat 0 (φ.clauses.map (fun c => c.lits))) +
         cnfFreshBaseStat 0 (φ.clauses.map (fun c => c.lits)) := by
-    simpa [σp] using (uniformPostDecodeStatsProg_eval σd
-      (cnfLiteralVarMaxStat 0 (φ.clauses.map (fun c => c.lits)))
-      (cnfFreshBaseStat 0 (φ.clauses.map (fun c => c.lits)))
-      (cnfSeenStat 0 (φ.clauses.map (fun c => c.lits))) hmaxD hfreshD hseenD).2.1
+    simpa [σs, hmaxD, hfreshD, hseenD] using (uniformStatsSaveProg_values σd).2.2.1
   have hfreshDLe : σd uctFreshReg ≤ K := by
-    rw [hσpFresh] at hpostFresh
+    rw [hσsFresh] at hpostFresh
     have hnumVarsK : (toThreeCNF φ).numVars ≤ K := by
       simpa [K, N, bits] using toThreeCNF_numVars_le_tight_envelope φ
     have hnonneg : 0 ≤ if cnfSeenStat 0 (φ.clauses.map (fun c => c.lits)) ≠ 0 then
@@ -324,43 +315,21 @@ lemma uniform_producer_decoded_stats_bounds
 
 lemma programBoundedIn_uniform_producer_setup_tail
     (B : ℕ) (σd : Store) (pStart : Program)
-    (hpostBound : ProgramBoundedIn B σd uniformPostDecodeStatsProg)
-    (hsaveBound : ProgramBoundedIn B
-      (uniformPostDecodeStatsProg.eval σd) uniformSaveBoundProg)
-    (hsetBound : ProgramBoundedIn B
-      (uniformSaveBoundProg.eval (uniformPostDecodeStatsProg.eval σd))
-      uniformSetArenaProg)
+    (hcombined : ProgramBoundedIn B σd uniformStatsSaveProg)
+    (hsetBound : ProgramBoundedIn B (uniformStatsSaveProg.eval σd) uniformSetArenaProg)
     (hstartup : ProgramBoundedIn B
-      (uniformSetArenaProg.eval
-        (uniformSaveBoundProg.eval (uniformPostDecodeStatsProg.eval σd))) pStart)
+      (uniformSetArenaProg.eval (uniformStatsSaveProg.eval σd)) pStart)
     (haux : ProgramBoundedIn B
-      (pStart.eval
-        (uniformSetArenaProg.eval
-          (uniformSaveBoundProg.eval (uniformPostDecodeStatsProg.eval σd))))
+      (pStart.eval (uniformSetArenaProg.eval (uniformStatsSaveProg.eval σd)))
       uniformEmitAuxPairProg)
     (hreset : ProgramBoundedIn B
       (uniformEmitAuxPairProg.eval
-        (pStart.eval
-          (uniformSetArenaProg.eval
-            (uniformSaveBoundProg.eval (uniformPostDecodeStatsProg.eval σd)))))
+        (pStart.eval (uniformSetArenaProg.eval (uniformStatsSaveProg.eval σd))))
       uniformEmitResetProg) :
     ProgramBoundedIn B σd
-      (uniformPostDecodeStatsProg.seq
-          (uniformSaveBoundProg.seq
-          (uniformSetArenaProg.seq
-            (pStart.seq
-              (uniformEmitAuxPairProg.seq (uniformEmitResetProg.seq Program.skip)))))) := by
-  have htailSeq : ProgramBoundedInSequence B σd
-      [uniformPostDecodeStatsProg, uniformSaveBoundProg, uniformSetArenaProg,
-        pStart, uniformEmitAuxPairProg, uniformEmitResetProg,
-        Program.skip] := by
-    exact .cons _ _ _ hpostBound (.cons _ _ _ hsaveBound
-      (.cons _ _ _ hsetBound
-        (.cons _ _ _ hstartup
-          (.cons _ _ _ haux
-            (.cons _ _ _ hreset
-              (.cons _ _ _ trivial (.nil _)))))))
-  simpa [programSequence] using programBoundedIn_programSequence B σd _ htailSeq
+      (uniformStatsSaveProg.seq (uniformSetArenaProg.seq
+        (pStart.seq (uniformEmitAuxPairProg.seq (uniformEmitResetProg.seq Program.skip))))) := by
+  exact ⟨hcombined, hsetBound, hstartup, haux, hreset, trivial⟩
 
 /-- Bound the setup suffix from the decoded CNF state through its final reset. -/
 lemma programBoundedIn_uniformProducerSetupProg_after_decode
@@ -370,35 +339,23 @@ lemma programBoundedIn_uniformProducerSetupProg_after_decode
     (hstats : σd uctMaxReg + 1 ≤ B ∧
       σd uctMaxReg + 1 + σd uctFreshReg ≤ B ∧
       UniformProducerPreStartupFacts φ (encodeCNF φ).length
-        (uniformSetArenaProg.eval
-          (uniformSaveBoundProg.eval (uniformPostDecodeStatsProg.eval σd)))) :
+        (uniformSetArenaProg.eval (uniformStatsSaveProg.eval σd))) :
     ProgramBoundedIn B σd
-      (uniformPostDecodeStatsProg.seq
-        (uniformSaveBoundProg.seq
-          (uniformSetArenaProg.seq
-            ((secondPassStartupProgramAt uctCursorReg uctInputBaseReg uctOuterReg uctDoneReg
-              uctSavedBoundReg uctCurJ uctTmpJ uniformStartE uctFreshReg uctCountReg).seq
-              (uniformEmitAuxPairProg.seq (uniformEmitResetProg.seq Program.skip)))))) := by
+      (uniformStatsSaveProg.seq
+        (uniformSetArenaProg.seq
+          ((secondPassStartupProgramAt uctCursorReg uctInputBaseReg uctOuterReg uctDoneReg
+            uctSavedBoundReg uctCurJ uctTmpJ uniformStartE uctFreshReg uctCountReg).seq
+            (uniformEmitAuxPairProg.seq (uniformEmitResetProg.seq Program.skip))))) := by
   set N := (encodeCNF φ).length
   have hBtop : uctRegTop ≤ B :=
     (uctRegTop_le_uniformEmitDispatchEnvelope N).trans (by simpa [N] using hB)
-  let σp := uniformPostDecodeStatsProg.eval σd
-  let σs := uniformSaveBoundProg.eval σp
+  let σs := uniformStatsSaveProg.eval σd
   let σa := uniformSetArenaProg.eval σs
   obtain ⟨hmaxBound, hsumBound, hpreFacts⟩ := hstats
-  have hpostBound : ProgramBoundedIn B σd uniformPostDecodeStatsProg :=
-    programBoundedIn_uniformPostDecodeStatsProg_of_bounds B σd hBtop
-      hmaxBound hsumBound
-  have hsaveBound : ProgramBoundedIn B σp uniformSaveBoundProg :=
-    programBoundedIn_uniformSaveBoundProg B σp
-      (by have := uctEmitRegs_lt_uctRegTop; omega)
-  have hσp0 : σp 0 = N := by
-    have hf := uniformPostDecodeStatsProg_frame σd (r := 0)
-      (by decide) (by decide) (by decide)
-    exact hf.trans hσd0
-  have hσsSaved : σs uctSavedBoundReg = N := by
-    change (uniformSaveBoundProg.eval σp) uctSavedBoundReg = N
-    rw [(uniformSaveBoundProg_eval σp).1, hσp0]
+  have hcombined : ProgramBoundedIn B σd uniformStatsSaveProg :=
+    programBoundedIn_uniformStatsSaveProg B σd hBtop hmaxBound hsumBound
+  have hσsSaved : σs uctSavedBoundReg = N :=
+    (uniformStatsSaveProg_values σd).1.trans hσd0
   have hME : ExprBoundedIn B σs uniformME :=
     exprBoundedIn_uniformME_of_input φ B σs hσsSaved hB
   have hsetBound : ProgramBoundedIn B σs uniformSetArenaProg := by
@@ -414,12 +371,11 @@ lemma programBoundedIn_uniformProducerSetupProg_after_decode
     programBoundedIn_uniformEmitAuxPairProg B σst hBtop
   have hreset : ProgramBoundedIn B σx uniformEmitResetProg :=
     programBoundedIn_uniformEmitResetProg B σx hBtop
-  exact programBoundedIn_uniform_producer_setup_tail B σd pStart hpostBound
-    (by simpa [σp] using hsaveBound)
-    (by simpa [σp, σs] using hsetBound)
-    (by simpa [σp, σs, σa] using hstartup)
-    (by simpa [σp, σs, σa, σst] using haux)
-    (by simpa [σp, σs, σa, σst, σx] using hreset)
+  exact programBoundedIn_uniform_producer_setup_tail B σd pStart hcombined
+    (by simpa [σs] using hsetBound)
+    (by simpa [σs, σa] using hstartup)
+    (by simpa [σs, σa, σst] using haux)
+    (by simpa [σs, σa, σst, σx] using hreset)
 
 lemma programBoundedIn_uniformProducerSetupProg
     (φ : CNF) (B : ℕ)
@@ -448,18 +404,17 @@ lemma programBoundedIn_uniformProducerSetupProg
   have hσd0 : σd 0 = N := by
     simpa [σd, decoder, uctBoundReg] using
       (decodeCNFProgramAtSeen_uct_bound_frame σ0).trans hσ0root
-  let σp := uniformPostDecodeStatsProg.eval σd
-  let σs := uniformSaveBoundProg.eval σp
+  let σs := uniformStatsSaveProg.eval σd
   let σa := uniformSetArenaProg.eval σs
   have hstats := uniform_producer_decoded_stats_bounds φ B hB
   dsimp only at hstats
   have hstats' : σd uctMaxReg + 1 ≤ B ∧
       σd uctMaxReg + 1 + σd uctFreshReg ≤ B ∧
       UniformProducerPreStartupFacts φ N σa := by
-    simpa [σa, σs, σp, σd, decoder, σ0, σR, σI, bits, N] using hstats
+    simpa [σa, σs, σd, decoder, σ0, σR, σI, bits, N] using hstats
   have htail := programBoundedIn_uniformProducerSetupProg_after_decode φ B σd hB
     (by simpa [N, bits] using hσd0)
-    (by simpa [σa, σs, σp, N, bits] using hstats')
+    (by simpa [σa, σs, N, bits] using hstats')
   unfold uniformProducerSetupProg uniformProducerSetupWith
   refine ⟨hreloc, ?_⟩
   refine ⟨hinit, ?_⟩

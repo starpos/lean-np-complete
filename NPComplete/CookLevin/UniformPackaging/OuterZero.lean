@@ -275,8 +275,7 @@ lemma uniformProducerResetStore_cellsZeroFrom (φ : CNF) :
     (decodeCNFProgramAtSeen uctCursorReg uctPolReg uctVarReg uctDoneReg uctOuterReg
       uctRemainingReg uctMaxReg uctLengthReg uctFreshReg uctCountReg uctTmpReg
       uctBoundReg uctSeenReg).eval σ0
-  set σp := uniformPostDecodeStatsProg.eval σd
-  set σs := uniformSaveBoundProg.eval σp
+  set σs := uniformStatsSaveProg.eval σd
   set σa := uniformSetArenaProg.eval σs
   set σst :=
     (secondPassStartupProgramAt uctCursorReg uctInputBaseReg uctOuterReg uctDoneReg
@@ -318,15 +317,10 @@ lemma uniformProducerResetStore_cellsZeroFrom (φ : CNF) :
       hCtop hcursor0 hrem0 hmax0 hfresh0 hcount0 hseen0 hb0
       (encodeCNF_scan_bounds φ) hbits0
       r (by omega)
-  have hpost : CellsZeroFrom n σp := by
+  have hsave : CellsZeroFrom n σs := by
     refine cellsZeroFrom_of_frame ?_ hdec
     intro r hr
-    exact uniformPostDecodeStatsProg_frame σd (by omega)
-      (by omega) (by omega)
-  have hsave : CellsZeroFrom n σs := by
-    refine cellsZeroFrom_of_frame ?_ hpost
-    intro r hr
-    exact (uniformSaveBoundProg_eval σp).2 r (by omega)
+    exact uniformStatsSaveProg_frame σd (by omega) (by omega) (by omega) (by omega)
   have harena : CellsZeroFrom n σa := by
     refine cellsZeroFrom_of_frame ?_ hsave
     intro r hr

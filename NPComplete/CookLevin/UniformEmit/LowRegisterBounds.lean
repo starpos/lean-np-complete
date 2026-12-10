@@ -449,10 +449,4 @@ lemma decodeCNFStepAtSeen_loop_low_regs
       rw [List.length_cons, loopEval_succ]
       exact hrest
 
-lemma uniformPostDecodeStatsProg_frame (σ : Store) {r : ℕ}
-    (h1 : r ≠ uctTmpReg) (h2 : r ≠ uctMaxReg) (h3 : r ≠ uctFreshReg) :
-    uniformPostDecodeStatsProg.eval σ r = σ r :=
-  (by decide +kernel : uniformPostDecodeStatsProg.Avoids
-    (fun x => x ≠ uctTmpReg ∧ x ≠ uctMaxReg ∧ x ≠ uctFreshReg)).eval_frame σ ⟨h1, h2, h3⟩
-
 end NPComplete.CookLevin

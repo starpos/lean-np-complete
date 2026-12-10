@@ -79,8 +79,7 @@ lemma uniformProducerResetStore_savedBound (φ : CNF) :
     (decodeCNFProgramAtSeen uctCursorReg uctPolReg uctVarReg uctDoneReg uctOuterReg
       uctRemainingReg uctMaxReg uctLengthReg uctFreshReg uctCountReg uctTmpReg
       uctBoundReg uctSeenReg).eval σ0
-  set σp := uniformPostDecodeStatsProg.eval σd
-  set σs := uniformSaveBoundProg.eval σp
+  set σs := uniformStatsSaveProg.eval σd
   set σa := uniformSetArenaProg.eval σs
   have hst := uniform_startup_preserves_savedBound φ σa hpre.1 hpre.2.2.2.1
     hpre.2.2.2.2.1
@@ -92,7 +91,7 @@ lemma uniformProducerResetStore_savedBound (φ : CNF) :
   set σx := uniformEmitAuxPairProg.eval σst
   have hz := uniformEmitResetProg_frame σx (r := uctSavedBoundReg)
     (by decide) (by decide)
-  simpa [uniformProducerResetStore, bits, N, σ0, σd, σp, σs, σa, σst, σx] using
+  simpa [uniformProducerResetStore, bits, N, σ0, σd, σs, σa, σst, σx] using
     hz.trans (hx.trans (hst.trans hpre.2.1))
 
 lemma uniform_producer_forN_eval (φ : CNF) (σ : Store)

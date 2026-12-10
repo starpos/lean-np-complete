@@ -616,23 +616,8 @@ lemma uniformProducerResetStore_tight_decode_stats (φ : CNF) (σ0 σd : Store)
 the post-decode statistics add it to the largest variable. -/
 lemma uniformProducerResetStore_tight_fresh_base_le (φ : CNF) :
     cnfFreshBaseStat 0 (φ.clauses.map (fun c => c.lits)) ≤ (toThreeCNF φ).numVars := by
-  have hpre := uniform_producer_pre_startup φ
-  simp only at hpre
-  set σ0 := uniformDecodeInitProg.eval (uniformRelocateProg.eval (bitInputStore (encodeCNF φ))) with hσ0
-  set σd := (decodeCNFProgramAtSeen uctCursorReg uctPolReg uctVarReg uctDoneReg uctOuterReg
-        uctRemainingReg uctMaxReg uctLengthReg uctFreshReg uctCountReg uctTmpReg
-        uctBoundReg uctSeenReg).eval σ0 with hσd
-  obtain ⟨hmaxD, hfreshD, -, hseenD, -⟩ :=
-    uniformProducerResetStore_tight_decode_stats φ σ0 σd hσ0 hσd
-  have hpost := uniformPostDecodeStatsProg_eval σd _ _ _ hmaxD hfreshD hseenD
-  have hσpFresh : (uniformPostDecodeStatsProg.eval σd) uctFreshReg = (toThreeCNF φ).numVars := by
-    have ha := uniformSetArenaProg_frame
-      (uniformSaveBoundProg.eval (uniformPostDecodeStatsProg.eval σd)) (r := uctFreshReg)
-      (by decide)
-    have hs := (uniformSaveBoundProg_eval (uniformPostDecodeStatsProg.eval σd)).2 uctFreshReg
-      (by decide)
-    exact (ha.trans hs).symm.trans hpre.2.2.2.1
-  rw [hpost.2.1] at hσpFresh
+  have h := cnfFreshBaseStat_toThreeCNF φ
+  have hadd := cnfFreshBaseStat_add (cnfVarBound φ) (φ.clauses.map (fun c => c.lits))
   omega
 
 /-- The store after the decoder pass respects the tight envelope. -/
@@ -707,12 +692,11 @@ lemma uniformProducerResetStore_tight_decoded_store (φ : CNF) (σ0 σd : Store)
 
 /-- The pre-startup facts of the arena store, restated from the producer relation. -/
 lemma uniformProducerResetStore_tight_pre_facts (φ : CNF) (σa : Store)
-    (hσa : σa = uniformSetArenaProg.eval (uniformSaveBoundProg.eval
-      (uniformPostDecodeStatsProg.eval
+    (hσa : σa = uniformSetArenaProg.eval (uniformStatsSaveProg.eval
         ((decodeCNFProgramAtSeen uctCursorReg uctPolReg uctVarReg uctDoneReg uctOuterReg
           uctRemainingReg uctMaxReg uctLengthReg uctFreshReg uctCountReg uctTmpReg
           uctBoundReg uctSeenReg).eval
-          (uniformDecodeInitProg.eval (uniformRelocateProg.eval (bitInputStore (encodeCNF φ)))))))) :
+          (uniformDecodeInitProg.eval (uniformRelocateProg.eval (bitInputStore (encodeCNF φ))))))) :
     UniformProducerPreStartupFacts φ (encodeCNF φ).length σa := by
   have hpre := uniform_producer_pre_startup φ
   simp only at hpre
@@ -727,75 +711,56 @@ lemma uniformProducerResetStore_tight_pre_facts (φ : CNF) (σa : Store)
     inputBits := hpre.2.2.2.2.2.2
   }
 
+lemma storeValuesLe_uniformStatsSaveProg (B : ℕ) (σ : Store) (hσ : StoreValuesLe B σ)
+    (hmax : (uniformStatsSaveProg.eval σ) uctMaxReg ≤ B)
+    (hfresh : (uniformStatsSaveProg.eval σ) uctFreshReg ≤ B) :
+    StoreValuesLe B (uniformStatsSaveProg.eval σ) := by
+  refine storeValuesLe_of_frame B σ _ [uctTmpReg, uctMaxReg, uctFreshReg, uctSavedBoundReg] hσ ?_ ?_
+  · intro r hr
+    apply uniformStatsSaveProg_frame σ
+    · intro h; apply hr; simp [h]
+    · intro h; apply hr; simp [h]
+    · intro h; apply hr; simp [h]
+    · intro h; apply hr; simp [h]
+  · intro r hr
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
+    rcases hr with rfl | rfl | rfl | rfl
+    · rw [(uniformStatsSaveProg_values σ).2.2.2]; exact hσ uctFreshReg
+    · exact hmax
+    · exact hfresh
+    · rw [(uniformStatsSaveProg_values σ).1]; exact hσ 0
+
 /-- The arena store (post-decode statistics, saved bound and arena root) respects the tight
-envelope: the statistics are bounded by the variable and clause counts and the root is `M`. -/
+ envelope: the statistics are bounded by the variable and clause counts and the root is `M`. -/
 lemma uniformProducerResetStore_tight_arena_store (φ : CNF) (σd σa : Store)
-    (hσa : σa = uniformSetArenaProg.eval (uniformSaveBoundProg.eval
-      (uniformPostDecodeStatsProg.eval σd)))
+    (hσa : σa = uniformSetArenaProg.eval (uniformStatsSaveProg.eval σd))
     (hσd : StoreValuesLe (uniformEmitTightEnvelope (encodeCNF φ).length) σd)
-    (hmaxD : σd uctMaxReg = cnfLiteralVarMaxStat 0 (φ.clauses.map (fun c => c.lits)))
-    (hfreshD : σd uctFreshReg = cnfFreshBaseStat 0 (φ.clauses.map (fun c => c.lits)))
-    (hseenD : σd uctSeenReg = cnfSeenStat 0 (φ.clauses.map (fun c => c.lits)))
-    (hboundD : σd uctBoundReg = (encodeCNF φ).length)
     (hpre : UniformProducerPreStartupFacts φ (encodeCNF φ).length σa) :
     StoreValuesLe (uniformEmitTightEnvelope (encodeCNF φ).length) σa := by
   set N := (encodeCNF φ).length
   set K := uniformEmitTightEnvelope N
-  set σp := uniformPostDecodeStatsProg.eval σd
-  set σs := uniformSaveBoundProg.eval σp
-  have hKtop : uctRegTop ≤ K := uctRegTop_le_uniformEmitTightEnvelope N
-  have hlt := uctDecodeRegs_lt_uctRegTop
-  have hltE := uctEmitRegs_lt_uctRegTop
-  have hC : uniformAddrNat N + N ≤ K := uniform_split_tail_input_end_le_tight N
-  have hN : N ≤ K := by omega
+  set σs := uniformStatsSaveProg.eval σd
   have hnum : (toThreeCNF φ).numVars ≤ K := by
     simpa [K, N] using toThreeCNF_numVars_le_tight_envelope φ
-  have hvarBound : cnfVarBound φ ≤ N := by simpa [N] using cnfVarBound_le_encodeCNF φ
-  have hfreshStat := uniformProducerResetStore_tight_fresh_base_le φ
-  have hpost := uniformPostDecodeStatsProg_eval σd _ _ _ hmaxD hfreshD hseenD
-  have hσpFresh : σp uctFreshReg = (toThreeCNF φ).numVars := by
-    have ha := uniformSetArenaProg_frame σs (r := uctFreshReg) (by decide)
-    have hs := (uniformSaveBoundProg_eval σp).2 uctFreshReg (by decide)
+  have hvar : cnfVarBound φ ≤ K := by
+    have h := cnfVarBound_le_encodeCNF φ
+    have hC := uniform_split_tail_input_end_le_tight N
+    omega
+  have hmaxs : σs uctMaxReg ≤ K := by
+    have hf := uniformSetArenaProg_frame σs (r := uctMaxReg) (by decide)
     rw [hσa] at hpre
-    exact (ha.trans hs).symm.trans hpre.fresh
-  have hσpMax : σp uctMaxReg = cnfVarBound φ := by
-    have ha := uniformSetArenaProg_frame σs (r := uctMaxReg) (by decide)
-    have hs := (uniformSaveBoundProg_eval σp).2 uctMaxReg (by decide)
+    rw [← hf, hpre.maxValue]
+    exact hvar
+  have hfreshs : σs uctFreshReg ≤ K := by
+    have hf := uniformSetArenaProg_frame σs (r := uctFreshReg) (by decide)
     rw [hσa] at hpre
-    exact (ha.trans hs).symm.trans hpre.maxValue
-  have hσpFrame : ∀ r, r ∉ ([uctTmpReg, uctMaxReg, uctFreshReg] : List ℕ) → σp r = σd r := by
-    intro r hr
-    apply uniformPostDecodeStatsProg_frame σd
-    · intro h; apply hr; simp [h]
-    · intro h; apply hr; simp [h]
-    · intro h; apply hr; simp [h]
-  have hσpChanged : ∀ r, r ∈ ([uctTmpReg, uctMaxReg, uctFreshReg] : List ℕ) → σp r ≤ K := by
-    intro r hr
-    simp only [List.mem_cons] at hr
-    rcases hr with rfl | rfl | rfl | hr
-    · rw [show σp uctTmpReg = _ from hpost.2.2.1]
-      exact hfreshStat.trans hnum
-    · rw [hσpMax]; exact hvarBound.trans hN
-    · rw [hσpFresh]; exact hnum
-    · simp at hr
-  have hσp : StoreValuesLe K σp :=
-    storeValuesLe_of_frame K σd σp [uctTmpReg, uctMaxReg, uctFreshReg] hσd hσpFrame hσpChanged
-  have hσp0 : σp 0 = N := by
-    have hf := uniformPostDecodeStatsProg_frame σd (r := 0) (by decide) (by decide) (by decide)
-    exact hf.trans (by simpa [uctBoundReg] using hboundD)
-  have hsaved : σs uctSavedBoundReg = N := (uniformSaveBoundProg_eval σp).1.trans hσp0
-  have hσs : StoreValuesLe K σs := by
-    refine storeValuesLe_of_frame K σp σs [uctSavedBoundReg] hσp ?_ ?_
-    · intro r hr
-      simp only [List.mem_singleton] at hr
-      exact (uniformSaveBoundProg_eval σp).2 r hr
-    · intro r hr
-      simp only [List.mem_singleton] at hr
-      subst r
-      rw [hsaved]
-      exact hN
+    rw [← hf, hpre.fresh]
+    exact hnum
+  have hσs : StoreValuesLe K σs :=
+    storeValuesLe_uniformStatsSaveProg K σd hσd hmaxs hfreshs
   have hMbound : uniformMNat N ≤ K := by
-    have := uniformMNat_le_addr N
+    have h := uniformMNat_le_addr N
+    have hC := uniform_split_tail_input_end_le_tight N
     omega
   refine storeValuesLe_of_frame K σs σa [0] hσs ?_ ?_
   · intro r hr
@@ -805,8 +770,7 @@ lemma uniformProducerResetStore_tight_arena_store (φ : CNF) (σd σa : Store)
   · intro r hr
     simp only [List.mem_singleton] at hr
     subst r
-    have hm : uniformME.eval σs = uniformMNat N := uniformME_eval σs N hsaved
-    rw [hσa, uniformSetArenaProg_eval, hm]
+    rw [hpre.root]
     exact hMbound
 
 /-- From the arena store, the second-pass startup (rewind, start assignment, header append)
@@ -879,13 +843,9 @@ lemma uniformProducerResetStore_tight (φ : CNF) :
     StoreValuesLe (uniformEmitTightEnvelope (encodeCNF φ).length)
       (uniformProducerResetStore φ) := by
   have hσ0 := uniformProducerResetStore_tight_init φ
-  obtain ⟨hmaxD, hfreshD, -, hseenD, -, -, hboundD, -⟩ :=
-    uniformProducerResetStore_tight_decode_stats φ _ _ rfl rfl
   have hσd := uniformProducerResetStore_tight_decoded_store φ _ _ rfl rfl hσ0
   have hpre := uniformProducerResetStore_tight_pre_facts φ _ rfl
   exact uniformProducerResetStore_tight_startup φ _
-    (uniformProducerResetStore_tight_arena_store φ _ _ rfl hσd hmaxD hfreshD hseenD hboundD
-      hpre)
-    hpre
+    (uniformProducerResetStore_tight_arena_store φ _ _ rfl hσd hpre) hpre
 
 end NPComplete.CookLevin

@@ -34,8 +34,7 @@ def uniformProducerResetStore (φ : CNF) : Store :=
     (decodeCNFProgramAtSeen uctCursorReg uctPolReg uctVarReg uctDoneReg uctOuterReg
       uctRemainingReg uctMaxReg uctLengthReg uctFreshReg uctCountReg uctTmpReg
       uctBoundReg uctSeenReg).eval σ0
-  let σp := uniformPostDecodeStatsProg.eval σd
-  let σs := uniformSaveBoundProg.eval σp
+  let σs := uniformStatsSaveProg.eval σd
   let σa := uniformSetArenaProg.eval σs
   let σst :=
     (secondPassStartupProgramAt uctCursorReg uctInputBaseReg uctOuterReg uctDoneReg

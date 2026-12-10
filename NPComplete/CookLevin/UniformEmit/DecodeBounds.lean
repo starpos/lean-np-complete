@@ -23,15 +23,6 @@ open NPComplete.BitEncoding
 open NPComplete.SAT (Literal ThreeClause ThreeCNF encodeLiteral)
 
 
-lemma uniform_save_set_arena_savedBound (σ : Store) (N : ℕ) (h0 : σ 0 = N) :
-    let σa := uniformSetArenaProg.eval (uniformSaveBoundProg.eval σ)
-    σa uctSavedBoundReg = N ∧ σa 0 = uniformME.eval (uniformSaveBoundProg.eval σ) := by
-  have hs := uniformSaveBoundProg_eval σ
-  have hne : uctSavedBoundReg ≠ 0 := by decide
-  refine ⟨?_, uniformSetArenaProg_eval (uniformSaveBoundProg.eval σ)⟩
-  simp [uniformSetArenaProg, eval_assign, writeReg_diff _ 0 _ uctSavedBoundReg hne]
-  exact hs.1.trans h0
-
 lemma encodeList_flatten_ge_of_mem {α : Type} (enc : α → Bits) (xs : List α) (x : α)
     (hx : x ∈ xs) : (enc x).length ≤ (xs.map enc).flatten.length := by
   induction xs with
@@ -301,5 +292,26 @@ lemma uniformPostDecodeStatsProg_zero_seed (φ : CNF) :
       simpa [hbound] using h
   · simp [uniformFreshFromMaxProg, eval_assign, Expr.eval, writeReg_same]
     exact hmax'
+
+lemma uniformStatsSaveProg_zero_seed (φ : CNF) :
+    let bits := encodeCNF φ
+    let σ0 := uniformDecodeInitProg.eval (uniformRelocateProg.eval (bitInputStore bits))
+    let σd :=
+      (decodeCNFProgramAtSeen uctCursorReg uctPolReg uctVarReg uctDoneReg uctOuterReg
+        uctRemainingReg uctMaxReg uctLengthReg uctFreshReg uctCountReg uctTmpReg
+        uctBoundReg uctSeenReg).eval σ0
+    let σp := uniformStatsSaveProg.eval σd
+    σp uctMaxReg = cnfVarBound φ ∧
+    σp uctFreshReg = cnfVarBound φ + cnfFreshBaseStat 0 (φ.clauses.map (fun c => c.lits)) := by
+  let bits := encodeCNF φ
+  let σ0 := uniformDecodeInitProg.eval (uniformRelocateProg.eval (bitInputStore bits))
+  let σd := (decodeCNFProgramAtSeen uctCursorReg uctPolReg uctVarReg uctDoneReg uctOuterReg
+    uctRemainingReg uctMaxReg uctLengthReg uctFreshReg uctCountReg uctTmpReg
+    uctBoundReg uctSeenReg).eval σ0
+  have hv := uniformStatsSaveProg_values σd
+  have hp := uniformPostDecodeStatsProg_eval σd (σd uctMaxReg) (σd uctFreshReg)
+    (σd uctSeenReg) rfl rfl rfl
+  have hz := uniformPostDecodeStatsProg_zero_seed φ
+  exact ⟨hv.2.1.trans (hp.1.symm.trans hz.1), hv.2.2.1.trans (hp.2.1.symm.trans hz.2.1)⟩
 
 end NPComplete.CookLevin

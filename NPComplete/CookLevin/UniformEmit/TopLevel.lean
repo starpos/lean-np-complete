@@ -187,6 +187,32 @@ lemma uniformEmitScratchResetProg_persistent_values (σ : Store) :
 def uniformSaveBoundProg : Program :=
   .assign uctSavedBoundReg (.reg 0)
 
+/-- The post-decode statistics and saved input bound form one independent stage. -/
+def uniformStatsSaveProg : Program :=
+  uniformPostDecodeStatsProg.seq uniformSaveBoundProg
+
+lemma uniformStatsSaveProg_avoids :
+    uniformStatsSaveProg.Avoids (fun r => r ≠ uctTmpReg ∧ r ≠ uctMaxReg ∧
+      r ≠ uctFreshReg ∧ r ≠ uctSavedBoundReg) := by
+  decide
+
+lemma uniformStatsSaveProg_frame (σ : Store) {r : ℕ}
+    (ht : r ≠ uctTmpReg) (hm : r ≠ uctMaxReg) (hf : r ≠ uctFreshReg)
+    (hs : r ≠ uctSavedBoundReg) : uniformStatsSaveProg.eval σ r = σ r :=
+  uniformStatsSaveProg_avoids.eval_frame σ ⟨ht, hm, hf, hs⟩
+
+lemma uniformStatsSaveProg_values (σ : Store) :
+    (uniformStatsSaveProg.eval σ) uctSavedBoundReg = σ 0 ∧
+    (uniformStatsSaveProg.eval σ) uctMaxReg =
+      (if σ uctSeenReg ≠ 0 then σ uctMaxReg + 1 else σ uctMaxReg) ∧
+    (uniformStatsSaveProg.eval σ) uctFreshReg =
+      (if σ uctSeenReg ≠ 0 then σ uctMaxReg + 1 else σ uctMaxReg) + σ uctFreshReg ∧
+    (uniformStatsSaveProg.eval σ) uctTmpReg = σ uctFreshReg := by
+  by_cases h : σ uctSeenReg = 0 <;> simp only [uctSeenReg] at h <;>
+    simp [uniformStatsSaveProg, uniformPostDecodeStatsProg, uniformSaveBoundProg,
+      eval_seq, Expr.eval, writeReg, uctSeenReg, uctMaxReg, uctFreshReg, uctTmpReg,
+      uctSavedBoundReg, h]
+
 def uniformSetArenaProg : Program :=
   .assign 0 uniformME
 
@@ -198,8 +224,7 @@ def uniformSatToThreeCNFProg : Program :=
     (decodeCNFProgramAtSeen uctCursorReg uctPolReg uctVarReg uctDoneReg uctOuterReg
       uctRemainingReg uctMaxReg uctLengthReg uctFreshReg uctCountReg uctTmpReg
       uctBoundReg uctSeenReg) <|
-  Program.seq uniformPostDecodeStatsProg <|
-  Program.seq uniformSaveBoundProg <|
+  Program.seq uniformStatsSaveProg <|
   Program.seq uniformSetArenaProg <|
   Program.seq
     (secondPassStartupProgramAt uctCursorReg uctInputBaseReg uctOuterReg uctDoneReg

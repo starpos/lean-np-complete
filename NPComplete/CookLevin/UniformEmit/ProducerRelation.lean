@@ -23,12 +23,6 @@ open NPComplete.BitEncoding
 open NPComplete.SAT (Literal ThreeClause ThreeCNF encodeLiteral encodeThreeCNF)
 
 
-/-- Saving the bound and setting the arena only change registers `0` and `uctSavedBoundReg`. -/
-lemma uniform_producer_pre_startup_arena_frame (σ : Store) {r : ℕ} (h0 : r ≠ 0)
-    (hs : r ≠ uctSavedBoundReg) :
-    (uniformSetArenaProg.eval (uniformSaveBoundProg.eval σ)) r = σ r :=
-  (uniformSetArenaProg_frame _ h0).trans ((uniformSaveBoundProg_eval σ).2 r hs)
-
 /-- The decode phase leaves the bound cell `0` and the input base register at their start values;
 these two cells feed the arena setup. -/
 lemma uniform_producer_pre_startup_decode_cells (φ : CNF) :
@@ -67,9 +61,8 @@ lemma uniform_producer_pre_startup (φ : CNF) :
       (decodeCNFProgramAtSeen uctCursorReg uctPolReg uctVarReg uctDoneReg uctOuterReg
         uctRemainingReg uctMaxReg uctLengthReg uctFreshReg uctCountReg uctTmpReg
         uctBoundReg uctSeenReg).eval σ0
-    let σp := uniformPostDecodeStatsProg.eval σd
-    let σs := uniformSaveBoundProg.eval σp
-    let σa := uniformSetArenaProg.eval σs
+    let σp := uniformStatsSaveProg.eval σd
+    let σa := uniformSetArenaProg.eval σp
     σa 0 = uniformMNat N ∧
     σa uctSavedBoundReg = N ∧
     σa uctInputBaseReg = uniformAddrNat N ∧
@@ -84,12 +77,11 @@ lemma uniform_producer_pre_startup (φ : CNF) :
     (decodeCNFProgramAtSeen uctCursorReg uctPolReg uctVarReg uctDoneReg uctOuterReg
       uctRemainingReg uctMaxReg uctLengthReg uctFreshReg uctCountReg uctTmpReg
       uctBoundReg uctSeenReg).eval σ0
-  set σp := uniformPostDecodeStatsProg.eval σd
-  set σs := uniformSaveBoundProg.eval σp
-  set σa := uniformSetArenaProg.eval σs
-  have hp := uniformPostDecodeStatsProg_zero_seed φ
+  set σp := uniformStatsSaveProg.eval σd
+  set σa := uniformSetArenaProg.eval σp
+  have hp := uniformStatsSaveProg_zero_seed φ
   have hnv : σp uctFreshReg = (toThreeCNF φ).numVars := by
-    have h := hp.2.1
+    have h := hp.2
     have hadd := cnfFreshBaseStat_add (cnfVarBound φ)
       (φ.clauses.map (fun c => c.lits))
     have hto := cnfFreshBaseStat_toThreeCNF φ
@@ -99,26 +91,25 @@ lemma uniform_producer_pre_startup (φ : CNF) :
   have hcount0 :=
     (decodeCNFProgramAtSeen_uct_encodeCNF_zero_seed φ).2.2.1
   have hcountp : σp uctCountReg = (toThreeCNF φ).clauses.length := by
-    have hfr := uniformPostDecodeStatsProg_frame σd (r := uctCountReg)
-      (by decide) (by decide) (by decide)
+    have hfr := uniformStatsSaveProg_frame σd (r := uctCountReg)
+      (by decide) (by decide) (by decide) (by decide)
     have hto := cnfThreeCountStat_toThreeCNF φ
     simpa [σp, σd, σ0, bits, N, hto] using hfr.trans hcount0
   obtain ⟨h0d, hbased⟩ := uniform_producer_pre_startup_decode_cells φ
   have hbasep : σp uctInputBaseReg = uniformAddrNat N :=
-    (uniformPostDecodeStatsProg_frame σd (r := uctInputBaseReg)
-      (by decide) (by decide) (by decide)).trans hbased
-  have h0p : σp 0 = N :=
-    (uniformPostDecodeStatsProg_frame σd (r := 0)
-      (by decide) (by decide) (by decide)).trans h0d
-  have hsa := uniform_save_set_arena_savedBound σp N h0p
+    (uniformStatsSaveProg_frame σd (r := uctInputBaseReg)
+      (by decide) (by decide) (by decide) (by decide)).trans hbased
+  have hsN : σp uctSavedBoundReg = N := (uniformStatsSaveProg_values σd).1.trans h0d
+  have hsA : σa uctSavedBoundReg = N :=
+    (uniformSetArenaProg_frame σp (by decide)).trans hsN
   have hbasea : σa uctInputBaseReg = uniformAddrNat N :=
-    (uniform_producer_pre_startup_arena_frame σp (by decide) (by decide)).trans hbasep
+    (uniformSetArenaProg_frame σp (by decide)).trans hbasep
   have hfresha : σa uctFreshReg = (toThreeCNF φ).numVars :=
-    (uniform_producer_pre_startup_arena_frame σp (by decide) (by decide)).trans hnv
+    (uniformSetArenaProg_frame σp (by decide)).trans hnv
   have hcounta : σa uctCountReg = (toThreeCNF φ).clauses.length :=
-    (uniform_producer_pre_startup_arena_frame σp (by decide) (by decide)).trans hcountp
+    (uniformSetArenaProg_frame σp (by decide)).trans hcountp
   have hmaxa : σa uctMaxReg = cnfVarBound φ :=
-    (uniform_producer_pre_startup_arena_frame σp (by decide) (by decide)).trans hmaxp
+    (uniformSetArenaProg_frame σp (by decide)).trans hmaxp
   have hbitsa : BitsFrom σa (uniformAddrNat N) bits := by
     refine bitsFrom_of_eq_on ?_ (uniform_decode_bitsFrom φ)
     intro i hi
@@ -126,16 +117,14 @@ lemma uniform_producer_pre_startup (φ : CNF) :
       have := uctRegTop_le_uniformAddrNat N; omega
     have hlt := uctDecodeRegs_lt_uctRegTop
     have hltE := uctEmitRegs_lt_uctRegTop
-    have hd := uniformPostDecodeStatsProg_frame σd (r := uniformAddrNat N + i)
-      (by omega) (by omega) (by omega)
-    have ha := uniform_producer_pre_startup_arena_frame σp (r := uniformAddrNat N + i)
-      (by omega) (by omega)
+    have hd := uniformStatsSaveProg_frame σd (r := uniformAddrNat N + i)
+      (by omega) (by omega) (by omega) (by omega)
+    have ha := uniformSetArenaProg_frame σp (r := uniformAddrNat N + i) (by omega)
     exact ha.trans hd
   have h0a : σa 0 = uniformMNat N := by
-    have hsN : σs uctSavedBoundReg = N := (uniformSaveBoundProg_eval σp).1.trans h0p
-    have hme : uniformME.eval σs = uniformMNat N := uniformME_eval σs N hsN
-    simpa [σa] using (uniformSetArenaProg_eval σs).trans hme
-  exact ⟨h0a, hsa.1, hbasea, hfresha, hcounta, hmaxa, hbitsa⟩
+    have hme : uniformME.eval σp = uniformMNat N := uniformME_eval σp N hsN
+    simpa [σa] using (uniformSetArenaProg_eval σp).trans hme
+  exact ⟨h0a, hsA, hbasea, hfresha, hcounta, hmaxa, hbitsa⟩
 
 lemma uniform_startup_preserves_max (φ : CNF) (σ : Store)
     (h0 : σ 0 = uniformMNat (encodeCNF φ).length)
@@ -352,12 +341,11 @@ polarities canonical, cursor and remaining count from startup, fresh base the ma
 lemma uniform_producer_startup_aux_state (φ : CNF) :
     let bits := encodeCNF φ
     let N := bits.length
-    let σa := uniformSetArenaProg.eval (uniformSaveBoundProg.eval
-      (uniformPostDecodeStatsProg.eval
+    let σa := uniformSetArenaProg.eval (uniformStatsSaveProg.eval
         ((decodeCNFProgramAtSeen uctCursorReg uctPolReg uctVarReg uctDoneReg uctOuterReg
           uctRemainingReg uctMaxReg uctLengthReg uctFreshReg uctCountReg uctTmpReg
           uctBoundReg uctSeenReg).eval
-        (uniformDecodeInitProg.eval (uniformRelocateProg.eval (bitInputStore bits))))))
+        (uniformDecodeInitProg.eval (uniformRelocateProg.eval (bitInputStore bits)))))
     let σst :=
       (secondPassStartupProgramAt uctCursorReg uctInputBaseReg uctOuterReg uctDoneReg
         uctSavedBoundReg uctCurJ uctTmpJ uniformStartE uctFreshReg uctCountReg).eval σa
@@ -376,8 +364,7 @@ lemma uniform_producer_startup_aux_state (φ : CNF) :
     (decodeCNFProgramAtSeen uctCursorReg uctPolReg uctVarReg uctDoneReg uctOuterReg
       uctRemainingReg uctMaxReg uctLengthReg uctFreshReg uctCountReg uctTmpReg
       uctBoundReg uctSeenReg).eval σ0
-  set σp := uniformPostDecodeStatsProg.eval σd
-  set σs := uniformSaveBoundProg.eval σp
+  set σp := uniformStatsSaveProg.eval σd
   have hpre := uniform_producer_pre_startup φ
   have hst := uniform_startup_cnfEmissionState φ σa hpre.1 hpre.2.1 hpre.2.2.1
     hpre.2.2.2.1 hpre.2.2.2.2.1 hpre.2.2.2.2.2.2
@@ -410,9 +397,8 @@ lemma uniform_producer_cnfEmitRel (φ : CNF) :
       (decodeCNFProgramAtSeen uctCursorReg uctPolReg uctVarReg uctDoneReg uctOuterReg
         uctRemainingReg uctMaxReg uctLengthReg uctFreshReg uctCountReg uctTmpReg
         uctBoundReg uctSeenReg).eval σ0
-    let σp := uniformPostDecodeStatsProg.eval σd
-    let σs := uniformSaveBoundProg.eval σp
-    let σa := uniformSetArenaProg.eval σs
+    let σp := uniformStatsSaveProg.eval σd
+    let σa := uniformSetArenaProg.eval σp
     let σst :=
       (secondPassStartupProgramAt uctCursorReg uctInputBaseReg uctOuterReg uctDoneReg
         uctSavedBoundReg uctCurJ uctTmpJ uniformStartE uctFreshReg uctCountReg).eval σa
@@ -424,7 +410,7 @@ lemma uniform_producer_cnfEmitRel (φ : CNF) :
       (encodeNat (toThreeCNF φ).numVars ++ encodeNat (toThreeCNF φ).clauses.length)
       (uniformAddrNat N + φ.clauses.length + 1)
       (uniformEmitResetProg.eval (uniformEmitAuxPairProg.eval σst)) := by
-  intro bits N σ0 σd σp σs σa σst
+  intro bits N σ0 σd σp σa σst
   obtain ⟨hwf, hcurf, houterf, hfreshf, hpos, hneg, hbitsf⟩ :=
     uniform_producer_startup_aux_state φ
   exact cnfEmitRel_after_startup_reset (uniformMNat N) uctCurJ uctTmpJ uniformStartNat

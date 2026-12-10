@@ -30,8 +30,7 @@ def uniformProducerSetupWith (continuation : Program) : Program :=
     (decodeCNFProgramAtSeen uctCursorReg uctPolReg uctVarReg uctDoneReg uctOuterReg
       uctRemainingReg uctMaxReg uctLengthReg uctFreshReg uctCountReg uctTmpReg
       uctBoundReg uctSeenReg) <|
-  Program.seq uniformPostDecodeStatsProg <|
-  Program.seq uniformSaveBoundProg <|
+  Program.seq uniformStatsSaveProg <|
   Program.seq uniformSetArenaProg <|
   Program.seq
     (secondPassStartupProgramAt uctCursorReg uctInputBaseReg uctOuterReg uctDoneReg
@@ -79,9 +78,8 @@ lemma programBoundedIn_uniform_producer_setup_append
   rcases hrest with ⟨h5, hrest⟩
   rcases hrest with ⟨h6, hrest⟩
   rcases hrest with ⟨h7, hrest⟩
-  rcases hrest with ⟨h8, hrest⟩
-  rcases hrest with ⟨h9, _⟩
-  exact ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9,
+  rcases hrest with ⟨h8, _⟩
+  exact ⟨h1, h2, h3, h4, h5, h6, h7, h8,
     (by simpa [uniformProducerSetupProg, uniformProducerSetupWith, eval_seq] using hcontinuation)⟩
 
 lemma programBoundedIn_decodeClauseWithLengthPrefixAt_of_bounds

@@ -77,6 +77,10 @@ lemma scanFree_uniformPostDecodeStatsProg : ScanFree uniformPostDecodeStatsProg 
 lemma scanFree_uniformSaveBoundProg : ScanFree uniformSaveBoundProg := by
   simp [ScanFree, uniformSaveBoundProg]
 
+lemma scanFree_uniformStatsSaveProg : ScanFree uniformStatsSaveProg := by
+  simp [uniformStatsSaveProg, ScanFree, scanFree_uniformPostDecodeStatsProg,
+    scanFree_uniformSaveBoundProg]
+
 lemma scanFree_uniformSetArenaProg : ScanFree uniformSetArenaProg := by
   simp [ScanFree, uniformSetArenaProg, uniformME]
 

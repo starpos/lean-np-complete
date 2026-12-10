@@ -33,8 +33,7 @@ lemma scanFree_uniformSatToThreeCNFProg : ScanFree uniformSatToThreeCNFProg := b
   refine ⟨scanFree_uniformRelocateProg, ?_⟩
   refine ⟨scanFree_uniformDecodeInitProg, ?_⟩
   refine ⟨scanFree_decodeCNFProgramAtSeen _ _ _ _ _ _ _ _ _ _ _ _ _, ?_⟩
-  refine ⟨scanFree_uniformPostDecodeStatsProg, ?_⟩
-  refine ⟨scanFree_uniformSaveBoundProg, ?_⟩
+  refine ⟨scanFree_uniformStatsSaveProg, ?_⟩
   refine ⟨scanFree_uniformSetArenaProg, ?_⟩
   refine ⟨scanFree_secondPassStartupProgramAt _ _ _ _ _ _ _ _ _ _, ?_⟩
   refine ⟨scanFree_uniformEmitAuxPairProg, ?_⟩
