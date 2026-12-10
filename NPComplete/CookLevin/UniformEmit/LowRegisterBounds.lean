@@ -155,7 +155,9 @@ lemma decodeClauseStep_low_regs
     literal payload. -/
 lemma decodeCNFStepDynamic_low_regs_prefix
     (bound a m : ℕ) (ls : List Literal) (tail : Bits) (τ : Store)
-    (ha : 12 ≤ a) (hc : τ uctCursorReg = a) (hmax : τ uctMaxReg = m)
+    (hbelow : uctCursorReg < a ∧ uctDoneReg < a ∧ uctLengthReg < a ∧
+      uctRemainingReg < a)
+    (hc : τ uctCursorReg = a) (hmax : τ uctMaxReg = m)
     (hbound : ls.length + 1 ≤ bound)
     (hpol : τ uctPolReg ≤ 1) (hvar : τ uctVarReg ≤ bound)
     (hbits : BitsFrom τ a (encodeList encodeLiteral ls ++ tail)) :
@@ -165,6 +167,7 @@ lemma decodeCNFStepDynamic_low_regs_prefix
       τ4 uctLengthReg = ls.length ∧ τ4 uctRemainingReg = ls.length ∧
       τ4 uctCursorReg = a + ls.length + 1 ∧ τ4 uctMaxReg = m ∧
       BitsFrom τ4 (a + ls.length + 1) ((ls.map encodeLiteral).flatten ++ tail) := by
+  obtain ⟨hcBelow, hdBelow, hlBelow, hrBelow⟩ := hbelow
   have hshape : encodeList encodeLiteral ls ++ tail =
       encodeNat ls.length ++ ((ls.map encodeLiteral).flatten ++ tail) := by
     simp [encodeList, List.append_assoc]
@@ -188,14 +191,12 @@ lemma decodeCNFStepDynamic_low_regs_prefix
     (by simp [τ0, eval_assign, Expr.eval])
   have hτ1bits : BitsFrom τ1 a (encodeList encodeLiteral ls ++ tail) := by
     intro i hi
-    rw [hτ1frame (a + i) (by simp [uctLengthReg]; omega),
-      hτ0frame (a + i) (by simp [uctDoneReg]; omega)]
+    rw [hτ1frame (a + i) (by omega), hτ0frame (a + i) (by omega)]
     exact hbits i hi
   obtain ⟨hncur, hnlen, hndone, hnframe⟩ :=
     decodeNatProgram_encodeList_length_append encodeLiteral uctCursorReg uctLengthReg
       uctDoneReg bound a 0 ls tail τ1 (by decide) (by decide) (by decide) hbound
-      (by simp [uctCursorReg]; omega) (by simp [uctLengthReg]; omega)
-      (by simp [uctDoneReg]; omega) hτ1cur hτ1len hτ1done hτ1bits
+      (by omega) (by omega) (by omega) hτ1cur hτ1len hτ1done hτ1bits
   set τ2 := (decodeNatProgram uctCursorReg uctLengthReg uctDoneReg bound).eval τ1 with hτ2
   set τ3 := (Program.assign uctDoneReg (.const 0)).eval τ2 with hτ3
   set τ4 := (Program.assign uctRemainingReg (.reg uctLengthReg)).eval τ3 with hτ4
@@ -205,11 +206,10 @@ lemma decodeCNFStepDynamic_low_regs_prefix
   have hτ4frame : ∀ r, r ≠ uctRemainingReg → τ4 r = τ3 r := by
     intro r hr
     simp [τ4, eval_assign, Expr.eval, writeReg_diff _ uctRemainingReg _ r hr]
-  have hframeLow : ∀ q, 12 ≤ q → τ2 q = τ q := by
+  have hframeLow : ∀ q, a ≤ q → τ2 q = τ q := by
     intro q hq
-    rw [hnframe q (by simp [uctCursorReg]; omega) (by simp [uctLengthReg]; omega)
-      (by simp [uctDoneReg]; omega), hτ1frame q (by simp [uctLengthReg]; omega),
-      hτ0frame q (by simp [uctDoneReg]; omega)]
+    rw [hnframe q (by omega) (by omega) (by omega), hτ1frame q (by omega),
+      hτ0frame q (by omega)]
   have hτ3len : τ3 uctLengthReg = ls.length := by
     rw [hτ3frame _ (by decide)]
     simpa using hnlen
@@ -242,12 +242,12 @@ lemma decodeCNFStepDynamic_low_regs_prefix
   have hτ4bits : BitsFrom τ4 (a + ls.length + 1)
       ((ls.map encodeLiteral).flatten ++ tail) := by
     intro i hi
-    have hq : 12 ≤ a + ls.length + 1 + i := by omega
+    have hq : a ≤ a + ls.length + 1 + i := by omega
     have haddr : a + ls.length + 1 + i = a + (encodeNat ls.length).length + i := by
       rw [encodeNat_length]
       omega
-    rw [hτ4frame (a + ls.length + 1 + i) (by simp [uctRemainingReg]; omega),
-      hτ3frame (a + ls.length + 1 + i) (by simp [uctDoneReg]; omega),
+    rw [hτ4frame (a + ls.length + 1 + i) (by omega),
+      hτ3frame (a + ls.length + 1 + i) (by omega),
       hframeLow (a + ls.length + 1 + i) hq, haddr]
     exact htail i hi
   have hpre : (decodeClauseWithLengthPrefix uctCursorReg uctDoneReg uctRemainingReg
@@ -260,7 +260,9 @@ lemma decodeCNFStepDynamic_low_regs_prefix
     prefix keeps `pol`, `var`, `done` bounded and leaves `length` untouched. -/
 lemma decodeCNFStepDynamic_low_regs_loop
     (bound a m : ℕ) (ls : List Literal) (tail : Bits) (τ4 : Store)
-    (ha : 12 ≤ a)
+    (hbelow4 : uctCursorReg < a + ls.length + 1 ∧ uctPolReg < a + ls.length + 1 ∧
+      uctVarReg < a + ls.length + 1 ∧ uctDoneReg < a + ls.length + 1 ∧
+      uctRemainingReg < a + ls.length + 1 ∧ uctMaxReg < a + ls.length + 1)
     (hvarbound : ∀ l ∈ ls, l.var + 1 ≤ bound)
     (hpol : τ4 uctPolReg ≤ 1) (hvar : τ4 uctVarReg ≤ bound) (hdone : τ4 uctDoneReg = 0)
     (hlen : τ4 uctLengthReg = ls.length) (hrem : τ4 uctRemainingReg = ls.length)
@@ -270,11 +272,6 @@ lemma decodeCNFStepDynamic_low_regs_loop
         uctRemainingReg uctMaxReg bound) ls.length τ4 ∧
       τ5 uctPolReg ≤ 1 ∧ τ5 uctVarReg ≤ bound ∧ τ5 uctDoneReg ≤ 1 ∧
       τ5 uctLengthReg = ls.length := by
-  have hbelow4 : uctCursorReg < a + ls.length + 1 ∧ uctPolReg < a + ls.length + 1 ∧
-      uctVarReg < a + ls.length + 1 ∧ uctDoneReg < a + ls.length + 1 ∧
-      uctRemainingReg < a + ls.length + 1 ∧ uctMaxReg < a + ls.length + 1 := by
-    simp [uctCursorReg, uctPolReg, uctVarReg, uctDoneReg, uctRemainingReg, uctMaxReg]
-    omega
   have hloop := decodeClauseStep_low_regs uctCursorReg uctPolReg uctVarReg uctDoneReg
     uctRemainingReg uctMaxReg bound (a + ls.length + 1) m ls tail τ4
     (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
@@ -295,7 +292,8 @@ lemma decodeCNFStepDynamic_low_regs_loop
     within the bound, `done` Boolean, and `length` within the bound. -/
 lemma decodeCNFStepDynamic_low_regs
     (bound a m : ℕ) (ls : List Literal) (tail : Bits) (τ : Store)
-    (ha : 12 ≤ a)
+    (hbelow : uctCursorReg < a ∧ uctPolReg < a ∧ uctVarReg < a ∧ uctDoneReg < a ∧
+      uctRemainingReg < a ∧ uctMaxReg < a ∧ uctLengthReg < a)
     (hc : τ uctCursorReg = a) (hmax : τ uctMaxReg = m)
     (hbound : ls.length + 1 ≤ bound)
     (hvarbound : ∀ l ∈ ls, l.var + 1 ≤ bound)
@@ -313,11 +311,17 @@ lemma decodeCNFStepDynamic_low_regs
     (decodeCNFStepDynamic uctCursorReg uctPolReg uctVarReg uctDoneReg uctOuterReg
       uctRemainingReg uctMaxReg uctLengthReg uctFreshReg uctCountReg uctTmpReg
       bound).eval τ uctLengthReg ≤ bound := by
+  obtain ⟨hcBelow, hpBelow, hvBelow, hdBelow, hrBelow, hmBelow, hlBelow⟩ := hbelow
   obtain ⟨τ4, hτ4, hpol4, hvar4, hdone4, hlen4, hrem4, hcur4, hmax4, hbits4⟩ :=
-    decodeCNFStepDynamic_low_regs_prefix bound a m ls tail τ ha hc hmax hbound hpol hvar hbits
+    decodeCNFStepDynamic_low_regs_prefix bound a m ls tail τ
+      ⟨hcBelow, hdBelow, hlBelow, hrBelow⟩ hc hmax hbound hpol hvar hbits
+  have hloopBelow : uctCursorReg < a + ls.length + 1 ∧ uctPolReg < a + ls.length + 1 ∧
+      uctVarReg < a + ls.length + 1 ∧ uctDoneReg < a + ls.length + 1 ∧
+      uctRemainingReg < a + ls.length + 1 ∧ uctMaxReg < a + ls.length + 1 := by
+    omega
   obtain ⟨τ5, hτ5, hpol5, hvar5, hdone5, hlen5⟩ :=
-    decodeCNFStepDynamic_low_regs_loop bound a m ls tail τ4 ha hvarbound hpol4 hvar4 hdone4
-      hlen4 hrem4 hcur4 hmax4 hbits4
+    decodeCNFStepDynamic_low_regs_loop bound a m ls tail τ4 hloopBelow hvarbound hpol4 hvar4
+      hdone4 hlen4 hrem4 hcur4 hmax4 hbits4
   have hprogEq : (decodeClauseWithLengthProgramDynamic uctCursorReg uctPolReg uctVarReg
       uctDoneReg uctRemainingReg uctMaxReg uctLengthReg bound).eval τ = τ5 := by
     rw [hτ5, hτ4]
@@ -404,9 +408,11 @@ lemma decodeCNFStepAtSeen_loop_low_regs
       set σ1 := (decodeCNFStepAtSeen uctCursorReg uctPolReg uctVarReg uctDoneReg
         uctOuterReg uctRemainingReg uctMaxReg uctLengthReg uctFreshReg uctCountReg
         uctTmpReg uctBoundReg uctSeenReg).eval σ with hσ1
+      obtain ⟨hcBelow, hpBelow, hvBelow, hdBelow, _, hrBelow, hmBelow, hlBelow⟩ :=
+        uctScannerRegs_lt_of_uctRegTop_le hbelow
       have hstepLow := decodeCNFStepDynamic_low_regs bound addr m ls
         ((restClauses.map (encodeList encodeLiteral)).flatten ++ rest) σ
-        (uctInputBaseReg_le_of_uctRegTop_le hbelow)
+        ⟨hcBelow, hpBelow, hvBelow, hdBelow, hrBelow, hmBelow, hlBelow⟩
         hc hmax hheadBound.1 hheadBound.2 hpol hvar hbits
       have hexcept (r : ℕ) (hr : r ≠ uctSeenReg) : σ1 r =
           (decodeCNFStepDynamic uctCursorReg uctPolReg uctVarReg uctDoneReg uctOuterReg

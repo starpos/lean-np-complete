@@ -175,8 +175,8 @@ lemma uniform_decode_cursor_le_tight_outer_tail (φ : CNF) (σ0 σ2 : Store)
         (φ.clauses.map (fun c => c.lits)).length + 1)
       (((φ.clauses.map (fun c => c.lits)).map (encodeList encodeLiteral)).flatten ++
         ([] : Bits)) := by
-  have haddr : 12 ≤ uniformAddrNat (encodeCNF φ).length :=
-    uctInputBaseReg_le_of_uctRegTop_le (uctRegTop_le_uniformAddrNat _)
+  obtain ⟨hcBelow, _, _, hdBelow, hoBelow, _⟩ :=
+    uctScannerRegs_lt_of_uctRegTop_le (uctRegTop_le_uniformAddrNat (encodeCNF φ).length)
   have hshape : encodeList (encodeList encodeLiteral)
       (φ.clauses.map (fun c => c.lits)) ++ ([] : Bits) =
       encodeNat (φ.clauses.map (fun c => c.lits)).length ++
@@ -191,8 +191,7 @@ lemma uniform_decode_cursor_le_tight_outer_tail (φ : CNF) (σ0 σ2 : Store)
   intro i hi
   have hfr := hframe0 (uniformAddrNat (encodeCNF φ).length +
     (φ.clauses.map (fun c => c.lits)).length + 1 + i)
-    (by simp [uctCursorReg]; omega) (by simp [uctOuterReg]; omega)
-    (by simp [uctDoneReg]; omega)
+    (by omega) (by omega) (by omega)
   have haddrEq : uniformAddrNat (encodeCNF φ).length +
       (φ.clauses.map (fun c => c.lits)).length + 1 + i =
       uniformAddrNat (encodeCNF φ).length +
@@ -234,14 +233,13 @@ lemma uniform_decode_cursor_le_tight_outer (φ : CNF) (σ0 : Store)
           (φ.clauses.map (fun c => c.lits)).length + 1)
         (((φ.clauses.map (fun c => c.lits)).map (encodeList encodeLiteral)).flatten ++
           ([] : Bits)) := by
-  have haddr : 12 ≤ uniformAddrNat (encodeCNF φ).length :=
-    uctInputBaseReg_le_of_uctRegTop_le (uctRegTop_le_uniformAddrNat _)
+  obtain ⟨hcBelow, _, _, hdBelow, hoBelow, _⟩ :=
+    uctScannerRegs_lt_of_uctRegTop_le (uctRegTop_le_uniformAddrNat (encodeCNF φ).length)
   have houterBelow :
       uctCursorReg < uniformAddrNat (encodeCNF φ).length ∧
         uctOuterReg < uniformAddrNat (encodeCNF φ).length ∧
-        uctDoneReg < uniformAddrNat (encodeCNF φ).length := by
-    simp [uctCursorReg, uctOuterReg, uctDoneReg]
-    omega
+        uctDoneReg < uniformAddrNat (encodeCNF φ).length :=
+    ⟨hcBelow, hoBelow, hdBelow⟩
   obtain ⟨hcursorEnd, houterEnd, hdoneEnd, hframe0⟩ :=
     decode_cnf_outer_decode uctCursorReg uctOuterReg uctDoneReg (encodeCNF φ).length
       (uniformAddrNat (encodeCNF φ).length)

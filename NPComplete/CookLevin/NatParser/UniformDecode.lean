@@ -612,9 +612,6 @@ lemma uctRegTop_le_uniformMNat (N : ℕ) : uctRegTop ≤ uniformMNat N :=
 lemma uctRegTop_le_uniformAddrNat (N : ℕ) : uctRegTop ≤ uniformAddrNat N :=
   uctRegTop_le_uniformStartNat.trans (uniformAddrNat_ge_start N)
 
-lemma uctInputBaseReg_le_of_uctRegTop_le {a : ℕ} (h : uctRegTop ≤ a) : uctInputBaseReg ≤ a :=
-  (by decide : uctInputBaseReg < uctRegTop).le.trans h
-
 lemma uctDecodeRegs_lt_uctRegTop :
     uctBoundReg < uctRegTop ∧ uctCursorReg < uctRegTop ∧ uctPolReg < uctRegTop ∧
     uctVarReg < uctRegTop ∧ uctDoneReg < uctRegTop ∧ uctOuterReg < uctRegTop ∧
@@ -622,6 +619,15 @@ lemma uctDecodeRegs_lt_uctRegTop :
     uctFreshReg < uctRegTop ∧ uctCountReg < uctRegTop ∧ uctTmpReg < uctRegTop ∧
     uctInputBaseReg < uctRegTop ∧ uctSeenReg < uctRegTop := by
   decide
+
+lemma uctScannerRegs_lt_of_uctRegTop_le {a : ℕ} (h : uctRegTop ≤ a) :
+    uctCursorReg < a ∧ uctPolReg < a ∧ uctVarReg < a ∧ uctDoneReg < a ∧
+    uctOuterReg < a ∧ uctRemainingReg < a ∧ uctMaxReg < a ∧ uctLengthReg < a := by
+  have hs := uctDecodeRegs_lt_uctRegTop
+  rcases hs with ⟨_, hc, hp, hv, hd, ho, hr, hm, hl, _⟩
+  exact ⟨lt_of_lt_of_le hc h, lt_of_lt_of_le hp h, lt_of_lt_of_le hv h,
+    lt_of_lt_of_le hd h, lt_of_lt_of_le ho h, lt_of_lt_of_le hr h,
+    lt_of_lt_of_le hm h, lt_of_lt_of_le hl h⟩
 
 lemma uctRegTop_pos : 0 < uctRegTop :=
   uctDecodeRegs_lt_uctRegTop.1
@@ -716,7 +722,9 @@ lemma uniformDecodeInitProg_bitsFrom (bits : Bits) :
 
 lemma decodeCNFStepDynamic_uct_eval
     (bound a m base c k : ℕ) (ls : List Literal) (tail : Bits) (τ : Store)
-    (ha : 12 ≤ a) (houter : τ uctOuterReg = k + 1)
+    (hbelow : uctCursorReg < a ∧ uctPolReg < a ∧ uctVarReg < a ∧
+      uctDoneReg < a ∧ uctRemainingReg < a ∧ uctMaxReg < a ∧ uctLengthReg < a)
+    (houter : τ uctOuterReg = k + 1)
     (hc : τ uctCursorReg = a) (hmax : τ uctMaxReg = m)
     (hbase : τ uctFreshReg = base) (hcount : τ uctCountReg = c)
     (hbound : ls.length + 1 ≤ bound)
@@ -751,8 +759,8 @@ lemma decodeCNFStepDynamic_uct_eval
         uctRemainingReg uctMaxReg uctLengthReg uctFreshReg uctCountReg uctTmpReg
         bound).eval τ r = τ r) := by
   have hpreBelow :
-      uctCursorReg < a ∧ uctDoneReg < a ∧ uctLengthReg < a := by
-    simp [uctCursorReg, uctDoneReg, uctLengthReg]; omega
+      uctCursorReg < a ∧ uctDoneReg < a ∧ uctLengthReg < a :=
+    ⟨hbelow.1, hbelow.2.2.2.1, hbelow.2.2.2.2.2.2⟩
   have hprefix := decodeClauseWithLengthPrefix_remaining_eval
     uctCursorReg uctDoneReg uctRemainingReg uctLengthReg bound a ls tail τ
     (by decide) (by decide) (by decide) hpreBelow hc hbound hbits
@@ -760,11 +768,6 @@ lemma decodeCNFStepDynamic_uct_eval
     uctCursorReg uctPolReg uctVarReg uctDoneReg uctOuterReg uctRemainingReg
     uctMaxReg uctLengthReg uctFreshReg uctCountReg uctTmpReg bound ls.length τ
     hprefix
-  have hbelow :
-      uctCursorReg < a ∧ uctPolReg < a ∧ uctVarReg < a ∧ uctDoneReg < a ∧
-        uctRemainingReg < a ∧ uctMaxReg < a ∧ uctLengthReg < a := by
-    simp [uctCursorReg, uctPolReg, uctVarReg, uctDoneReg, uctRemainingReg,
-      uctMaxReg, uctLengthReg]; omega
   have hstats := decodeCNFClauseStepWithStats_eval
     uctCursorReg uctPolReg uctVarReg uctDoneReg uctRemainingReg uctMaxReg
     uctLengthReg uctFreshReg uctCountReg uctTmpReg bound ls.length a m base c
@@ -842,9 +845,11 @@ lemma decodeCNFStepAtSeen_uct_eval
       r ≠ uctOuterReg → r ≠ uctRemainingReg → r ≠ uctMaxReg → r ≠ uctLengthReg →
       r ≠ uctFreshReg → r ≠ uctCountReg → r ≠ uctTmpReg → r ≠ uctSeenReg →
       σs r = τ r) := by
-  have ha12 : 12 ≤ a := uctInputBaseReg_le_of_uctRegTop_le ha
+  obtain ⟨hcurBelow, hpolBelow, hvarBelow, hdoneBelow, _, hremBelow, hmaxBelow,
+    hlenBelow⟩ := uctScannerRegs_lt_of_uctRegTop_le ha
   obtain ⟨hcur, houter', hrem, hmax', hlen, hfresh, hcount', hframe⟩ :=
-    decodeCNFStepDynamic_uct_eval bound a m base c k ls tail τ ha12 houter hc hmax
+    decodeCNFStepDynamic_uct_eval bound a m base c k ls tail τ
+      ⟨hcurBelow, hpolBelow, hvarBelow, hdoneBelow, hremBelow, hmaxBelow, hlenBelow⟩ houter hc hmax
       hbase hcount hbound hvarbound hbits
   have hexcept (r : ℕ) (hr : r ≠ uctSeenReg) :
       (decodeCNFStepAtSeen uctCursorReg uctPolReg uctVarReg uctDoneReg uctOuterReg
