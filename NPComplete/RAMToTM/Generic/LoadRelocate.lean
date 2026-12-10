@@ -21,10 +21,12 @@ open NPComplete.BoundedWhile (writeReg cost_seq cost_forN
 /-! ## Layout and structured postconditions -/
 
 def loadRelocControlGap : ℕ := 100
-def loadRelocSrcJ : ℕ := 1
-def loadRelocDstJ : ℕ := 2
-def loadRelocLenJ : ℕ := 3
-def loadRelocBaseJ : ℕ := 4
+def loadRelocSrcJ : ℕ := relocateSrcJ
+def loadRelocDstJ : ℕ := relocateDstJ
+def loadRelocLenJ : ℕ := relocateLenJ
+def loadRelocBaseJ : ℕ := relocateBaseJ
+
+attribute [local simp] relocateSrcJ relocateDstJ relocateLenJ relocateBaseJ
 
 lemma relocateControlGap_le_loadRelocControlGap :
     relocateControlGap ≤ loadRelocControlGap := by
@@ -170,8 +172,8 @@ lemma loadRelocStep_frame (τ : Store) (N C t : ℕ)
   intro r hr
   have hgap' := relocate_gap_of_loadReloc_gap hgap
   have he := relocateStep_apply (τ := τ) hgap' ht h0 hs hd r
-  have hg : N + relocateBaseJ < C := relocate_ctl_lt_of_gap hgap'
-  simp only [relocateBaseJ] at hg
+  obtain ⟨hsrc, hdst, _, _⟩ := relocate_cells_lt_of_gap hgap'
+  simp only [relocateSrcJ, relocateDstJ] at hsrc hdst
   rw [show loadRelocStep = relocateStep from rfl, he]
   split_ifs <;> omega
 
@@ -181,11 +183,17 @@ lemma load_reloc_loop_frame (σ : Store) (N : ℕ) (h0 : σ 0 = N) :
         (loopEval loadRelocStep t (loadRelocSetup.eval σ)) r = σ r := by
   have hinit : ∀ r, r < N + 1 ∨ (N + (N + loadRelocControlGap)) + N ≤ r →
       loadRelocSetup.eval σ r = σ r := fun r hr => by
+    have hgap : N + relocateControlGap ≤ N + (N + loadRelocControlGap) :=
+      relocate_gap_of_loadReloc_gap (by omega)
+    obtain ⟨hsrc, hdst, hlen, hbase⟩ := relocate_cells_lt_of_gap hgap
+    have hpos : 0 < relocateSrcJ ∧ 0 < relocateDstJ ∧
+        0 < relocateLenJ ∧ 0 < relocateBaseJ := by decide
     rw [loadRelocSetup_eval N σ h0]
-    simp only [loadRelocControlGap, loadRelocSrcJ, loadRelocDstJ, loadRelocLenJ,
-      loadRelocBaseJ] at hr ⊢
-    have h : r ≠ N + 1 ∧ r ≠ N + 2 ∧ r ≠ N + 3 ∧ r ≠ N + 4 := by omega
-    simp only [h.1, h.2.1, h.2.2.1, h.2.2.2, ite_false]
+    have h1 : r ≠ N + loadRelocSrcJ := by change r ≠ N + relocateSrcJ; omega
+    have h2 : r ≠ N + loadRelocDstJ := by change r ≠ N + relocateDstJ; omega
+    have h3 : r ≠ N + loadRelocLenJ := by change r ≠ N + relocateLenJ; omega
+    have h4 : r ≠ N + loadRelocBaseJ := by change r ≠ N + relocateBaseJ; omega
+    simp only [h1, h2, h3, h4, ite_false]
   intro t ht
   have key := NPComplete.BoundedWhile.loopEval_index_inv loadRelocStep N
     (fun t' τ => LoadRelocInvariant σ τ N (N + (N + loadRelocControlGap)) t' ∧
@@ -241,12 +249,12 @@ lemma loadRelocCtlAssign_bounded_in (τ : Store) (N B j : ℕ) (e : Expr)
 lemma loadRelocSetup_programBoundedIn (σ : Store) (N B : ℕ)
     (h0 : σ 0 = N) (hB : N + (N + loadRelocControlGap) + N ≤ B) :
     ProgramBoundedIn B σ loadRelocSetup := by
-  simp only [loadRelocControlGap] at hB
-  have hB' : N + 8 + N ≤ B := by omega
-  have hN1 : N + loadRelocSrcJ ≤ B := by simp [loadRelocSrcJ]; omega
-  have hN2 : N + loadRelocDstJ ≤ B := by simp [loadRelocDstJ]; omega
-  have hN3 : N + loadRelocLenJ ≤ B := by simp [loadRelocLenJ]; omega
-  have hN4 : N + loadRelocBaseJ ≤ B := by simp [loadRelocBaseJ]; omega
+  have hgap : N + relocateControlGap ≤ B := relocate_gap_of_loadReloc_gap (by omega)
+  obtain ⟨h1, h2, h3, h4⟩ := relocate_cells_lt_of_gap hgap
+  have hN1 : N + loadRelocSrcJ ≤ B := by change N + relocateSrcJ ≤ B; omega
+  have hN2 : N + loadRelocDstJ ≤ B := by change N + relocateDstJ ≤ B; omega
+  have hN3 : N + loadRelocLenJ ≤ B := by change N + relocateLenJ ≤ B; omega
+  have hN4 : N + loadRelocBaseJ ≤ B := by change N + relocateBaseJ ≤ B; omega
   have he1 : ExprBoundedIn B σ (.const 1) := by simp [ExprBoundedIn]; omega
   have hp1 := loadRelocCtlAssign_bounded_in σ N B loadRelocSrcJ (.const 1) h0 he1 hN1
   let σ1 := (loadRelocCtlAssign loadRelocSrcJ (.const 1)).eval σ
@@ -254,12 +262,11 @@ lemma loadRelocSetup_programBoundedIn (σ : Store) (N B : ℕ)
     dsimp [σ1]
     simp [loadRelocCtlAssign, loadRelocCtlAddr, loadRelocSrcJ, Expr.eval,
       writeReg, h0]
-  have hNgap : N + loadRelocControlGap ≤ B := by
-    simp only [loadRelocControlGap]; omega
+  have hNgap : N + loadRelocControlGap ≤ B := by omega
   have he2 : ExprBoundedIn B σ1 (.add (.reg 0) (.add (.reg 0) (.const loadRelocControlGap))) := by
     refine ⟨by simp [ExprBoundedIn], loadRelocCtlAddr_bounded_in σ1 N B loadRelocControlGap h01
       hNgap, ?_⟩
-    simp only [Expr.eval, h01, loadRelocControlGap]
+    simp only [Expr.eval, h01]
     omega
   have hp2 := loadRelocCtlAssign_bounded_in σ1 N B loadRelocDstJ
     (.add (.reg 0) (.add (.reg 0) (.const loadRelocControlGap))) h01 he2 hN2
@@ -280,7 +287,7 @@ lemma loadRelocSetup_programBoundedIn (σ : Store) (N B : ℕ)
   have he4 : ExprBoundedIn B σ3 (.add (.reg 0) (.add (.reg 0) (.const loadRelocControlGap))) := by
     refine ⟨by simp [ExprBoundedIn], loadRelocCtlAddr_bounded_in σ3 N B loadRelocControlGap h03
       hNgap, ?_⟩
-    simp only [Expr.eval, h03, loadRelocControlGap]
+    simp only [Expr.eval, h03]
     omega
   have hp4 := loadRelocCtlAssign_bounded_in σ3 N B loadRelocBaseJ
     (.add (.reg 0) (.add (.reg 0) (.const loadRelocControlGap))) h03 he4 hN4
@@ -318,9 +325,10 @@ lemma loadRelocProg_programBoundedIn (σ : Store) (N B : ℕ)
     simp [loadRelocSrcJ, loadRelocDstJ, loadRelocLenJ, loadRelocBaseJ, h0]
   have hlen : ExprBoundedIn B (loadRelocSetup.eval σ)
       (loadRelocCtlCell loadRelocLenJ) := by
-    have hB' : N + 8 + N ≤ B := by simp [loadRelocControlGap] at hB ⊢; omega
+    have hgap : N + relocateControlGap ≤ B := relocate_gap_of_loadReloc_gap (by omega)
+    have hlen := (relocate_cells_lt_of_gap hgap).2.2.1
     exact loadRelocCtlCell_bounded_in (loadRelocSetup.eval σ) N B loadRelocLenJ hsetup0
-      (by simp [loadRelocLenJ]; omega)
+      (by change N + relocateLenJ ≤ B; omega)
   change ProgramBoundedIn B σ loadRelocSetup ∧
     ProgramBoundedIn B (loadRelocSetup.eval σ)
       (.forN (loadRelocCtlCell loadRelocLenJ) loadRelocStep)

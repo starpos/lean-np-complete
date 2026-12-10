@@ -127,13 +127,11 @@ lemma relocateStep_frame_ge (τ : Store) (N C n t : ℕ)
     (hd : τ (N + relocateDstJ) = C + t)
     (r : ℕ) (hr : n ≤ r) :
     (relocateStep.eval τ) r = τ r := by
-  have hlt : N + 4 < C := relocate_ctl_lt_of_gap hgap
+  obtain ⟨hsrc, hdst, _, _⟩ := relocate_cells_lt_of_gap hgap
   rw [relocateStep_eval N C t τ h0 hs hd hgap]
   have h1 : ¬ r = C + t := by omega
-  have h2 : ¬ r = N + relocateSrcJ := by
-    simp [relocateSrcJ]; omega
-  have h3 : ¬ r = N + relocateDstJ := by
-    simp [relocateDstJ]; omega
+  have h2 : ¬ r = N + relocateSrcJ := by omega
+  have h3 : ¬ r = N + relocateDstJ := by omega
   rw [writeReg_diff _ (N + relocateDstJ) _ r h3,
     writeReg_diff _ (N + relocateSrcJ) _ r h2,
     writeReg_diff _ (C + t) _ r h1]
@@ -173,16 +171,15 @@ lemma uniformRelocateProg_frame_ge (σ : Store) (N n : ℕ)
     (h0 : σ 0 = N) (hn : uniformAddrNat N + N ≤ n) (r : ℕ) (hr : n ≤ r) :
     (uniformRelocateProg.eval σ) r = σ r := by
   have hgapge : N + relocateControlGap ≤ uniformAddrNat N := uniformAddrNat_ge_gap N
-  have hlt : N + 4 < uniformAddrNat N := relocate_ctl_lt_of_gap hgapge
+  obtain ⟨hsrc, hdst, hlen, hbase⟩ := relocate_cells_lt_of_gap hgapge
   have hsetupInv : RelocateInvariant σ (uniformRelocateSetup.eval σ) N (uniformAddrNat N)
       0 := uniformRelocateSetup_invariant σ N h0
   have hsetupFrame : (uniformRelocateSetup.eval σ) r = σ r := by
     rw [uniformRelocateSetup_eval N σ h0]
-    simp only [relocateSrcJ, relocateDstJ, relocateLenJ, relocateBaseJ] at hr ⊢
-    have hnot1 : ¬ r = N + 1 := by omega
-    have hnot2 : ¬ r = N + 2 := by omega
-    have hnot3 : ¬ r = N + 3 := by omega
-    have hnot4 : ¬ r = N + 4 := by omega
+    have hnot1 : ¬ r = N + relocateSrcJ := by omega
+    have hnot2 : ¬ r = N + relocateDstJ := by omega
+    have hnot3 : ¬ r = N + relocateLenJ := by omega
+    have hnot4 : ¬ r = N + relocateBaseJ := by omega
     simp [hnot1, hnot2, hnot3, hnot4]
   rw [uniformRelocateProg_eval_eq_loop σ N h0]
   have hloop := relocate_loop_frame_ge σ (uniformRelocateSetup.eval σ) N (uniformAddrNat N)

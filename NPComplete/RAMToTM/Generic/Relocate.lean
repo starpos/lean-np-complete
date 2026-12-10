@@ -72,6 +72,13 @@ lemma relocate_ctl_lt_of_gap {N C : ℕ} (hgap : N + relocateControlGap ≤ C) :
     N + relocateBaseJ < C :=
   lt_of_lt_of_le (Nat.add_lt_add_left relocateBaseJ_lt_relocateControlGap N) hgap
 
+lemma relocate_cells_lt_of_gap {N C : ℕ} (hgap : N + relocateControlGap ≤ C) :
+    N + relocateSrcJ < C ∧ N + relocateDstJ < C ∧
+    N + relocateLenJ < C ∧ N + relocateBaseJ < C := by
+  have h : relocateSrcJ < relocateControlGap ∧ relocateDstJ < relocateControlGap ∧
+      relocateLenJ < relocateControlGap ∧ relocateBaseJ < relocateControlGap := by decide
+  omega
+
 lemma relocateCtlAddr_eval (j : ℕ) (σ : Store) :
     (relocateCtlAddr j).eval σ = σ 0 + j := by
   simp [relocateCtlAddr, Expr.eval]
@@ -111,16 +118,10 @@ lemma relocateStep_eval (N C t : ℕ) (τ : Store)
     relocateStep.eval τ =
       writeReg (writeReg (writeReg τ (C + t) (τ (1 + t)))
         (N + relocateSrcJ) (2 + t)) (N + relocateDstJ) (C + t + 1) := by
-  have hgap' : N + 4 < C + t := by
-    simp [relocateControlGap] at hgap
-    omega
+  obtain ⟨hsrc, hdst, _, _⟩ := relocate_cells_lt_of_gap hgap
   have h0d : 0 ≠ C + t := by omega
-  have hsd : N + relocateSrcJ ≠ C + t := by
-    simp [relocateSrcJ]
-    omega
-  have hdd : N + relocateDstJ ≠ C + t := by
-    simp [relocateDstJ]
-    omega
+  have hsd : N + relocateSrcJ ≠ C + t := by omega
+  have hdd : N + relocateDstJ ≠ C + t := by omega
   simp [relocateSrcJ, relocateDstJ] at hs hd hsd hdd
   simp [relocateStep, relocateCtlAssign, relocateCtlCell, relocateCtlAddr,
     eval_seq, eval_assignInd, Expr.eval, writeReg, h0, hs, hd, h0d,
@@ -159,13 +160,9 @@ lemma relocateStep_invariant (σ τ : Store) (N C t : ℕ)
     RelocateInvariant σ (relocateStep.eval τ) N C (t + 1) := by
   obtain ⟨h0, hs, hd, hlen, hbase, hc, hlow⟩ := hInv
   have he := relocateStep_apply hgap ht h0 hs hd
-  have hg : N + 4 < C := relocate_ctl_lt_of_gap hgap
-  change τ (N + 1) = 1 + t at hs
-  change τ (N + 2) = C + t at hd
-  change τ (N + 3) = N at hlen
-  change τ (N + 4) = C at hbase
-  show _ ∧ (relocateStep.eval τ) (N + 1) = 1 + (t + 1) ∧ (relocateStep.eval τ) (N + 2) = C + (t + 1) ∧
-    (relocateStep.eval τ) (N + 3) = N ∧ (relocateStep.eval τ) (N + 4) = C ∧ _
+  obtain ⟨hsrc, hdst, hlen', hbase'⟩ := relocate_cells_lt_of_gap hgap
+  simp only [RelocateInvariant, relocateSrcJ, relocateDstJ, relocateLenJ,
+    relocateBaseJ] at hlen hbase hsrc hdst hlen' hbase' ⊢
   refine ⟨?_, ?_, ?_, ?_, ?_, fun q hq => ?_, fun r hr => ?_⟩
   · rw [he]; split_ifs <;> first | omega | contradiction
   · rw [he]; split_ifs <;> omega
@@ -258,9 +255,7 @@ lemma relocateSetup_programBoundedIn (σ : Store) (N B : ℕ)
     (h0 : σ 0 = N) (hB : N + relocateControlGap + N ≤ B) :
     ProgramBoundedIn B σ relocateSetup := by
   have hgap : N + relocateControlGap ≤ B := by omega
-  have hlt := relocate_ctl_lt_of_gap hgap
-  have hJ : relocateSrcJ ≤ relocateBaseJ ∧ relocateDstJ ≤ relocateBaseJ ∧
-      relocateLenJ ≤ relocateBaseJ := by decide
+  obtain ⟨hlt1, hlt2, hlt3, hlt4⟩ := relocate_cells_lt_of_gap hgap
   have hN1 : N + relocateSrcJ ≤ B := by omega
   have hN2 : N + relocateDstJ ≤ B := by omega
   have hN3 : N + relocateLenJ ≤ B := by omega
@@ -302,7 +297,8 @@ lemma relocateStep_programBoundedIn (τ : Store) (N C t B : ℕ)
     (hgap : N + relocateControlGap ≤ C) (ht : t < N)
     (hB : C + N ≤ B) :
     ProgramBoundedIn B τ relocateStep := by
-  have hg : N + 4 < C := relocate_ctl_lt_of_gap hgap
+  obtain ⟨hs', hd', _, _⟩ := relocate_cells_lt_of_gap hgap
+  simp only [relocateSrcJ, relocateDstJ] at hs' hd'
   exact forwardCopyLoopStep_bounded (relocateStep_layout hgap ht)
     (forwardCopyLoopInv_zero h0 hs hd) Nat.one_pos (Nat.zero_le _) (show N + 1 ≤ B by omega)
     (show N + 2 ≤ B by omega) (show 1 + t + 1 ≤ B by omega) (show C + t + 1 ≤ B by omega)
@@ -324,8 +320,7 @@ lemma relocateProg_programBoundedIn (σ : Store) (N B : ℕ)
     simp [relocateSrcJ, relocateDstJ, relocateLenJ, relocateBaseJ, h0]
   have hlen : ExprBoundedIn B (relocateSetup.eval σ)
       (relocateCtlCell relocateLenJ) := by
-    have hlt := relocate_ctl_lt_of_gap (show N + relocateControlGap ≤ B by omega)
-    have hJ : relocateLenJ ≤ relocateBaseJ := by decide
+    have hlt := (relocate_cells_lt_of_gap (show N + relocateControlGap ≤ B by omega)).2.2.1
     exact relocateCtlCell_exprBoundedIn (relocateSetup.eval σ) N B relocateLenJ hsetup0
       (by omega)
   change ProgramBoundedIn B σ relocateSetup ∧
