@@ -841,9 +841,12 @@ lemma exprBoundedIn_uniformME_of_input
     omega
   have hBtop : uctRegTop ≤ B :=
     (uctRegTop_le_uniformEmitDispatchEnvelope N).trans hB
-  have hN' : σ 23 = N := by simpa [uctSavedBoundReg] using hN
+  have hreg : uctSavedBoundReg < uctRegTop := by
+    have := uctEmitRegs_lt_uctRegTop
+    tauto
+  have hN' : σ uctSavedBoundReg = N := hN
   unfold uniformME
-  simp [ExprBoundedIn, Expr.eval, hN', N, uctSavedBoundReg, uniformStartNat]
+  simp [ExprBoundedIn, Expr.eval, hN', N, uniformStartNat]
   have hK' := hK
   simp [uniformEmitTightEnvelope, uniformMNat, uniformSlackNat, uniformStartNat] at hK'
   dsimp [N] at hslack ⊢
