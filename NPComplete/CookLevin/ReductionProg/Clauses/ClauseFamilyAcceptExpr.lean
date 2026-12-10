@@ -186,14 +186,6 @@ lemma pinsAndWord_writeReg_ctl (M : ℕ) (pins : List (ℕ × ℕ))
     (word_len_disjoint_ctl M base (M + iJ) hbase haddr)
     (fun k _ => word_disjoint_ctl M base (M + iJ) k hbase haddr)
 
-lemma pinsAndWord_writeReg_loop (M : ℕ) (pins : List (ℕ × ℕ))
-    (base : ℕ) (xs : List ℕ) (iJ v : ℕ) (τ : Store)
-    (h : PinsAndWord M pins base xs τ) (hiJ : iJ < ctlJmax)
-    (hpin : ∀ p ∈ pins, M + p.1 ≠ M + iJ)
-    (hbase : M + ctlJmax < base) :
-    PinsAndWord M pins base xs (writeReg τ (M + iJ) v) := by
-  exact pinsAndWord_writeReg_ctl M pins base xs iJ v τ h hiJ hpin hbase
-
 lemma clauseLoopBody_of_writer_word (prog : Program) (M Jmax wpJ iJ : ℕ)
     (pins : List (ℕ × ℕ)) (g : ℕ → List Clause)
     (base : ℕ) (xs : List ℕ)
@@ -221,7 +213,7 @@ lemma clauseLoopBody_of_writer_word (prog : Program) (M Jmax wpJ iJ : ℕ)
   rw [hgoal]
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩
   · rw [hσ2eq]
-    exact pinsAndWord_writeReg_loop M pins base xs iJ (i + 1) σ1
+    exact pinsAndWord_writeReg_ctl M pins base xs iJ (i + 1) σ1
       (pinsAndWord_tail M (iJ, i) pins base xs σ1 a1) hiJctl
       (fun p hp => by obtain ⟨_, _, hpne, _⟩ := hpin p hp; omega) hbase
   · rw [hσ2eq, writeReg_diff σ1 (M + iJ) (i + 1) 0 (by omega), a2]
@@ -257,7 +249,7 @@ lemma clauseWriter_forN_word (body : Program) (M Jmax wpJ iJ : ℕ)
     rw [hσ1eq, writeReg_diff τ (M + iJ) 0 (M + wpJ) (by omega), hw]
   have hσ1F : PinsAndWord M pins base xs σ1 := by
     rw [hσ1eq]
-    exact pinsAndWord_writeReg_loop M pins base xs iJ 0 τ hF hiJctl
+    exact pinsAndWord_writeReg_ctl M pins base xs iJ 0 τ hF hiJctl
       (fun p hp => by obtain ⟨_, _, hpne, _⟩ := hpin p hp; omega) hbase
   obtain ⟨s1, s2, _, s4, s5, s6⟩ :=
     rowsWritten_forN body M Jmax wpJ iJ (PinsAndWord M pins base xs) g cntE n wp σ1 hbody

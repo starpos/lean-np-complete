@@ -224,7 +224,7 @@ lemma clauseWriterBounded_acceptInnerProgParam
       have heq : (ctlAssign lvJ1 (.const 0)).eval τ = writeReg τ (M + lvJ1) 0 := by
         unfold ctlAssign; rw [eval_assignInd, ctlAddr_eval, h0]; rfl
       rw [heq]
-      exact pinsAndWord_writeReg_loop M
+      exact pinsAndWord_writeReg_ctl M
         (acceptParamPins1 wReg tReg obReg W T outBase pHead) outBase outIdx lvJ1 0 τ hF
         hctlCounter (fun q hq => by
           obtain ⟨_, _, hpne, _⟩ := accept_param_pins1_ok Jmax wReg tReg obReg W T outBase pHead
@@ -277,7 +277,7 @@ lemma clauseWriterBounded_acceptInnerProgParam
           (acceptParamPins1 wReg tReg obReg W T outBase pHead) outBase outIdx
           ((ctlAssign lvJ1 (.const 0)).eval τ) := by
         rw [heq]
-        exact pinsAndWord_writeReg_loop M
+        exact pinsAndWord_writeReg_ctl M
           (acceptParamPins1 wReg tReg obReg W T outBase pHead) outBase outIdx lvJ1 0 τ hF
           hctlCounter (fun q hq => by
             obtain ⟨_, _, hpne, _⟩ := accept_param_pins1_ok Jmax wReg tReg obReg W T outBase
@@ -347,7 +347,7 @@ lemma clauseWriterBounded_acceptOuterProgParam
       have heq : (ctlAssign lvJ0 (.const 0)).eval τ = writeReg τ (M + lvJ0) 0 := by
         unfold ctlAssign; rw [eval_assignInd, ctlAddr_eval, h0]; rfl
       rw [heq]
-      exact pinsAndWord_writeReg_loop M
+      exact pinsAndWord_writeReg_ctl M
         (acceptParamPins0 wReg tReg obReg W T outBase) outBase outIdx lvJ0 0 τ hF
         hctlCounter (fun q hq => by
           obtain ⟨_, _, hpne, _⟩ := accept_param_pins0_ok Jmax wReg tReg obReg W T outBase
@@ -399,7 +399,7 @@ lemma clauseWriterBounded_acceptOuterProgParam
           (acceptParamPins0 wReg tReg obReg W T outBase) outBase outIdx
           ((ctlAssign lvJ0 (.const 0)).eval τ) := by
         rw [heq]
-        exact pinsAndWord_writeReg_loop M
+        exact pinsAndWord_writeReg_ctl M
           (acceptParamPins0 wReg tReg obReg W T outBase) outBase outIdx lvJ0 0 τ hF
           hctlCounter (fun q hq => by
             obtain ⟨_, _, hpne, _⟩ := accept_param_pins0_ok Jmax wReg tReg obReg W T outBase

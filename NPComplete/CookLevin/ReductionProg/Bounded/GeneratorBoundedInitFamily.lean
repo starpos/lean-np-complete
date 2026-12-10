@@ -470,7 +470,7 @@ lemma clauseWriterBounded_initWindowProgParam
       have heq : (ctlAssign lvJ0 (.const 0)).eval τ = writeReg τ (M + lvJ0) 0 := by
         unfold ctlAssign; rw [eval_assignInd, ctlAddr_eval, h0]; rfl
       rw [heq]
-      exact pinsAndWord_writeReg_loop M
+      exact pinsAndWord_writeReg_ctl M
         (initParamPins0 wReg tReg fReg plReg pbReg W T freeLen prefLen prefBase) prefBase
         prefIdx lvJ0 0 τ hF hctlCounter (fun p hp => by
           obtain ⟨_, _, hpne, _⟩ := init_param_pins0_ok Jmax wReg tReg fReg plReg pbReg W T
@@ -530,7 +530,7 @@ lemma clauseWriterBounded_initWindowProgParam
           (initParamPins0 wReg tReg fReg plReg pbReg W T freeLen prefLen prefBase) prefBase
           prefIdx ((ctlAssign lvJ0 (.const 0)).eval τ) := by
         rw [heq]
-        exact pinsAndWord_writeReg_loop M
+        exact pinsAndWord_writeReg_ctl M
           (initParamPins0 wReg tReg fReg plReg pbReg W T freeLen prefLen prefBase) prefBase
           prefIdx lvJ0 0 τ hF hctlCounter (fun p hp => by
             obtain ⟨_, _, hpne, _⟩ := init_param_pins0_ok Jmax wReg tReg fReg plReg pbReg W T
@@ -578,7 +578,7 @@ lemma clauseWriterBounded_initTailProgParam
       have heq : (ctlAssign lvJ0 (.const 0)).eval τ = writeReg τ (M + lvJ0) 0 := by
         unfold ctlAssign; rw [eval_assignInd, ctlAddr_eval, h0]; rfl
       rw [heq]
-      exact pinsAndWord_writeReg_loop M
+      exact pinsAndWord_writeReg_ctl M
         (initParamPins0 wReg tReg fReg plReg pbReg W T freeLen prefLen prefBase) prefBase
         prefIdx lvJ0 0 τ hF hctlCounter (fun p hp => by
           obtain ⟨_, _, hpne, _⟩ := init_param_pins0_ok Jmax wReg tReg fReg plReg pbReg W T
@@ -624,7 +624,7 @@ lemma clauseWriterBounded_initTailProgParam
           (initParamPins0 wReg tReg fReg plReg pbReg W T freeLen prefLen prefBase) prefBase
           prefIdx ((ctlAssign lvJ0 (.const 0)).eval τ) := by
         rw [heq]
-        exact pinsAndWord_writeReg_loop M
+        exact pinsAndWord_writeReg_ctl M
           (initParamPins0 wReg tReg fReg plReg pbReg W T freeLen prefLen prefBase) prefBase
           prefIdx lvJ0 0 τ hF hctlCounter (fun p hp => by
             obtain ⟨_, _, hpne, _⟩ := init_param_pins0_ok Jmax wReg tReg fReg plReg pbReg W T
