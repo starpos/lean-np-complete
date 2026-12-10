@@ -321,15 +321,11 @@ lemma programBoundedIn_uniform_producer_setup_tail
       (uniformSetArenaProg.eval (uniformStatsSaveProg.eval σd)) pStart)
     (haux : ProgramBoundedIn B
       (pStart.eval (uniformSetArenaProg.eval (uniformStatsSaveProg.eval σd)))
-      uniformEmitAuxPairProg)
-    (hreset : ProgramBoundedIn B
-      (uniformEmitAuxPairProg.eval
-        (pStart.eval (uniformSetArenaProg.eval (uniformStatsSaveProg.eval σd))))
-      uniformEmitResetProg) :
+      uniformEmitAuxResetProg) :
     ProgramBoundedIn B σd
       (uniformStatsSaveProg.seq (uniformSetArenaProg.seq
-        (pStart.seq (uniformEmitAuxPairProg.seq (uniformEmitResetProg.seq Program.skip))))) := by
-  exact ⟨hcombined, hsetBound, hstartup, haux, hreset, trivial⟩
+        (pStart.seq (uniformEmitAuxResetProg.seq Program.skip)))) := by
+  exact ⟨hcombined, hsetBound, hstartup, haux, trivial⟩
 
 /-- Bound the setup suffix from the decoded CNF state through its final reset. -/
 lemma programBoundedIn_uniformProducerSetupProg_after_decode
@@ -345,7 +341,7 @@ lemma programBoundedIn_uniformProducerSetupProg_after_decode
         (uniformSetArenaProg.seq
           ((secondPassStartupProgramAt uctCursorReg uctInputBaseReg uctOuterReg uctDoneReg
             uctSavedBoundReg uctCurJ uctTmpJ uniformStartE uctFreshReg uctCountReg).seq
-            (uniformEmitAuxPairProg.seq (uniformEmitResetProg.seq Program.skip))))) := by
+            (uniformEmitAuxResetProg.seq Program.skip)))) := by
   set N := (encodeCNF φ).length
   have hBtop : uctRegTop ≤ B :=
     (uctRegTop_le_uniformEmitDispatchEnvelope N).trans (by simpa [N] using hB)
@@ -366,16 +362,12 @@ lemma programBoundedIn_uniformProducerSetupProg_after_decode
     simpa [pStart, N] using
       programBoundedIn_uniform_second_pass_startup_of_pre_startup φ B σa hB hpreFacts
   let σst := pStart.eval σa
-  let σx := uniformEmitAuxPairProg.eval σst
-  have haux : ProgramBoundedIn B σst uniformEmitAuxPairProg :=
-    programBoundedIn_uniformEmitAuxPairProg B σst hBtop
-  have hreset : ProgramBoundedIn B σx uniformEmitResetProg :=
-    programBoundedIn_uniformEmitResetProg B σx hBtop
+  have haux : ProgramBoundedIn B σst uniformEmitAuxResetProg :=
+    programBoundedIn_uniformEmitAuxResetProg B σst hBtop
   exact programBoundedIn_uniform_producer_setup_tail B σd pStart hcombined
     (by simpa [σs] using hsetBound)
     (by simpa [σs, σa] using hstartup)
     (by simpa [σs, σa, σst] using haux)
-    (by simpa [σs, σa, σst, σx] using hreset)
 
 lemma programBoundedIn_uniformProducerSetupProg
     (φ : CNF) (B : ℕ)

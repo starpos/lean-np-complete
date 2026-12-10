@@ -314,30 +314,32 @@ lemma uniform_producer_startup_aux_capacity (φ : CNF) :
     rw [List.length_append, hpn, hpc]
   omega
 
-/-- The emit-aux pair (polarity init and fresh-base reset) keeps the writer state produced by
-startup. -/
-lemma uniform_producer_emit_aux_pair_writer {φ : CNF} {σst : Store}
+/-- Emitter initialization leaves the startup writer state intact. -/
+lemma uniform_producer_emit_aux_reset_writer {φ : CNF} {σst : Store}
     (hst : CNFEmissionState σst (uniformMNat (encodeCNF φ).length) uctCurJ uniformStartNat
       (encodeNat (toThreeCNF φ).numVars ++ encodeNat (toThreeCNF φ).clauses.length)
       uctCursorReg uctOuterReg uctFreshReg
       (uniformAddrNat (encodeCNF φ).length + φ.clauses.length + 1)
       φ.clauses.length (toThreeCNF φ).numVars) :
-    WriterState (uniformEmitAuxPairProg.eval σst) (uniformMNat (encodeCNF φ).length)
+    WriterState (uniformEmitAuxResetProg.eval σst) (uniformMNat (encodeCNF φ).length)
       uctCurJ uniformStartNat
       (encodeNat (toThreeCNF φ).numVars ++ encodeNat (toThreeCNF φ).clauses.length) :=
   writerState_congr hst.writer
-    (uniformEmitAuxPairProg_frame σst (by decide) (by decide) (by decide))
-    (uniformEmitAuxPairProg_frame σst
+    (uniformEmitAuxResetProg_frame σst (by decide) (by decide) (by decide) (by decide) (by decide))
+    (uniformEmitAuxResetProg_frame σst
       (by simp only [uctPosPolReg, uctCurJ, uniformMNat, uniformStartNat, uniformSlackNat]; omega)
       (by simp only [uctNegPolReg, uctCurJ, uniformMNat, uniformStartNat, uniformSlackNat]; omega)
-      (by simp only [uctFreshReg, uctCurJ, uniformMNat, uniformStartNat, uniformSlackNat]; omega))
-    (fun i _ => uniformEmitAuxPairProg_frame σst
+      (by simp only [uctFreshReg, uctCurJ, uniformMNat, uniformStartNat, uniformSlackNat]; omega)
+      (by simp only [uctLengthReg, uctCurJ, uniformMNat, uniformStartNat, uniformSlackNat]; omega)
+      (by simp only [uctDoneReg, uctCurJ, uniformMNat, uniformStartNat, uniformSlackNat]; omega))
+    (fun i _ => uniformEmitAuxResetProg_frame σst
       (by simp [uctPosPolReg, uniformStartNat]; omega)
       (by simp [uctNegPolReg, uniformStartNat]; omega)
-      (by simp [uctFreshReg, uniformStartNat]; omega))
+      (by simp [uctFreshReg, uniformStartNat]; omega)
+      (by simp [uctLengthReg, uniformStartNat]; omega)
+      (by simp [uctDoneReg, uniformStartNat]; omega))
 
-/-- The state after the emit-aux pair: writer state kept,
-polarities canonical, cursor and remaining count from startup, fresh base the max. -/
+/-- Emitter initialization preserves the writer and input state while normalizing its controls. -/
 lemma uniform_producer_startup_aux_state (φ : CNF) :
     let bits := encodeCNF φ
     let N := bits.length
@@ -349,13 +351,14 @@ lemma uniform_producer_startup_aux_state (φ : CNF) :
     let σst :=
       (secondPassStartupProgramAt uctCursorReg uctInputBaseReg uctOuterReg uctDoneReg
         uctSavedBoundReg uctCurJ uctTmpJ uniformStartE uctFreshReg uctCountReg).eval σa
-    let σf := uniformEmitAuxPairProg.eval σst
+    let σf := uniformEmitAuxResetProg.eval σst
     WriterState σf (uniformMNat N) uctCurJ uniformStartNat
       (encodeNat (toThreeCNF φ).numVars ++ encodeNat (toThreeCNF φ).clauses.length) ∧
     σf uctCursorReg = uniformAddrNat N + φ.clauses.length + 1 ∧
     σf uctOuterReg = φ.clauses.length ∧
     σf uctFreshReg = cnfVarBound φ ∧
     σf uctPosPolReg = 0 ∧ σf uctNegPolReg = 1 ∧
+    σf uctLengthReg = 0 ∧ σf uctDoneReg = 0 ∧
     BitsFrom σf (uniformAddrNat N + φ.clauses.length + 1)
       (φ.clauses.map encodeClause).flatten := by
   intro bits N σa σst σf
@@ -371,14 +374,14 @@ lemma uniform_producer_startup_aux_state (φ : CNF) :
   have hmaxst : σst uctMaxReg = cnfVarBound φ :=
     (uniform_startup_preserves_max φ σa hpre.1 hpre.2.1 hpre.2.2.1
       hpre.2.2.2.1 hpre.2.2.2.2.1 hpre.2.2.2.2.2.2).trans hpre.2.2.2.2.2.1
-  have hwf := uniform_producer_emit_aux_pair_writer (φ := φ) hst
-  have hpair := uniformEmitAuxPairProg_eval σst
-  refine ⟨hwf, ?_, ?_, ?_, hpair.1, hpair.2.1, ?_⟩
-  · exact (uniformEmitAuxPairProg_frame σst (by decide) (by decide) (by decide)).trans
-      hst.input_cursor
-  · exact (uniformEmitAuxPairProg_frame σst (by decide) (by decide) (by decide)).trans
-      hst.clauses_remaining
-  · exact hpair.2.2.trans hmaxst
+  have hwf := uniform_producer_emit_aux_reset_writer (φ := φ) hst
+  have hpair := uniformEmitAuxResetProg_values σst
+  refine ⟨hwf, ?_, ?_, ?_, hpair.1, hpair.2.1, hpair.2.2.2.1, hpair.2.2.2.2, ?_⟩
+  · exact (uniformEmitAuxResetProg_frame σst (by decide) (by decide) (by decide)
+      (by decide) (by decide)).trans hst.input_cursor
+  · exact (uniformEmitAuxResetProg_frame σst (by decide) (by decide) (by decide)
+      (by decide) (by decide)).trans hst.clauses_remaining
+  · exact hpair.2.2.1.trans hmaxst
   · have hstB := uniform_startup_bitsFrom_flatten φ σa hpre.1 hpre.2.1 hpre.2.2.1
       hpre.2.2.2.1 hpre.2.2.2.2.1 hpre.2.2.2.2.2.2
     refine bitsFrom_of_eq_on ?_ hstB
@@ -387,7 +390,7 @@ lemma uniform_producer_startup_aux_state (φ : CNF) :
       have := uctRegTop_le_uniformAddrNat N; omega
     have hlt := uctDecodeRegs_lt_uctRegTop
     have hltE := uctEmitRegs_lt_uctRegTop
-    exact uniformEmitAuxPairProg_frame σst (by omega) (by omega) (by omega)
+    exact uniformEmitAuxResetProg_frame σst (by omega) (by omega) (by omega) (by omega) (by omega)
 
 lemma uniform_producer_cnfEmitRel (φ : CNF) :
     let bits := encodeCNF φ
@@ -409,21 +412,20 @@ lemma uniform_producer_cnfEmitRel (φ : CNF) :
       (cnfVarBound φ) φ.clauses []
       (encodeNat (toThreeCNF φ).numVars ++ encodeNat (toThreeCNF φ).clauses.length)
       (uniformAddrNat N + φ.clauses.length + 1)
-      (uniformEmitResetProg.eval (uniformEmitAuxPairProg.eval σst)) := by
+      (uniformEmitAuxResetProg.eval σst) := by
   intro bits N σ0 σd σp σa σst
-  obtain ⟨hwf, hcurf, houterf, hfreshf, hpos, hneg, hbitsf⟩ :=
+  obtain ⟨hwf, hcurf, houterf, hfreshf, hpos, hneg, hlength, hdone, hbitsf⟩ :=
     uniform_producer_startup_aux_state φ
-  exact cnfEmitRel_after_startup_reset (uniformMNat N) uctCurJ uctTmpJ uniformStartNat
+  exact cnfEmitRel_of_startup_state (uniformMNat N) uctCurJ uctTmpJ uniformStartNat
     uctCursorReg uctPolReg uctVarReg uctDoneReg uctLengthReg uctRemainingReg
     uctPol2Reg uctVar2Reg uctPol3Reg uctVar3Reg uctPosPolReg uctNegPolReg
     uctCarryPolReg uctCarryValReg uctFreshReg uctOuterReg N N
     (cnfVarBound φ) φ.clauses []
     (encodeNat (toThreeCNF φ).numVars ++ encodeNat (toThreeCNF φ).clauses.length)
-    (uniformAddrNat N + φ.clauses.length + 1) (uniformEmitAuxPairProg.eval σst)
-    ⟨hwf, hcurf, houterf, hfreshf⟩ (by simpa using hbitsf) hpos hneg
+    (uniformAddrNat N + φ.clauses.length + 1) (uniformEmitAuxResetProg.eval σst)
+    ⟨hwf, hcurf, houterf, hfreshf⟩ (by simpa using hbitsf) hlength hdone hpos hneg
     (uniform_flatten_addr_inputAbove N φ.clauses.length)
     (uniformStartNat_le_uniformAddrNat_add_n_add_one N φ.clauses.length)
-    (uniform_flatten_addr_gt_length_done N φ.clauses.length)
     uniform_clauseEmitSafety uniform_longClauseRegisterSafety
     (by
       have h := uniform_producer_startup_aux_capacity φ

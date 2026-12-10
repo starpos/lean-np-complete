@@ -88,6 +88,32 @@ def uniformEmitAuxPairProg : Program :=
 def uniformEmitResetProg : Program :=
   emitClauseResetProg uctLengthReg uctDoneReg
 
+/-- Initialize the emitter's polarity and fresh base together with its clause controls. -/
+def uniformEmitAuxResetProg : Program :=
+  uniformEmitAuxPairProg.seq uniformEmitResetProg
+
+lemma uniformEmitAuxResetProg_avoids : uniformEmitAuxResetProg.Avoids
+    (fun r => r ≠ uctPosPolReg ∧ r ≠ uctNegPolReg ∧ r ≠ uctFreshReg ∧
+      r ≠ uctLengthReg ∧ r ≠ uctDoneReg) := by
+  decide
+
+lemma uniformEmitAuxResetProg_frame (σ : Store) {r : ℕ}
+    (hp : r ≠ uctPosPolReg) (hn : r ≠ uctNegPolReg) (hf : r ≠ uctFreshReg)
+    (hl : r ≠ uctLengthReg) (hd : r ≠ uctDoneReg) :
+    uniformEmitAuxResetProg.eval σ r = σ r :=
+  uniformEmitAuxResetProg_avoids.eval_frame σ ⟨hp, hn, hf, hl, hd⟩
+
+lemma uniformEmitAuxResetProg_values (σ : Store) :
+    (uniformEmitAuxResetProg.eval σ) uctPosPolReg = 0 ∧
+    (uniformEmitAuxResetProg.eval σ) uctNegPolReg = 1 ∧
+    (uniformEmitAuxResetProg.eval σ) uctFreshReg = σ uctMaxReg ∧
+    (uniformEmitAuxResetProg.eval σ) uctLengthReg = 0 ∧
+    (uniformEmitAuxResetProg.eval σ) uctDoneReg = 0 := by
+  simp [uniformEmitAuxResetProg, uniformEmitAuxPairProg, uniformEmitAuxInitProg,
+    uniformFreshFromMaxProg, uniformEmitResetProg, emitClauseResetProg, eval_seq,
+    Expr.eval, writeReg, uctPosPolReg, uctNegPolReg, uctFreshReg, uctMaxReg,
+    uctLengthReg, uctDoneReg]
+
 /-!
 The clause-boundary relation carries only the cursor, outer counter, fresh base,
 writer state, and the canonical polarity pair.  Every other emitter register is
@@ -229,8 +255,7 @@ def uniformSatToThreeCNFProg : Program :=
   Program.seq
     (secondPassStartupProgramAt uctCursorReg uctInputBaseReg uctOuterReg uctDoneReg
       uctSavedBoundReg uctCurJ uctTmpJ uniformStartE uctFreshReg uctCountReg) <|
-  Program.seq uniformEmitAuxPairProg <|
-   Program.seq uniformEmitResetProg <|
+  Program.seq uniformEmitAuxResetProg <|
    Program.seq
      (.forN (.reg uctOuterReg) uniformEmitIterBody) <|
   Program.seq (.assign uctOutBaseReg uniformStartE) <|

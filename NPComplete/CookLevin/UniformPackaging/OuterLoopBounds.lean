@@ -47,6 +47,15 @@ lemma programBoundedIn_uniformEmitResetProg (B : ℕ) (σ : Store)
     ExprBoundedIn]
   omega
 
+lemma programBoundedIn_uniformEmitAuxResetProg (B : ℕ) (σ : Store) (hB : uctRegTop ≤ B) :
+    ProgramBoundedIn B σ uniformEmitAuxResetProg := by
+  have ha : ∀ τ, ProgramBoundedIn B τ uniformEmitAuxPairProg :=
+    fun τ => programBoundedIn_uniformEmitAuxPairProg B τ hB
+  have hr : ∀ τ, ProgramBoundedIn B τ uniformEmitResetProg :=
+    fun τ => programBoundedIn_uniformEmitResetProg B τ hB
+  simp only [uniformEmitAuxResetProg, ProgramBoundedIn]
+  aesop
+
 lemma programBoundedIn_uniformEmitScratchResetProg (B : ℕ) (σ : Store)
     (hB : uniformStartNat ≤ B) :
     ProgramBoundedIn B σ uniformEmitScratchResetProg := by
@@ -172,6 +181,16 @@ lemma storeValuesLe_uniformEmitResetProg (B : ℕ) (σ : Store)
   exact program_eval_storeValuesLe σ uniformEmitResetProg hB1 hσ
     (programBoundedIn_uniformEmitResetProg B σ hBtop)
     scanFree_uniformEmitResetProg
+
+lemma storeValuesLe_uniformEmitAuxResetProg (B : ℕ) (σ : Store) (hB1 : 1 ≤ B)
+    (hσ : StoreValuesLe B σ) (hB : uctRegTop ≤ B) :
+    StoreValuesLe B (uniformEmitAuxResetProg.eval σ) := by
+  have ha : ∀ τ, StoreValuesLe B τ → StoreValuesLe B (uniformEmitAuxPairProg.eval τ) :=
+    fun τ h => storeValuesLe_uniformEmitAuxPairProg B τ hB1 h hB
+  have hr : ∀ τ, StoreValuesLe B τ → StoreValuesLe B (uniformEmitResetProg.eval τ) :=
+    fun τ h => storeValuesLe_uniformEmitResetProg B τ hB1 h hB
+  simp only [uniformEmitAuxResetProg, eval_seq]
+  aesop
 
 lemma programBoundedIn_emitNatProg_of_writerState
     (B M curJ tmpJ start : ℕ) (pref : Bits) (e : Expr) (σ : Store)

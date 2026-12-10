@@ -219,11 +219,6 @@ lemma uniform_decode_state_low_regs (φ : CNF) :
   · rw [hprogeq]; exact hloop.2.2.2
   · rw [hseen]; exact cnfSeenStat_le_one 0 _ (by decide)
 
-lemma uniformEmitResetProg_frame (σ : Store) {r : ℕ}
-    (hl : r ≠ uctLengthReg) (hd : r ≠ uctDoneReg) :
-    uniformEmitResetProg.eval σ r = σ r :=
-  emitClauseResetProg_frame uctLengthReg uctDoneReg σ hl hd
-
 lemma uniform_layout_inputAbove (N : ℕ) :
     uniformMNat N + uctTmpJ < uniformAddrNat N := by
   simp only [uctTmpJ, uniformAddrNat, uniformAddrOffset]

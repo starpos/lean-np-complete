@@ -86,13 +86,10 @@ lemma uniformProducerResetStore_savedBound (φ : CNF) :
   set σst :=
     (secondPassStartupProgramAt uctCursorReg uctInputBaseReg uctOuterReg uctDoneReg
       uctSavedBoundReg uctCurJ uctTmpJ uniformStartE uctFreshReg uctCountReg).eval σa
-  have hx := uniformEmitAuxPairProg_frame σst (r := uctSavedBoundReg)
-    (by decide) (by decide) (by decide)
-  set σx := uniformEmitAuxPairProg.eval σst
-  have hz := uniformEmitResetProg_frame σx (r := uctSavedBoundReg)
-    (by decide) (by decide)
-  simpa [uniformProducerResetStore, bits, N, σ0, σd, σs, σa, σst, σx] using
-    hz.trans (hx.trans (hst.trans hpre.2.1))
+  have hx := uniformEmitAuxResetProg_frame σst (r := uctSavedBoundReg)
+    (by decide) (by decide) (by decide) (by decide) (by decide)
+  simpa [uniformProducerResetStore, bits, N, σ0, σd, σs, σa, σst] using
+    hx.trans (hst.trans hpre.2.1)
 
 lemma uniform_producer_forN_eval (φ : CNF) (σ : Store)
     (houter : σ uctOuterReg = φ.clauses.length) :

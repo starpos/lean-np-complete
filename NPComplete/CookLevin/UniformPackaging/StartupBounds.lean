@@ -780,9 +780,9 @@ lemma uniformProducerResetStore_tight_startup (φ : CNF) (σa : Store)
     (hσa : StoreValuesLe (uniformEmitTightEnvelope (encodeCNF φ).length) σa)
     (hpre : UniformProducerPreStartupFacts φ (encodeCNF φ).length σa) :
     StoreValuesLe (uniformEmitTightEnvelope (encodeCNF φ).length)
-      (uniformEmitResetProg.eval (uniformEmitAuxPairProg.eval
+      (uniformEmitAuxResetProg.eval
         ((secondPassStartupProgramAt uctCursorReg uctInputBaseReg uctOuterReg uctDoneReg
-          uctSavedBoundReg uctCurJ uctTmpJ uniformStartE uctFreshReg uctCountReg).eval σa))) := by
+          uctSavedBoundReg uctCurJ uctTmpJ uniformStartE uctFreshReg uctCountReg).eval σa)) := by
   set N := (encodeCNF φ).length
   set K := uniformEmitTightEnvelope N
   have hK1 : 1 ≤ K := by
@@ -836,8 +836,7 @@ lemma uniformProducerResetStore_tight_startup (φ : CNF) (σa : Store)
     rw [hseq]
     exact program_eval_storeValuesLe σi _ hK1 hσi hheader
       (scanFree_writerAppendHeaderProg _ _ _ _)
-  exact storeValuesLe_uniformEmitResetProg K _ hK1
-    (storeValuesLe_uniformEmitAuxPairProg K _ hK1 hσst hKtop) hKtop
+  exact storeValuesLe_uniformEmitAuxResetProg K _ hK1 hσst hKtop
 
 lemma uniformProducerResetStore_tight (φ : CNF) :
     StoreValuesLe (uniformEmitTightEnvelope (encodeCNF φ).length)

@@ -90,6 +90,10 @@ lemma scanFree_uniformEmitAuxPairProg : ScanFree uniformEmitAuxPairProg := by
 lemma scanFree_uniformEmitResetProg : ScanFree uniformEmitResetProg := by
   simp [ScanFree, uniformEmitResetProg, emitClauseResetProg]
 
+lemma scanFree_uniformEmitAuxResetProg : ScanFree uniformEmitAuxResetProg := by
+  simp [uniformEmitAuxResetProg, ScanFree, scanFree_uniformEmitAuxPairProg,
+    scanFree_uniformEmitResetProg]
+
 lemma scanFree_finalizeOutputProg :
     ScanFree (finalizeOutputProg uctOutBaseReg uctOutLenReg) := by
   simp [ScanFree, finalizeOutputProg]

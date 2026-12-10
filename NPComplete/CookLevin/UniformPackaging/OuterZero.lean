@@ -281,7 +281,6 @@ lemma uniformProducerResetStore_cellsZeroFrom (φ : CNF) :
     (secondPassStartupProgramAt uctCursorReg uctInputBaseReg uctOuterReg uctDoneReg
       uctSavedBoundReg uctCurJ uctTmpJ uniformStartE
       uctFreshReg uctCountReg).eval σa
-  set σx := uniformEmitAuxPairProg.eval σst
   have hR0 : (bitInputStore bits) 0 = N := rfl
   have hCtop := uctRegTop_le_uniformAddrNat N
   have hlt := uctDecodeRegs_lt_uctRegTop
@@ -336,14 +335,9 @@ lemma uniformProducerResetStore_cellsZeroFrom (φ : CNF) :
     have hstartFrame := uniform_startup_frame_ge φ σa hpre.1 hpre.2.1 hpre.2.2.1
       hpre.2.2.2.1 hpre.2.2.2.2.1 hpre.2.2.2.2.2.2 (r := r) hlt
     exact hstartFrame
-  have haux : CellsZeroFrom n σx := by
-    refine cellsZeroFrom_of_frame ?_ hstart
-    intro r hr
-    exact uniformEmitAuxPairProg_frame σst (by omega) (by omega) (by omega)
-  refine cellsZeroFrom_of_frame ?_ haux
+  refine cellsZeroFrom_of_frame ?_ hstart
   intro r hr
-  exact uniformEmitResetProg_frame σx (by omega)
-    (by omega)
+  exact uniformEmitAuxResetProg_frame σst (by omega) (by omega) (by omega) (by omega) (by omega)
 
 /-- The producer's outer loop: every prefix state carries the semantic
     relation for the remaining clauses, the accounting template for the
