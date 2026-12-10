@@ -697,16 +697,13 @@ lemma programBoundedIn_uniformProducerFinalizeProg
     (hMC : uniformMNat N + uctCurJ ≤ B)
     (hstart : uniformStartNat ≤ B) :
     ProgramBoundedIn B σ uniformProducerFinalizeProg := by
-  have hstart' : 100 ≤ B := by
-    simpa [uniformStartNat, relocateControlGap] using hstart
+  have htop : uctRegTop ≤ B := uctRegTop_le_uniformStartNat.trans hstart
+  have hregs := uctEmitRegs_lt_uctRegTop
   have hB1 : 1 ≤ B := by
+    have := uctRegTop_pos
     omega
-  have hOutBase : uctOutBaseReg ≤ B := by
-    simp [uctOutBaseReg]
-    exact Nat.le_trans (by decide) hstart'
-  have hOutLen : uctOutLenReg ≤ B := by
-    simp [uctOutLenReg]
-    exact Nat.le_trans (by decide) hstart'
+  have hOutBase : uctOutBaseReg ≤ B := by omega
+  have hOutLen : uctOutLenReg ≤ B := by omega
   have hσb : StoreValuesLe B
       ((Program.assign uctOutBaseReg uniformStartE).eval σ) := by
     intro r
@@ -803,11 +800,8 @@ lemma exprBoundedIn_uniformAddrE_of_input
     ring_nf at hslack hsval ⊢
     repeat' apply And.intro
     all_goals nlinarith
-  have hstart : uniformStartNat ≤ B := by
-    have h := hM
-    simp [uniformMNat, uniformStartNat, uniformSlackNat] at h
-    have h100 : 100 ≤ B := by omega
-    simpa [uniformStartNat, relocateControlGap] using h100
+  have hstart : uniformStartNat ≤ B :=
+    (Nat.le_add_right uniformStartNat (uniformSlackNat N)).trans hM
   have hmE : ExprBoundedIn B σ uniformMFromN := by
     refine ⟨hstart, hsE, ?_⟩
     have hM' : uniformStartNat + uniformSlackNat N ≤ B := by

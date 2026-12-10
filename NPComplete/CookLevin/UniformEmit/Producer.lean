@@ -154,9 +154,6 @@ lemma uniformEmitScratchRegs_mem_lt_start (r : ℕ) (hr : r ∈ uniformEmitScrat
   simp only [uniformStartNat]
   omega
 
-lemma uctRegTop_le_uniformMNat (N : ℕ) : uctRegTop ≤ uniformMNat N :=
-  uctRegTop_le_uniformStartNat.trans (Nat.le_add_right _ _)
-
 /-- Assemble the outer body's post-state from a clause-emitter postcondition:
 the emitted state passes through the closing scratch reset, keeps the saved
 bound, and every cell above `M + tmpJ` is unchanged from the iteration-start

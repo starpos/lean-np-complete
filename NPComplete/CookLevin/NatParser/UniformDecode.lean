@@ -606,6 +606,9 @@ def uctRegTop : ℕ := 25
 lemma uctRegTop_le_uniformStartNat : uctRegTop ≤ uniformStartNat := by
   simp [uctRegTop, uniformStartNat]
 
+lemma uctRegTop_le_uniformMNat (N : ℕ) : uctRegTop ≤ uniformMNat N :=
+  uctRegTop_le_uniformStartNat.trans (Nat.le_add_right _ _)
+
 lemma uctRegTop_le_uniformAddrNat (N : ℕ) : uctRegTop ≤ uniformAddrNat N :=
   uctRegTop_le_uniformStartNat.trans (uniformAddrNat_ge_start N)
 

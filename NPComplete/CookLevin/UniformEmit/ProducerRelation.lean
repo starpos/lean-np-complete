@@ -179,8 +179,8 @@ lemma uniform_startup_preserves_max (φ : CNF) (σ : Store)
     simpa [σi, uctCurJ] using h
   have hsInit := writerInit_mk M uctCurJ uniformStartNat σi h0I hcurI
     (by simp [uniformStartNat]) (uniform_layout_start_lt_M N)
-  have hMge : 100 ≤ M := by
-    simp [M, uniformMNat, uniformStartNat, uniformSlackNat]
+  have hMge : uctRegTop ≤ M := uctRegTop_le_uniformMNat N
+  simp only [uctRegTop] at hMge
   have hne : uctMaxReg ≠ M + uctCurJ := by simp only [uctCurJ, uctMaxReg]; omega
   have hctl : σi uctMaxReg = σr uctMaxReg :=
     ctlAssign_eval_diff uctCurJ uniformStartE σr uctMaxReg (by rw [h0r]; exact hne)
@@ -258,8 +258,8 @@ lemma uniform_startup_bitsFrom_flatten (φ : CNF) (σ : Store)
     simpa [σi, uctCurJ] using h
   have hsInit := writerInit_mk M uctCurJ uniformStartNat σi h0I hcurI
     (by simp [uniformStartNat]) (uniform_layout_start_lt_M N)
-  have hMge : 100 ≤ M := by
-    simp [M, uniformMNat, uniformStartNat, uniformSlackNat]
+  have hMge : uctRegTop ≤ M := uctRegTop_le_uniformMNat N
+  simp only [uctRegTop] at hMge
   have hnumI : σi uctFreshReg = (toThreeCNF φ).numVars :=
     (ctlAssign_eval_diff uctCurJ uniformStartE σr uctFreshReg
       (by rw [h0r]; simp only [uctCurJ, uctFreshReg]; omega)).trans hnumR

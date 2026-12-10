@@ -310,20 +310,15 @@ lemma OuterEmitAccounting.clause_input_cells_le_one
     have hx' : x ∈ uniformEmitScratchRegs ∨ x = uctPosPolReg ∨ x = uctNegPolReg ∨
         uctRegTop ≤ x ∧ x < uniformStartNat := by
       simpa [uniformEmitScratchResetReserved] using hx
-    have hbase : 119 ≤ uniformAddrNat N := by
-      simp [uniformAddrNat, uniformMNat, uniformSlackNat, uniformStartNat,
-        uniformAddrOffset]
-      omega
+    have hbase := uniformAddrNat_ge_start N
+    have htop := uctRegTop_le_uniformStartNat
+    have hregs := uctEmitRegs_lt_uctRegTop
     have hxi' : uniformAddrNat N + N ≤ x := by simpa [Set.mem_Ici, inputEnd] using hxi
     rcases hx' with hm | heq | heq | hgap
-    · exact absurd (uniformEmitScratchRegs_mem_lt_start x hm)
-        (by simp only [uniformStartNat]; omega)
-    · simp [uctPosPolReg] at heq
-      omega
-    · simp [uctNegPolReg] at heq
-      omega
-    · simp [uniformStartNat] at hgap
-      omega
+    · exact absurd (uniformEmitScratchRegs_mem_lt_start x hm) (by omega)
+    · omega
+    · omega
+    · omega
   have hshift : uctRegTop ≤ shift := by
     have hs0 : uniformStartNat ≤ addr := hrel.start_at_input
     have htop := uctRegTop_le_uniformStartNat

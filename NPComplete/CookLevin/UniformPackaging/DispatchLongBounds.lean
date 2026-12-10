@@ -784,18 +784,13 @@ lemma uniformEmitIterBody_tmp_bound_of_rel_body_tmp_eq (N : ℕ) (σ : Store) :
         uniformMNat N + uctTmpJ = uctNegPolReg ∨
         uctRegTop ≤ uniformMNat N + uctTmpJ ∧ uniformMNat N + uctTmpJ < uniformStartNat := by
       simpa [uniformEmitScratchResetReserved] using hmem
-    have hbase : 116 ≤ uniformMNat N := by
-      simp [uniformMNat, uniformStartNat, uniformSlackNat]
-      omega
+    have htop := uctRegTop_le_uniformStartNat
+    have hregs := uctEmitRegs_lt_uctRegTop
     rcases hmem' with hm | heq | heq | hgap
-    · exact absurd (uniformEmitScratchRegs_mem_lt_start _ hm)
-        (by simp only [uniformStartNat]; omega)
-    · simp [uctPosPolReg] at heq
-      omega
-    · simp [uctNegPolReg] at heq
-      omega
-    · simp [uniformStartNat] at hgap
-      omega
+    · exact absurd (uniformEmitScratchRegs_mem_lt_start _ hm) (by omega)
+    · omega
+    · omega
+    · omega
   set dispatch := emitClauseDispatchProgAt uctCurJ uctTmpJ uctCursorReg uctPolReg uctVarReg
     uctDoneReg uctLengthReg uctRemainingReg uctPol2Reg uctVar2Reg uctPol3Reg uctVar3Reg
     uctPosPolReg uctNegPolReg uctCarryPolReg uctCarryValReg uctFreshReg uctOuterReg

@@ -98,7 +98,7 @@ lemma uniformCostEnvelopePoly_eval (p : Program) (L : ℕ) :
   | lookup => simp [uniformCostEnvelopePoly, CostEnvelope]
 
 noncomputable def uniformEmitDispatchPoly : Polynomial ℕ :=
-  C 14348907 * ((X + 1) ^ 3 + 3 * X + C 142) + C 22054801
+  C 14348907 * ((X + 1) ^ 3 + 3 * X + C (uniformStartNat + 42)) + C 22054801
 
 lemma uniformEmitDispatchPoly_eval (N : ℕ) :
     uniformEmitDispatchPoly.eval N = uniformEmitDispatchEnvelope N := by
@@ -187,7 +187,7 @@ lemma uniformEmitDispatchEnvelope_plus_one_le_operand_poly (N : ℕ) :
     uniformEmitDispatchEnvelope N + 1 ≤
       uniformSatToThreeCNFOperandC * (N + 1) ^ 4 := by
   rw [← uniformEmitDispatchPoly_eval N]
-  simp [uniformEmitDispatchPoly, uniformSatToThreeCNFOperandC]
+  simp [uniformEmitDispatchPoly, uniformStartNat, uniformSatToThreeCNFOperandC]
   nlinarith [sq_nonneg (N : ℤ), sq_nonneg (N + 1 : ℤ)]
 
 lemma uniform_sat_to_three_cnf_operand_envelope_le_poly (N : ℕ) :

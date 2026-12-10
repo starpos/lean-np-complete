@@ -204,8 +204,8 @@ lemma uniform_startup_frame_ge (φ : CNF) (σ : Store)
   set N := (encodeCNF φ).length
   set M := uniformMNat N
   set start := uniformStartNat
-  have hMge : 100 ≤ M := by
-    simp [M, uniformMNat, uniformStartNat, uniformSlackNat]
+  have hMge : uctRegTop ≤ M := uctRegTop_le_uniformMNat N
+  simp only [uctRegTop] at hMge
   have hrew := uniform_rewind_eval φ σ hN hbase hbits
   set σr :=
     (secondPassRewindProgramAt uctCursorReg uctInputBaseReg uctOuterReg uctDoneReg
