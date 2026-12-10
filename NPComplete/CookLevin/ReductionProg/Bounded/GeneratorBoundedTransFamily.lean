@@ -1141,6 +1141,7 @@ lemma clauseWriterBounded_trans_ai_loop
       (TransFrozen M
         (transParamPins3 wReg tReg kbReg a1Reg a2Reg W T kindBase arg1Base arg2Base
           t p qi) kindBase colk arg1Base col1 arg2Base col2) := by
+  have hctlCounter := lv_counters_lt_ctlJmax.2.2.2
   obtain ⟨hbk, hb1, hb2⟩ := trans_param_bases_above_ctl M Jmax a2Reg
     kindBase arg1Base arg2Base colk.length col1.length col2.length hplace htable
   have hpin := trans_param_pins3_ok Jmax wReg tReg kbReg a1Reg a2Reg W T
@@ -1160,14 +1161,14 @@ lemma clauseWriterBounded_trans_ai_loop
       rw [heq]
       exact pinsAndWords3_writeReg_loop M
         (transParamPins3 wReg tReg kbReg a1Reg a2Reg W T kindBase arg1Base arg2Base t p qi)
-        kindBase colk arg1Base col1 arg2Base col2 lvJ3 0 τ hF (le_refl lvJ3)
+        kindBase colk arg1Base col1 arg2Base col2 lvJ3 0 τ hF hctlCounter
         (fun q hq => by have := hpin q hq; omega) hbk hb1 hb2)
     (fun ai _ => natTransClausesTriple_width_le_30 (denseLayout nS W mS) nC W t p qi ai
       (colk.getD (qi * mC + ai) 0) (col1.getD (qi * mC + ai) 0) (col2.getD (qi * mC + ai) 0))
     (clauseLoopBody_of_writer_words3 _ M Jmax wpJ lvJ3 _ _
       kindBase colk arg1Base col1 arg2Base col2 (by unfold lvJ3; omega)
       (Nat.le_trans (by unfold lvJ3 ctlJmax; omega) hplace.ctl_le)
-      (by unfold lvJ3 wpJ; omega) (le_refl lvJ3) hpin hbk hb1 hb2
+      (by unfold lvJ3 wpJ; omega) hctlCounter hpin hbk hb1 hb2
       (fun ai => trans_leaf_writer_param M Jmax nS W mS nC mC wReg tReg kbReg
         a1Reg a2Reg T kindBase arg1Base arg2Base t p qi ai colk col1 col2 hplace htable))
     (clauseLoopBodyBoundedUpTo_of_clauseWriterBounded_words3 _ M Jmax wpJ lvJ3 K S B mC 30
@@ -1213,6 +1214,7 @@ lemma clauseWriterBounded_trans_qi_loop
       (TransFrozen M
         (transParamPins2 wReg tReg kbReg a1Reg a2Reg W T kindBase arg1Base arg2Base
           t p) kindBase colk arg1Base col1 arg2Base col2) := by
+  have hctlCounter := lv_counters_lt_ctlJmax.2.2.1
   obtain ⟨hbk, hb1, hb2⟩ := trans_param_bases_above_ctl M Jmax a2Reg
     kindBase arg1Base arg2Base colk.length col1.length col2.length hplace htable
   have hpin := trans_param_pins2_ok Jmax wReg tReg kbReg a1Reg a2Reg W T
@@ -1233,7 +1235,7 @@ lemma clauseWriterBounded_trans_qi_loop
       rw [heq]
       exact pinsAndWords3_writeReg_loop M
         (transParamPins2 wReg tReg kbReg a1Reg a2Reg W T kindBase arg1Base arg2Base t p)
-        kindBase colk arg1Base col1 arg2Base col2 lvJ2 0 τ hF (by unfold lvJ2 lvJ3; omega)
+        kindBase colk arg1Base col1 arg2Base col2 lvJ2 0 τ hF hctlCounter
         (fun q hq => by have := hpin q hq; omega) hbk hb1 hb2)
     (fun qi _ =>
       rowTableWidth_flatMap_range_le
@@ -1245,7 +1247,7 @@ lemma clauseWriterBounded_trans_qi_loop
     (clauseLoopBody_of_writer_words3 _ M Jmax wpJ lvJ2 _ _
       kindBase colk arg1Base col1 arg2Base col2 (by unfold lvJ2; omega)
       (Nat.le_trans (by unfold lvJ2 ctlJmax; omega) hplace.ctl_le)
-      (by unfold lvJ2 wpJ; omega) (by unfold lvJ2 lvJ3; omega) hpin
+      (by unfold lvJ2 wpJ; omega) hctlCounter hpin
       hbk hb1 hb2
       (fun qi => trans_ai_loop_writer_param M Jmax nS W mS nC mC wReg tReg kbReg
         a1Reg a2Reg T kindBase arg1Base arg2Base t p qi colk col1 col2 hplace htable))
@@ -1316,6 +1318,7 @@ lemma clauseWriterBounded_trans_p_loop
       (TransFrozen M
         (transParamPins1 wReg tReg kbReg a1Reg a2Reg W T kindBase arg1Base arg2Base t)
         kindBase colk arg1Base col1 arg2Base col2) := by
+  have hctlCounter := lv_counters_lt_ctlJmax.2.1
   obtain ⟨hbk, hb1, hb2⟩ := trans_param_bases_above_ctl M Jmax a2Reg
     kindBase arg1Base arg2Base colk.length col1.length col2.length hplace htable
   have hpin := trans_param_pins1_ok Jmax wReg tReg kbReg a1Reg a2Reg W T
@@ -1336,7 +1339,7 @@ lemma clauseWriterBounded_trans_p_loop
       rw [heq]
       exact pinsAndWords3_writeReg_loop M
         (transParamPins1 wReg tReg kbReg a1Reg a2Reg W T kindBase arg1Base arg2Base t)
-        kindBase colk arg1Base col1 arg2Base col2 lvJ1 0 τ hF (by unfold lvJ1 lvJ3; omega)
+        kindBase colk arg1Base col1 arg2Base col2 lvJ1 0 τ hF hctlCounter
         (fun q hq => by have := hpin q hq; omega) hbk hb1 hb2)
     (fun p _ =>
       rowTableWidth_flatMap_range_le
@@ -1355,7 +1358,7 @@ lemma clauseWriterBounded_trans_p_loop
     (clauseLoopBody_of_writer_words3 _ M Jmax wpJ lvJ1 _ _
       kindBase colk arg1Base col1 arg2Base col2 (by unfold lvJ1; omega)
       (Nat.le_trans (by unfold lvJ1 ctlJmax; omega) hplace.ctl_le)
-      (by unfold lvJ1 wpJ; omega) (by unfold lvJ1 lvJ3; omega) hpin
+      (by unfold lvJ1 wpJ; omega) hctlCounter hpin
       hbk hb1 hb2
       (fun p => trans_qi_loop_writer_param M Jmax nS W mS nC mC wReg tReg kbReg
         a1Reg a2Reg T kindBase arg1Base arg2Base t p colk col1 col2 hplace htable))
@@ -1379,7 +1382,7 @@ lemma clauseWriterBounded_trans_p_loop
       rw [heq]
       have hev := pinsAndWords3_writeReg_loop M
         (transParamPins1 wReg tReg kbReg a1Reg a2Reg W T kindBase arg1Base arg2Base t)
-        kindBase colk arg1Base col1 arg2Base col2 lvJ1 0 τ hF (by unfold lvJ1 lvJ3; omega)
+        kindBase colk arg1Base col1 arg2Base col2 lvJ1 0 τ hF hctlCounter
         (fun q hq => by have := hpin q hq; omega) hbk hb1 hb2
       have h1 : (writeReg τ (M + lvJ1) 0) 0 = M := by
         rw [writeReg_diff τ (M + lvJ1) 0 0 (by unfold lvJ1; omega), h0]
@@ -1390,7 +1393,7 @@ lemma clauseWriterBounded_trans_p_loop
       rw [heq]
       have hev := pinsAndWords3_writeReg_loop M
         (transParamPins1 wReg tReg kbReg a1Reg a2Reg W T kindBase arg1Base arg2Base t)
-        kindBase colk arg1Base col1 arg2Base col2 lvJ1 0 τ hF (by unfold lvJ1 lvJ3; omega)
+        kindBase colk arg1Base col1 arg2Base col2 lvJ1 0 τ hF hctlCounter
         (fun q hq => by have := hpin q hq; omega) hbk hb1 hb2
       have h1 : (writeReg τ (M + lvJ1) 0) 0 = M := by
         rw [writeReg_diff τ (M + lvJ1) 0 0 (by unfold lvJ1; omega), h0]
@@ -1461,6 +1464,7 @@ lemma clauseWriterBounded_transFamilyProgParam
       (TransParamFrozen M wReg tReg kbReg a1Reg a2Reg W T
         kindBase arg1Base arg2Base (d.table.map transKind) (d.table.map transArg1)
         (d.table.map transArg2)) := by
+  have hctlCounter := lv_counters_lt_ctlJmax.1
   unfold transFamilyProgParam TransParamFrozen
   obtain ⟨hbk, hb1, hb2⟩ := trans_param_bases_above_ctl M Jmax a2Reg
     kindBase arg1Base arg2Base (d.table.map transKind).length
@@ -1487,7 +1491,7 @@ lemma clauseWriterBounded_transFamilyProgParam
       exact pinsAndWords3_writeReg_loop M
         (transParamPins0 wReg tReg kbReg a1Reg a2Reg W T kindBase arg1Base arg2Base)
         kindBase (d.table.map transKind) arg1Base (d.table.map transArg1)
-        arg2Base (d.table.map transArg2) lvJ0 0 τ hF (by unfold lvJ0 lvJ3; omega)
+        arg2Base (d.table.map transArg2) lvJ0 0 τ hF hctlCounter
         (fun q hq => by have := hpin q hq; omega) hbk hb1 hb2)
     (fun t _ => trans_t_width nS W mS nC mC t
       (d.table.map transKind) (d.table.map transArg1) (d.table.map transArg2))
@@ -1495,7 +1499,7 @@ lemma clauseWriterBounded_transFamilyProgParam
       kindBase (d.table.map transKind) arg1Base (d.table.map transArg1)
       arg2Base (d.table.map transArg2) (by unfold lvJ0; omega)
       (Nat.le_trans (by unfold lvJ0 ctlJmax; omega) hplace.ctl_le)
-      (by unfold lvJ0 wpJ; omega) (by unfold lvJ0 lvJ3; omega) hpin
+      (by unfold lvJ0 wpJ; omega) hctlCounter hpin
       hbk hb1 hb2
       (fun t => trans_p_loop_writer_param M Jmax nS W mS nC mC wReg tReg kbReg
         a1Reg a2Reg T kindBase arg1Base arg2Base t (d.table.map transKind)
@@ -1521,7 +1525,7 @@ lemma clauseWriterBounded_transFamilyProgParam
       have hev := pinsAndWords3_writeReg_loop M
         (transParamPins0 wReg tReg kbReg a1Reg a2Reg W T kindBase arg1Base arg2Base)
         kindBase (d.table.map transKind) arg1Base (d.table.map transArg1)
-        arg2Base (d.table.map transArg2) lvJ0 0 τ hF (by unfold lvJ0 lvJ3; omega)
+        arg2Base (d.table.map transArg2) lvJ0 0 τ hF hctlCounter
         (fun q hq => by have := hpin q hq; omega) hbk hb1 hb2
       have h1 : (writeReg τ (M + lvJ0) 0) 0 = M := by
         rw [writeReg_diff τ (M + lvJ0) 0 0 (by unfold lvJ0; omega), h0]
@@ -1533,7 +1537,7 @@ lemma clauseWriterBounded_transFamilyProgParam
       have hev := pinsAndWords3_writeReg_loop M
         (transParamPins0 wReg tReg kbReg a1Reg a2Reg W T kindBase arg1Base arg2Base)
         kindBase (d.table.map transKind) arg1Base (d.table.map transArg1)
-        arg2Base (d.table.map transArg2) lvJ0 0 τ hF (by unfold lvJ0 lvJ3; omega)
+        arg2Base (d.table.map transArg2) lvJ0 0 τ hF hctlCounter
         (fun q hq => by have := hpin q hq; omega) hbk hb1 hb2
       have h1 : (writeReg τ (M + lvJ0) 0) 0 = M := by
         rw [writeReg_diff τ (M + lvJ0) 0 0 (by unfold lvJ0; omega), h0]

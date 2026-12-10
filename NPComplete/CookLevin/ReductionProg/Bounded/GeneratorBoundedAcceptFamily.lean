@@ -208,6 +208,7 @@ lemma clauseWriterBounded_acceptInnerProgParam
     ClauseWriterBounded (acceptInnerProgParam n m blank outIdx.length wReg tReg obReg)
       M Jmax wpJ K S B (W * 6)
       (PinsAndWord M (acceptParamPins1 wReg tReg obReg W T outBase pHead) outBase outIdx) := by
+  have hctlCounter := lv_counters_lt_ctlJmax.2.1
   have hw1 := hplace.w_min; have hw2 := hplace.t_min; have hw3 := hplace.t_ob
   have hw4 := hplace.ob_le
   have hctlbase : M + ctlJmax < outBase := by unfold ctlJmax; omega
@@ -225,7 +226,7 @@ lemma clauseWriterBounded_acceptInnerProgParam
       rw [heq]
       exact pinsAndWord_writeReg_loop M
         (acceptParamPins1 wReg tReg obReg W T outBase pHead) outBase outIdx lvJ1 0 τ hF
-        (by unfold lvJ1 lvJ3; omega) (fun q hq => by
+        hctlCounter (fun q hq => by
           obtain ⟨_, _, hpne, _⟩ := accept_param_pins1_ok Jmax wReg tReg obReg W T outBase pHead
             lvJ1 hplace (by unfold lvJ1 ctlJmax; omega) (by unfold lvJ0 lvJ1; omega) q hq
           omega) hctlbase)
@@ -238,7 +239,7 @@ lemma clauseWriterBounded_acceptInnerProgParam
       (acceptParamPins1 wReg tReg obReg W T outBase pHead) _ outBase outIdx
       (by unfold lvJ1; omega)
       (Nat.le_trans (by unfold lvJ1 ctlJmax; omega) hplace.ctl_le)
-      (by unfold lvJ1 wpJ; omega) (by unfold lvJ1 lvJ3; omega)
+      (by unfold lvJ1 wpJ; omega) hctlCounter
       (fun q hq => accept_param_pins1_ok Jmax wReg tReg obReg W T outBase pHead lvJ1 hplace
         (by unfold lvJ1 ctlJmax; omega) (by unfold lvJ0 lvJ1; omega) q hq)
       hctlbase (fun p => by
@@ -278,7 +279,7 @@ lemma clauseWriterBounded_acceptInnerProgParam
         rw [heq]
         exact pinsAndWord_writeReg_loop M
           (acceptParamPins1 wReg tReg obReg W T outBase pHead) outBase outIdx lvJ1 0 τ hF
-          (by unfold lvJ1 lvJ3; omega) (fun q hq => by
+          hctlCounter (fun q hq => by
             obtain ⟨_, _, hpne, _⟩ := accept_param_pins1_ok Jmax wReg tReg obReg W T outBase
               pHead lvJ1 hplace (by unfold lvJ1 ctlJmax; omega) (by unfold lvJ0 lvJ1; omega) q hq
             omega) hctlbase
@@ -329,6 +330,7 @@ lemma clauseWriterBounded_acceptOuterProgParam
     ClauseWriterBounded (acceptOuterProgParam n m blank outIdx.length wReg tReg obReg)
       M Jmax wpJ K S B (W * (W * 6))
       (PinsAndWord M (acceptParamPins0 wReg tReg obReg W T outBase) outBase outIdx) := by
+  have hctlCounter := lv_counters_lt_ctlJmax.1
   have hw1 := hplace.w_min; have hw2 := hplace.t_min; have hw3 := hplace.t_ob
   have hw4 := hplace.ob_le
   have hctlbase : M + ctlJmax < outBase := by unfold ctlJmax; omega
@@ -347,7 +349,7 @@ lemma clauseWriterBounded_acceptOuterProgParam
       rw [heq]
       exact pinsAndWord_writeReg_loop M
         (acceptParamPins0 wReg tReg obReg W T outBase) outBase outIdx lvJ0 0 τ hF
-        (by unfold lvJ0 lvJ3; omega) (fun q hq => by
+        hctlCounter (fun q hq => by
           obtain ⟨_, _, hpne, _⟩ := accept_param_pins0_ok Jmax wReg tReg obReg W T outBase
             lvJ0 hplace (by unfold lvJ0 ctlJmax; omega) q hq
           omega) hctlbase)
@@ -356,7 +358,7 @@ lemma clauseWriterBounded_acceptOuterProgParam
       (acceptParamPins0 wReg tReg obReg W T outBase) _ outBase outIdx
       (by unfold lvJ0; omega)
       (Nat.le_trans (by unfold lvJ0 ctlJmax; omega) hplace.ctl_le)
-      (by unfold lvJ0 wpJ; omega) (by unfold lvJ0 lvJ3; omega)
+      (by unfold lvJ0 wpJ; omega) hctlCounter
       (fun q hq => accept_param_pins0_ok Jmax wReg tReg obReg W T outBase lvJ0 hplace
         (by unfold lvJ0 ctlJmax; omega) q hq)
       hctlbase (fun pHead => by
@@ -399,7 +401,7 @@ lemma clauseWriterBounded_acceptOuterProgParam
         rw [heq]
         exact pinsAndWord_writeReg_loop M
           (acceptParamPins0 wReg tReg obReg W T outBase) outBase outIdx lvJ0 0 τ hF
-          (by unfold lvJ0 lvJ3; omega) (fun q hq => by
+          hctlCounter (fun q hq => by
             obtain ⟨_, _, hpne, _⟩ := accept_param_pins0_ok Jmax wReg tReg obReg W T outBase
               lvJ0 hplace (by unfold lvJ0 ctlJmax; omega) q hq
             omega) hctlbase

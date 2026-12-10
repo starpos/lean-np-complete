@@ -239,18 +239,19 @@ lemma init_tail_loop_writer (M Jmax n W m T blank prefBase freeLen : ℕ)
       ((List.range freeLen).map fun i =>
         implyPos ((denseLayout n W m).cell 0 (T + prefIdx.length + i) blank)
           ((denseLayout n W m).cell 0 (T + prefIdx.length + i + 1) blank)) := by
+  have hctlCounter := lv_counters_lt_ctlJmax.1
   have hpin : ∀ q ∈ ctlPins0, 1 ≤ q.1 ∧ q.1 ≤ Jmax ∧ q.1 ≠ lvJ0 ∧ q.1 ≠ wpJ :=
     fun q hq => absurd hq (List.not_mem_nil)
   rw [map_eq_flatMap_singleton]
   refine clauseWriter_forN_word _ M Jmax wpJ lvJ0 ctlPins0 _ (.const freeLen) freeLen
     prefBase prefIdx
     (by unfold lvJ0; omega) (Nat.le_trans (by unfold lvJ0 ctlJmax; omega) hJ)
-    (by unfold lvJ0 wpJ; omega) (by unfold lvJ0 lvJ3; omega)
+    (by unfold lvJ0 wpJ; omega) hctlCounter
     hpin hbase ?_ (fun _ _ _ _ => rfl)
   exact clauseLoopBody_of_writer_word _ M Jmax wpJ lvJ0 ctlPins0 _
     prefBase prefIdx
     (by unfold lvJ0; omega) (Nat.le_trans (by unfold lvJ0 ctlJmax; omega) hJ)
-    (by unfold lvJ0 wpJ; omega) (by unfold lvJ0 lvJ3; omega)
+    (by unfold lvJ0 wpJ; omega) hctlCounter
     hpin hbase
     (fun i => by
       have hpins : (lvJ0, i) :: ctlPins0 = ctlPins1 i := rfl
@@ -587,6 +588,7 @@ lemma init_tail_loop_writer_param
       ((List.range freeLen).map fun i =>
         implyPos ((denseLayout n W m).cell 0 (T + prefIdx.length + i) blank)
           ((denseLayout n W m).cell 0 (T + prefIdx.length + i + 1) blank)) := by
+  have hctlCounter := lv_counters_lt_ctlJmax.1
   have hctlbase : M + ctlJmax < prefBase := by
     have := hplace.w_min
     have := hplace.t_min
@@ -604,13 +606,13 @@ lemma init_tail_loop_writer_param
     (ctlCell fReg) freeLen prefBase prefIdx
     (by unfold lvJ0; omega)
     (Nat.le_trans (by unfold lvJ0 ctlJmax; omega) hplace.ctl_le)
-    (by unfold lvJ0 wpJ; omega) (by unfold lvJ0 lvJ3; omega)
+    (by unfold lvJ0 wpJ; omega) hctlCounter
     hpin hctlbase ?_ ?_
   · exact clauseLoopBody_of_writer_word _ M Jmax wpJ lvJ0
       (initParamPins0 wReg tReg fReg plReg pbReg W T freeLen prefLen prefBase) _
       prefBase prefIdx (by unfold lvJ0; omega)
       (Nat.le_trans (by unfold lvJ0 ctlJmax; omega) hplace.ctl_le)
-      (by unfold lvJ0 wpJ; omega) (by unfold lvJ0 lvJ3; omega)
+      (by unfold lvJ0 wpJ; omega) hctlCounter
       hpin hctlbase (fun i => by
         change ClauseWriter _ M Jmax wpJ
           (PinsAndWord M

@@ -317,19 +317,17 @@ lemma pinsAndWords3_preserve_below (M Jmax : ℕ) (pins : List (ℕ × ℕ))
     (fun p hp => by obtain ⟨hp1, hp2, hpne⟩ := hpin p hp; exact ⟨by omega, by omega⟩)
     hagree
 
-/-- A loop-counter bump (`iJ ≤ lvJ3`) is a single-cell rewrite inside the
+/-- A control-cell bump (`iJ < ctlJmax`) is a single-cell rewrite inside the
     control block, so it misses the three staged words. -/
 lemma pinsAndWords3_writeReg_loop (M : ℕ) (pins : List (ℕ × ℕ))
     (basek : ℕ) (xsk : List ℕ) (base1 : ℕ) (xs1 : List ℕ) (base2 : ℕ) (xs2 : List ℕ)
     (iJ v : ℕ) (τ : Store)
     (h : PinsAndWords3 M pins basek xsk base1 xs1 base2 xs2 τ)
-    (hiJ : iJ ≤ lvJ3)
+    (hiJ : iJ < ctlJmax)
     (hpin : ∀ p ∈ pins, M + p.1 ≠ M + iJ)
     (hbasek : M + ctlJmax < basek) (hbase1 : M + ctlJmax < base1)
     (hbase2 : M + ctlJmax < base2) :
     PinsAndWords3 M pins basek xsk base1 xs1 base2 xs2 (writeReg τ (M + iJ) v) := by
-  have hc := lvJ3_lt_ctlJmax
-  have h3 : lvJ3 = 5 := rfl
   have haddr : M + iJ < M + ctlJmax := by omega
   refine pinsAndWords3_writeReg M pins basek xsk base1 xs1 base2 xs2 (M + iJ) v τ h hpin
     (word_len_disjoint_ctl M basek (M + iJ) hbasek haddr)

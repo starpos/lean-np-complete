@@ -454,6 +454,7 @@ lemma accept_p_loop_writer_param
         implyPos ((denseLayout n W m).head T pHead)
           ((denseLayout n W m).cell T p
             (natInitSymbol blank outIdx ((p : ℤ) - (pHead : ℤ))))) := by
+  have hctlCounter := lv_counters_lt_ctlJmax.2.1
   let pins := acceptParamPins1 wReg tReg obReg W T outBase pHead
   have hctlbase : M + ctlJmax < outBase := by
     have := hplace.w_min
@@ -470,12 +471,12 @@ lemma accept_p_loop_writer_param
   refine clauseWriter_forN_word _ M Jmax wpJ lvJ1 pins _ (ctlCell wReg) W
     outBase outIdx (by unfold lvJ1; omega)
     (Nat.le_trans (by unfold lvJ1 ctlJmax; omega) hplace.ctl_le)
-    (by unfold lvJ1 wpJ; omega) (by unfold lvJ1 lvJ3; omega)
+    (by unfold lvJ1 wpJ; omega) hctlCounter
     hpin hctlbase ?_ ?_
   · exact clauseLoopBody_of_writer_word _ M Jmax wpJ lvJ1 pins _ outBase outIdx
       (by unfold lvJ1; omega)
       (Nat.le_trans (by unfold lvJ1 ctlJmax; omega) hplace.ctl_le)
-      (by unfold lvJ1 wpJ; omega) (by unfold lvJ1 lvJ3; omega)
+      (by unfold lvJ1 wpJ; omega) hctlCounter
       hpin hctlbase
       (fun p =>
         have hpins : (lvJ1, p) :: pins =
@@ -507,6 +508,7 @@ lemma accept_p_head_loop_writer_param
           implyPos ((denseLayout n W m).head T pHead)
             ((denseLayout n W m).cell T p
               (natInitSymbol blank outIdx ((p : ℤ) - (pHead : ℤ))))) := by
+  have hctlCounter := lv_counters_lt_ctlJmax.1
   let pins := acceptParamPins0 wReg tReg obReg W T outBase
   have hctlbase : M + ctlJmax < outBase := by
     have := hplace.w_min
@@ -522,12 +524,12 @@ lemma accept_p_head_loop_writer_param
   refine clauseWriter_forN_word _ M Jmax wpJ lvJ0 pins _ (ctlCell wReg) W
     outBase outIdx (by unfold lvJ0; omega)
     (Nat.le_trans (by unfold lvJ0 ctlJmax; omega) hplace.ctl_le)
-    (by unfold lvJ0 wpJ; omega) (by unfold lvJ0 lvJ3; omega)
+    (by unfold lvJ0 wpJ; omega) hctlCounter
     hpin hctlbase ?_ ?_
   · exact clauseLoopBody_of_writer_word _ M Jmax wpJ lvJ0 pins _ outBase outIdx
       (by unfold lvJ0; omega)
       (Nat.le_trans (by unfold lvJ0 ctlJmax; omega) hplace.ctl_le)
-      (by unfold lvJ0 wpJ; omega) (by unfold lvJ0 lvJ3; omega)
+      (by unfold lvJ0 wpJ; omega) hctlCounter
       hpin hctlbase
       (fun pHead =>
         have hpins : (lvJ0, pHead) :: pins =

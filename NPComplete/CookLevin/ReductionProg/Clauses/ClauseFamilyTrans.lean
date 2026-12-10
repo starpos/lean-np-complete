@@ -122,7 +122,7 @@ lemma clauseWriter_clause_below_words3 (M Jmax : ℕ) (lits : List (Expr × Expr
 lemma clauseLoopBody_of_writer_words3 (prog : Program) (M Jmax wpJ iJ : ℕ)
     (pins : List (ℕ × ℕ)) (g : ℕ → List Clause)
     (basek : ℕ) (xsk : List ℕ) (base1 : ℕ) (xs1 : List ℕ) (base2 : ℕ) (xs2 : List ℕ)
-    (hiJ : 1 ≤ iJ) (hiJmax : iJ ≤ Jmax) (hne : iJ ≠ wpJ) (hiJctl : iJ ≤ lvJ3)
+    (hiJ : 1 ≤ iJ) (hiJmax : iJ ≤ Jmax) (hne : iJ ≠ wpJ) (hiJctl : iJ < ctlJmax)
     (hpin : ∀ p ∈ pins, 1 ≤ p.1 ∧ p.1 ≤ Jmax ∧ p.1 ≠ iJ ∧ p.1 ≠ wpJ)
     (hbasek : M + ctlJmax < basek) (hbase1 : M + ctlJmax < base1)
     (hbase2 : M + ctlJmax < base2)
@@ -164,7 +164,7 @@ lemma clauseLoopBody_of_writer_words3 (prog : Program) (M Jmax wpJ iJ : ℕ)
 lemma clauseWriter_forN_words3 (body : Program) (M Jmax wpJ iJ : ℕ)
     (pins : List (ℕ × ℕ)) (g : ℕ → List Clause) (cntE : Expr) (n : ℕ)
     (basek : ℕ) (xsk : List ℕ) (base1 : ℕ) (xs1 : List ℕ) (base2 : ℕ) (xs2 : List ℕ)
-    (hiJ : 1 ≤ iJ) (hiJmax : iJ ≤ Jmax) (hne : iJ ≠ wpJ) (hiJctl : iJ ≤ lvJ3)
+    (hiJ : 1 ≤ iJ) (hiJmax : iJ ≤ Jmax) (hne : iJ ≠ wpJ) (hiJctl : iJ < ctlJmax)
     (hpin : ∀ p ∈ pins, 1 ≤ p.1 ∧ p.1 ≤ Jmax ∧ p.1 ≠ iJ ∧ p.1 ≠ wpJ)
     (hbasek : M + ctlJmax < basek) (hbase1 : M + ctlJmax < base1)
     (hbase2 : M + ctlJmax < base2)
@@ -1216,6 +1216,7 @@ lemma trans_ai_loop_writer_gen
         natTransClausesTriple (denseLayout nS W mS) nC W t p qi ai
           (colk.getD (qi * mC + ai) 0) (col1.getD (qi * mC + ai) 0)
           (col2.getD (qi * mC + ai) 0)) := by
+  have hctlCounter := lv_counters_lt_ctlJmax.2.2.2
   have hJ : ctlJmax ≤ transJM M kindBase colk arg1Base col1 arg2Base col2 :=
     transJM_ge_ctl M kindBase colk arg1Base col1 arg2Base col2
   have hpin : ∀ q ∈ ctlPins3 t p qi,
@@ -1228,13 +1229,13 @@ lemma trans_ai_loop_writer_gen
   refine clauseWriter_forN_words3 _ M (transJM M kindBase colk arg1Base col1 arg2Base col2)
     wpJ lvJ3 (ctlPins3 t p qi) _ (.const mC) mC kindBase colk arg1Base col1 arg2Base col2
     (by unfold lvJ3; omega) (Nat.le_trans (by unfold lvJ3 ctlJmax; omega) hJ)
-    (by unfold lvJ3 wpJ; omega) (le_refl lvJ3) hpin hbasek hw1below hw2below
+    (by unfold lvJ3 wpJ; omega) hctlCounter hpin hbasek hw1below hw2below
     ?_ (fun _ _ _ _ => rfl)
   exact clauseLoopBody_of_writer_words3 _ M
     (transJM M kindBase colk arg1Base col1 arg2Base col2) wpJ lvJ3 (ctlPins3 t p qi) _
     kindBase colk arg1Base col1 arg2Base col2 (by unfold lvJ3; omega)
     (Nat.le_trans (by unfold lvJ3 ctlJmax; omega) hJ) (by unfold lvJ3 wpJ; omega)
-    (le_refl lvJ3) hpin hbasek hw1below hw2below
+    hctlCounter hpin hbasek hw1below hw2below
     (fun ai => trans_leaf_writer_gen M nS W mS nC mC t p qi ai kindBase arg1Base arg2Base
       colk col1 col2 hbasek hw1below hw2below)
 
@@ -1255,6 +1256,7 @@ lemma trans_qi_loop_writer_gen
           natTransClausesTriple (denseLayout nS W mS) nC W t p qi ai
             (colk.getD (qi * mC + ai) 0) (col1.getD (qi * mC + ai) 0)
             (col2.getD (qi * mC + ai) 0)) := by
+  have hctlCounter := lv_counters_lt_ctlJmax.2.2.1
   have hJ : ctlJmax ≤ transJM M kindBase colk arg1Base col1 arg2Base col2 :=
     transJM_ge_ctl M kindBase colk arg1Base col1 arg2Base col2
   have hpin : ∀ q ∈ ctlPins2 t p,
@@ -1267,13 +1269,13 @@ lemma trans_qi_loop_writer_gen
   refine clauseWriter_forN_words3 _ M (transJM M kindBase colk arg1Base col1 arg2Base col2)
     wpJ lvJ2 (ctlPins2 t p) _ (.const nC) nC kindBase colk arg1Base col1 arg2Base col2
     (by unfold lvJ2; omega) (Nat.le_trans (by unfold lvJ2 ctlJmax; omega) hJ)
-    (by unfold lvJ2 wpJ; omega) (by unfold lvJ2 lvJ3; omega) hpin
+    (by unfold lvJ2 wpJ; omega) hctlCounter hpin
     hbasek hw1below hw2below ?_ (fun _ _ _ _ => rfl)
   exact clauseLoopBody_of_writer_words3 _ M
     (transJM M kindBase colk arg1Base col1 arg2Base col2) wpJ lvJ2 (ctlPins2 t p) _
     kindBase colk arg1Base col1 arg2Base col2 (by unfold lvJ2; omega)
     (Nat.le_trans (by unfold lvJ2 ctlJmax; omega) hJ) (by unfold lvJ2 wpJ; omega)
-    (by unfold lvJ2 lvJ3; omega) hpin hbasek hw1below hw2below
+    hctlCounter hpin hbasek hw1below hw2below
     (fun qi => trans_ai_loop_writer_gen M nS W mS nC mC t p qi kindBase arg1Base arg2Base
       colk col1 col2 hbasek hw1below hw2below)
 
@@ -1297,6 +1299,7 @@ lemma trans_p_loop_writer_gen
             natTransClausesTriple (denseLayout nS W mS) nC W t p qi ai
               (colk.getD (qi * mC + ai) 0) (col1.getD (qi * mC + ai) 0)
               (col2.getD (qi * mC + ai) 0)) := by
+  have hctlCounter := lv_counters_lt_ctlJmax.2.1
   have hJ : ctlJmax ≤ transJM M kindBase colk arg1Base col1 arg2Base col2 :=
     transJM_ge_ctl M kindBase colk arg1Base col1 arg2Base col2
   have hpin : ∀ q ∈ ctlPins1 t,
@@ -1308,13 +1311,13 @@ lemma trans_p_loop_writer_gen
   refine clauseWriter_forN_words3 _ M (transJM M kindBase colk arg1Base col1 arg2Base col2)
     wpJ lvJ1 (ctlPins1 t) _ (.const W) W kindBase colk arg1Base col1 arg2Base col2
     (by unfold lvJ1; omega) (Nat.le_trans (by unfold lvJ1 ctlJmax; omega) hJ)
-    (by unfold lvJ1 wpJ; omega) (by unfold lvJ1 lvJ3; omega) hpin
+    (by unfold lvJ1 wpJ; omega) hctlCounter hpin
     hbasek hw1below hw2below ?_ (fun _ _ _ _ => rfl)
   exact clauseLoopBody_of_writer_words3 _ M
     (transJM M kindBase colk arg1Base col1 arg2Base col2) wpJ lvJ1 (ctlPins1 t) _
     kindBase colk arg1Base col1 arg2Base col2 (by unfold lvJ1; omega)
     (Nat.le_trans (by unfold lvJ1 ctlJmax; omega) hJ) (by unfold lvJ1 wpJ; omega)
-    (by unfold lvJ1 lvJ3; omega) hpin hbasek hw1below hw2below
+    hctlCounter hpin hbasek hw1below hw2below
     (fun p => trans_qi_loop_writer_gen M nS W mS nC mC t p kindBase arg1Base arg2Base
       colk col1 col2 hbasek hw1below hw2below)
 
@@ -1379,6 +1382,7 @@ lemma transFamilyProgGen_writer_gen (M nS W mS nC mC T : ℕ)
         (d.table.map transArg1) arg2Base (d.table.map transArg2))
       (transClausesTripleFamily (denseLayout nS W mS) nC W mC T
         (d.table.map transKind) (d.table.map transArg1) (d.table.map transArg2)) := by
+  have hctlCounter := lv_counters_lt_ctlJmax.1
   unfold transClausesTripleFamily
   have hJ : ctlJmax ≤ transJM M kindBase (d.table.map transKind) arg1Base
       (d.table.map transArg1) arg2Base (d.table.map transArg2) :=
@@ -1389,7 +1393,7 @@ lemma transFamilyProgGen_writer_gen (M nS W mS nC mC T : ℕ)
       arg2Base (d.table.map transArg2)) wpJ lvJ0 ctlPins0 _ (.const T) T kindBase
     (d.table.map transKind) arg1Base (d.table.map transArg1) arg2Base (d.table.map transArg2)
     (by unfold lvJ0; omega) (Nat.le_trans (by unfold lvJ0 ctlJmax; omega) hJ)
-    (by unfold lvJ0 wpJ; omega) (by unfold lvJ0 lvJ3; omega)
+    (by unfold lvJ0 wpJ; omega) hctlCounter
     (fun p hp => absurd hp List.not_mem_nil) hbasek hw1below hw2below
     ?_ (fun _ _ _ _ => rfl)
   exact clauseLoopBody_of_writer_words3 _ M
@@ -1397,7 +1401,7 @@ lemma transFamilyProgGen_writer_gen (M nS W mS nC mC T : ℕ)
       arg2Base (d.table.map transArg2)) wpJ lvJ0 ctlPins0 _ kindBase
     (d.table.map transKind) arg1Base (d.table.map transArg1) arg2Base (d.table.map transArg2)
     (by unfold lvJ0; omega) (Nat.le_trans (by unfold lvJ0 ctlJmax; omega) hJ)
-    (by unfold lvJ0 wpJ; omega) (by unfold lvJ0 lvJ3; omega)
+    (by unfold lvJ0 wpJ; omega) hctlCounter
     (fun p hp => absurd hp List.not_mem_nil) hbasek hw1below hw2below
     (fun t => trans_p_loop_writer_gen M nS W mS nC mC t kindBase arg1Base arg2Base
       (d.table.map transKind) (d.table.map transArg1) (d.table.map transArg2)

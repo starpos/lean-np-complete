@@ -162,6 +162,7 @@ lemma init_window_loop_writer (M Jmax n W m T blank prefBase freeLen : ℕ)
       M Jmax wpJ (PinsAndWord M ctlPins0 prefBase prefIdx)
       ((List.range W).map fun p =>
         initWindowClause n W m T blank prefIdx allowedIdx freeLen p) := by
+  have hctlCounter := lv_counters_lt_ctlJmax.1
   have hpin : ∀ q ∈ ctlPins0, 1 ≤ q.1 ∧ q.1 ≤ Jmax ∧ q.1 ≠ lvJ0 ∧ q.1 ≠ wpJ := by
     intro q hq
     obtain ⟨h1, h2, h3, h4⟩ := ctlPins0_ok lvJ0 q hq
@@ -170,12 +171,12 @@ lemma init_window_loop_writer (M Jmax n W m T blank prefBase freeLen : ℕ)
   refine clauseWriter_forN_word _ M Jmax wpJ lvJ0 ctlPins0 _ (.const W) W
     prefBase prefIdx
     (by unfold lvJ0; omega) (Nat.le_trans (by unfold lvJ0 ctlJmax; omega) hJ)
-    (by unfold lvJ0 wpJ; omega) (by unfold lvJ0 lvJ3; omega)
+    (by unfold lvJ0 wpJ; omega) hctlCounter
     hpin hbase ?_ (fun _ _ _ _ => rfl)
   exact clauseLoopBody_of_writer_word _ M Jmax wpJ lvJ0 ctlPins0 _
     prefBase prefIdx
     (by unfold lvJ0; omega) (Nat.le_trans (by unfold lvJ0 ctlJmax; omega) hJ)
-    (by unfold lvJ0 wpJ; omega) (by unfold lvJ0 lvJ3; omega)
+    (by unfold lvJ0 wpJ; omega) hctlCounter
     hpin hbase
     (fun p =>
       have hpins : (lvJ0, p) :: ctlPins0 = ctlPins1 p := rfl
@@ -432,6 +433,7 @@ lemma init_window_loop_writer_param
       (InitParamFrozen M wReg tReg fReg plReg pbReg W T freeLen prefLen prefBase prefIdx)
       ((List.range W).map fun p =>
         initWindowClause n W m T blank prefIdx allowedIdx freeLen p) := by
+  have hctlCounter := lv_counters_lt_ctlJmax.1
   have hctlbase : M + ctlJmax < prefBase := by
     have := hplace.w_min
     have := hplace.t_min
@@ -448,13 +450,13 @@ lemma init_window_loop_writer_param
     (initParamPins0 wReg tReg fReg plReg pbReg W T freeLen prefLen prefBase) _
     (ctlCell wReg) W prefBase prefIdx (by unfold lvJ0; omega)
     (Nat.le_trans (by unfold lvJ0 ctlJmax; omega) hplace.ctl_le)
-    (by unfold lvJ0 wpJ; omega) (by unfold lvJ0 lvJ3; omega)
+    (by unfold lvJ0 wpJ; omega) hctlCounter
     hpin hctlbase ?_ ?_
   · exact clauseLoopBody_of_writer_word _ M Jmax wpJ lvJ0
       (initParamPins0 wReg tReg fReg plReg pbReg W T freeLen prefLen prefBase) _
       prefBase prefIdx (by unfold lvJ0; omega)
       (Nat.le_trans (by unfold lvJ0 ctlJmax; omega) hplace.ctl_le)
-      (by unfold lvJ0 wpJ; omega) (by unfold lvJ0 lvJ3; omega)
+      (by unfold lvJ0 wpJ; omega) hctlCounter
       hpin hctlbase (fun p => by
         change ClauseWriter _ M Jmax wpJ
           (PinsAndWord M

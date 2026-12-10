@@ -61,6 +61,10 @@ lemma wpJ_le : wpJ ≤ ctlJmax := by unfold wpJ ctlJmax; omega
 lemma wpJ_lt_ctlJmax : wpJ < ctlJmax := by unfold wpJ ctlJmax; omega
 lemma lvJ3_lt_ctlJmax : lvJ3 < ctlJmax := by unfold lvJ3 ctlJmax; omega
 
+lemma lv_counters_lt_ctlJmax :
+    lvJ0 < ctlJmax ∧ lvJ1 < ctlJmax ∧ lvJ2 < ctlJmax ∧ lvJ3 < ctlJmax := by
+  norm_num [lvJ0, lvJ1, lvJ2, lvJ3, ctlJmax]
+
 /-! ## Pin lists
 
 A level's `pins` is the list of counters above it, paired with their values.
@@ -135,11 +139,8 @@ lemma ctlCell_frame_lv (M j : ℕ) (hj : j = lvJ0 ∨ j = lvJ1 ∨ j = lvJ2 ∨ 
     (σ σ' : Store) (hσ : σ 0 = M) (hσ' : σ' 0 = M)
     (hagree : ∀ k, 1 ≤ k → k ≤ ctlJmax → k ≠ wpJ → σ' (M + k) = σ (M + k)) :
     (ctlCell j).eval σ' = (ctlCell j).eval σ := by
-  have hj4 : j = 2 ∨ j = 3 ∨ j = 4 ∨ j = 5 := by
-    unfold lvJ0 lvJ1 lvJ2 lvJ3 at hj; exact hj
-  have hmax := lvJ3_lt_ctlJmax
-  have h3 : lvJ3 = 5 := rfl
-  have hw : wpJ = 1 := rfl
-  exact ctlCell_frame M ctlJmax j (by omega) (by omega) (by omega) σ σ' hσ hσ' hagree
+  apply ctlCell_frame M ctlJmax j ?_ ?_ ?_ σ σ' hσ hσ' hagree
+  all_goals rcases hj with rfl | rfl | rfl | rfl <;>
+    norm_num [lvJ0, lvJ1, lvJ2, lvJ3, wpJ, ctlJmax]
 
 end NPComplete.CookLevin

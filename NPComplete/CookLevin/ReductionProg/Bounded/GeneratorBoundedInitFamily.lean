@@ -454,6 +454,7 @@ lemma clauseWriterBounded_initWindowProgParam
       M Jmax wpJ K S B (W * (2 + 2 * (allowedIdx.length + 1)))
       (PinsAndWord M (initParamPins0 wReg tReg fReg plReg pbReg W T freeLen prefLen prefBase)
         prefBase prefIdx) := by
+  have hctlCounter := lv_counters_lt_ctlJmax.1
   have hw1 := hplace.w_min; have hw2 := hplace.t_min; have hw3 := hplace.t_f
   have hw4 := hplace.t_pl; have hw6 := hplace.f_pb; have hw5 := hplace.pl_pb
   have hctlbase : M + ctlJmax < prefBase := by unfold ctlJmax; omega
@@ -471,7 +472,7 @@ lemma clauseWriterBounded_initWindowProgParam
       rw [heq]
       exact pinsAndWord_writeReg_loop M
         (initParamPins0 wReg tReg fReg plReg pbReg W T freeLen prefLen prefBase) prefBase
-        prefIdx lvJ0 0 τ hF (by unfold lvJ0 lvJ3; omega) (fun p hp => by
+        prefIdx lvJ0 0 τ hF hctlCounter (fun p hp => by
           obtain ⟨_, _, hpne, _⟩ := init_param_pins0_ok Jmax wReg tReg fReg plReg pbReg W T
             freeLen prefLen prefBase lvJ0 hplace (by unfold lvJ0 ctlJmax; omega) p hp
           omega) hctlbase)
@@ -489,7 +490,7 @@ lemma clauseWriterBounded_initWindowProgParam
       (initParamPins0 wReg tReg fReg plReg pbReg W T freeLen prefLen prefBase) _
       prefBase prefIdx (by unfold lvJ0; omega)
       (Nat.le_trans (by unfold lvJ0 ctlJmax; omega) hplace.ctl_le)
-      (by unfold lvJ0 wpJ; omega) (by unfold lvJ0 lvJ3; omega)
+      (by unfold lvJ0 wpJ; omega) hctlCounter
       (fun q hq => init_param_pins0_ok Jmax wReg tReg fReg plReg pbReg W T freeLen prefLen
         prefBase lvJ0 hplace (by unfold lvJ0 ctlJmax; omega) q hq)
       hctlbase (fun p => by
@@ -531,7 +532,7 @@ lemma clauseWriterBounded_initWindowProgParam
         rw [heq]
         exact pinsAndWord_writeReg_loop M
           (initParamPins0 wReg tReg fReg plReg pbReg W T freeLen prefLen prefBase) prefBase
-          prefIdx lvJ0 0 τ hF (by unfold lvJ0 lvJ3; omega) (fun p hp => by
+          prefIdx lvJ0 0 τ hF hctlCounter (fun p hp => by
             obtain ⟨_, _, hpne, _⟩ := init_param_pins0_ok Jmax wReg tReg fReg plReg pbReg W T
               freeLen prefLen prefBase lvJ0 hplace (by unfold lvJ0 ctlJmax; omega) p hp
             omega) hctlbase
@@ -561,6 +562,7 @@ lemma clauseWriterBounded_initTailProgParam
       M Jmax wpJ K S B (freeLen * 6)
       (PinsAndWord M (initParamPins0 wReg tReg fReg plReg pbReg W T freeLen prefLen prefBase)
         prefBase prefIdx) := by
+  have hctlCounter := lv_counters_lt_ctlJmax.1
   have hw1 := hplace.w_min; have hw2 := hplace.t_min; have hw3 := hplace.t_f
   have hw4 := hplace.t_pl; have hw6 := hplace.f_pb; have hw5 := hplace.pl_pb
   have hctlbase : M + ctlJmax < prefBase := by unfold ctlJmax; omega
@@ -578,7 +580,7 @@ lemma clauseWriterBounded_initTailProgParam
       rw [heq]
       exact pinsAndWord_writeReg_loop M
         (initParamPins0 wReg tReg fReg plReg pbReg W T freeLen prefLen prefBase) prefBase
-        prefIdx lvJ0 0 τ hF (by unfold lvJ0 lvJ3; omega) (fun p hp => by
+        prefIdx lvJ0 0 τ hF hctlCounter (fun p hp => by
           obtain ⟨_, _, hpne, _⟩ := init_param_pins0_ok Jmax wReg tReg fReg plReg pbReg W T
             freeLen prefLen prefBase lvJ0 hplace (by unfold lvJ0 ctlJmax; omega) p hp
           omega) hctlbase)
@@ -591,7 +593,7 @@ lemma clauseWriterBounded_initTailProgParam
       (initParamPins0 wReg tReg fReg plReg pbReg W T freeLen prefLen prefBase) _
       prefBase prefIdx (by unfold lvJ0; omega)
       (Nat.le_trans (by unfold lvJ0 ctlJmax; omega) hplace.ctl_le)
-      (by unfold lvJ0 wpJ; omega) (by unfold lvJ0 lvJ3; omega)
+      (by unfold lvJ0 wpJ; omega) hctlCounter
       (fun q hq => init_param_pins0_ok Jmax wReg tReg fReg plReg pbReg W T freeLen prefLen
         prefBase lvJ0 hplace (by unfold lvJ0 ctlJmax; omega) q hq)
       hctlbase (fun i => by
@@ -624,7 +626,7 @@ lemma clauseWriterBounded_initTailProgParam
         rw [heq]
         exact pinsAndWord_writeReg_loop M
           (initParamPins0 wReg tReg fReg plReg pbReg W T freeLen prefLen prefBase) prefBase
-          prefIdx lvJ0 0 τ hF (by unfold lvJ0 lvJ3; omega) (fun p hp => by
+          prefIdx lvJ0 0 τ hF hctlCounter (fun p hp => by
             obtain ⟨_, _, hpne, _⟩ := init_param_pins0_ok Jmax wReg tReg fReg plReg pbReg W T
               freeLen prefLen prefBase lvJ0 hplace (by unfold lvJ0 ctlJmax; omega) p hp
             omega) hctlbase

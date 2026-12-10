@@ -175,23 +175,29 @@ lemma pinsAndWord_writeReg (M : ℕ) (pins : List (ℕ × ℕ))
       fun k hk => by
         rw [writeReg_diff τ addr v (base + k) (hne2 k hk)]; exact h.2.2 k hk⟩
 
-lemma pinsAndWord_writeReg_loop (M : ℕ) (pins : List (ℕ × ℕ))
+lemma pinsAndWord_writeReg_ctl (M : ℕ) (pins : List (ℕ × ℕ))
     (base : ℕ) (xs : List ℕ) (iJ v : ℕ) (τ : Store)
-    (h : PinsAndWord M pins base xs τ) (hiJ : iJ ≤ lvJ3)
+    (h : PinsAndWord M pins base xs τ) (hiJ : iJ < ctlJmax)
     (hpin : ∀ p ∈ pins, M + p.1 ≠ M + iJ)
     (hbase : M + ctlJmax < base) :
     PinsAndWord M pins base xs (writeReg τ (M + iJ) v) := by
-  have hc := lvJ3_lt_ctlJmax
-  have h3 : lvJ3 = 5 := rfl
   have haddr : M + iJ < M + ctlJmax := by omega
   refine pinsAndWord_writeReg M pins base xs (M + iJ) v τ h hpin
     (word_len_disjoint_ctl M base (M + iJ) hbase haddr)
     (fun k _ => word_disjoint_ctl M base (M + iJ) k hbase haddr)
 
+lemma pinsAndWord_writeReg_loop (M : ℕ) (pins : List (ℕ × ℕ))
+    (base : ℕ) (xs : List ℕ) (iJ v : ℕ) (τ : Store)
+    (h : PinsAndWord M pins base xs τ) (hiJ : iJ < ctlJmax)
+    (hpin : ∀ p ∈ pins, M + p.1 ≠ M + iJ)
+    (hbase : M + ctlJmax < base) :
+    PinsAndWord M pins base xs (writeReg τ (M + iJ) v) := by
+  exact pinsAndWord_writeReg_ctl M pins base xs iJ v τ h hiJ hpin hbase
+
 lemma clauseLoopBody_of_writer_word (prog : Program) (M Jmax wpJ iJ : ℕ)
     (pins : List (ℕ × ℕ)) (g : ℕ → List Clause)
     (base : ℕ) (xs : List ℕ)
-    (hiJ : 1 ≤ iJ) (hiJmax : iJ ≤ Jmax) (hne : iJ ≠ wpJ) (hiJctl : iJ ≤ lvJ3)
+    (hiJ : 1 ≤ iJ) (hiJmax : iJ ≤ Jmax) (hne : iJ ≠ wpJ) (hiJctl : iJ < ctlJmax)
     (hpin : ∀ p ∈ pins, 1 ≤ p.1 ∧ p.1 ≤ Jmax ∧ p.1 ≠ iJ ∧ p.1 ≠ wpJ)
     (hbase : M + ctlJmax < base)
     (hw : ∀ i, ClauseWriter prog M Jmax wpJ
@@ -231,7 +237,7 @@ lemma clauseLoopBody_of_writer_word (prog : Program) (M Jmax wpJ iJ : ℕ)
 lemma clauseWriter_forN_word (body : Program) (M Jmax wpJ iJ : ℕ)
     (pins : List (ℕ × ℕ)) (g : ℕ → List Clause) (cntE : Expr) (n : ℕ)
     (base : ℕ) (xs : List ℕ)
-    (hiJ : 1 ≤ iJ) (hiJmax : iJ ≤ Jmax) (hne : iJ ≠ wpJ) (hiJctl : iJ ≤ lvJ3)
+    (hiJ : 1 ≤ iJ) (hiJmax : iJ ≤ Jmax) (hne : iJ ≠ wpJ) (hiJctl : iJ < ctlJmax)
     (hpin : ∀ p ∈ pins, 1 ≤ p.1 ∧ p.1 ≤ Jmax ∧ p.1 ≠ iJ ∧ p.1 ≠ wpJ)
     (hbase : M + ctlJmax < base)
     (hbody : ClauseLoopBody body M Jmax wpJ iJ (PinsAndWord M pins base xs) g)
@@ -286,8 +292,10 @@ lemma accept_leaf_writer_pinned (M Jmax n W m T outBase blank pHead p : ℕ)
   intro τ wp hF h0 hw hsep
   have hwp1 : wpJ = 1 := rfl
   have hmax := wpJ_lt_ctlJmax
-  have hlv0 : lvJ0 = 2 := rfl
-  have hlv1 : lvJ1 = 3 := rfl
+  have hlv0 := lv_counters_lt_ctlJmax.1
+  have hlv1 := lv_counters_lt_ctlJmax.2.1
+  have hne0 : lvJ0 ≠ wpJ := by norm_num [lvJ0, wpJ]
+  have hne1 : lvJ1 ≠ wpJ := by norm_num [lvJ1, wpJ]
   have hpins2 : PinsHold M (ctlPins2 pHead p) τ := hF.1
   have hpins : PinsHold M (ctlPins1 pHead) τ :=
     pinsHold_tail M (lvJ1, p) (ctlPins1 pHead) τ (by simpa [ctlPins2, ctlPins1] using hpins2)
@@ -357,6 +365,7 @@ lemma accept_p_loop_writer (M Jmax n W m T outBase blank pHead : ℕ) (outIdx : 
         implyPos ((denseLayout n W m).head T pHead)
           ((denseLayout n W m).cell T p
             (natInitSymbol blank outIdx ((p : ℤ) - (pHead : ℤ))))) := by
+  have hctlCounter := lv_counters_lt_ctlJmax.2.1
   have hpin : ∀ q ∈ ctlPins1 pHead, 1 ≤ q.1 ∧ q.1 ≤ Jmax ∧ q.1 ≠ lvJ1 ∧ q.1 ≠ wpJ := by
     intro q hq
     obtain ⟨h1, h2, h3, h4⟩ := ctlPins1_ok pHead lvJ1 (by unfold lvJ0 lvJ1; omega) q hq
@@ -365,12 +374,12 @@ lemma accept_p_loop_writer (M Jmax n W m T outBase blank pHead : ℕ) (outIdx : 
   refine clauseWriter_forN_word _ M Jmax wpJ lvJ1 (ctlPins1 pHead) _ (.const W) W
     outBase outIdx
     (by unfold lvJ1; omega) (Nat.le_trans (by unfold lvJ1 ctlJmax; omega) hJ)
-    (by unfold lvJ1 wpJ; omega) (by unfold lvJ1 lvJ3; omega)
+    (by unfold lvJ1 wpJ; omega) hctlCounter
     hpin hbase ?_ (fun _ _ _ _ => rfl)
   exact clauseLoopBody_of_writer_word _ M Jmax wpJ lvJ1 (ctlPins1 pHead) _
     outBase outIdx
     (by unfold lvJ1; omega) (Nat.le_trans (by unfold lvJ1 ctlJmax; omega) hJ)
-    (by unfold lvJ1 wpJ; omega) (by unfold lvJ1 lvJ3; omega)
+    (by unfold lvJ1 wpJ; omega) hctlCounter
     hpin hbase
     (fun p => accept_leaf_writer_pinned M Jmax n W m T outBase blank pHead p outIdx
       hJ hbase hfit)
@@ -397,6 +406,7 @@ lemma accept_pHead_loop_writer (M Jmax n W m T outBase blank : ℕ) (outIdx : Li
           implyPos ((denseLayout n W m).head T pHead)
             ((denseLayout n W m).cell T p
               (natInitSymbol blank outIdx ((p : ℤ) - (pHead : ℤ))))) := by
+  have hctlCounter := lv_counters_lt_ctlJmax.1
   have hpin : ∀ q ∈ ctlPins0, 1 ≤ q.1 ∧ q.1 ≤ Jmax ∧ q.1 ≠ lvJ0 ∧ q.1 ≠ wpJ := by
     intro q hq
     obtain ⟨h1, h2, h3, h4⟩ := ctlPins0_ok lvJ0 q hq
@@ -404,12 +414,12 @@ lemma accept_pHead_loop_writer (M Jmax n W m T outBase blank : ℕ) (outIdx : Li
   refine clauseWriter_forN_word _ M Jmax wpJ lvJ0 ctlPins0 _ (.const W) W
     outBase outIdx
     (by unfold lvJ0; omega) (Nat.le_trans (by unfold lvJ0 ctlJmax; omega) hJ)
-    (by unfold lvJ0 wpJ; omega) (by unfold lvJ0 lvJ3; omega)
+    (by unfold lvJ0 wpJ; omega) hctlCounter
     hpin hbase ?_ (fun _ _ _ _ => rfl)
   exact clauseLoopBody_of_writer_word _ M Jmax wpJ lvJ0 ctlPins0 _
     outBase outIdx
     (by unfold lvJ0; omega) (Nat.le_trans (by unfold lvJ0 ctlJmax; omega) hJ)
-    (by unfold lvJ0 wpJ; omega) (by unfold lvJ0 lvJ3; omega)
+    (by unfold lvJ0 wpJ; omega) hctlCounter
     hpin hbase
     (fun pHead => accept_p_loop_writer M Jmax n W m T outBase blank pHead outIdx
       hJ hbase hfit)
@@ -469,17 +479,6 @@ lemma acceptHaltVarE_value (M n W m T : ℕ) (qs : List ℕ) (τ : Store) (k : �
 lemma map_getD_of_lt (qs : List ℕ) (f : ℕ → ℕ) (k : ℕ) (hk : k < qs.length) :
     (qs.map f).getD k 0 = f (qs.getD k 0) := by
   simp [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hk]
-
-lemma pinsAndWord_writeReg_ctl (M : ℕ) (pins : List (ℕ × ℕ))
-    (base : ℕ) (xs : List ℕ) (iJ v : ℕ) (τ : Store)
-    (h : PinsAndWord M pins base xs τ) (hiJ : iJ < ctlJmax)
-    (hpin : ∀ p ∈ pins, M + p.1 ≠ M + iJ)
-    (hbase : M + ctlJmax < base) :
-    PinsAndWord M pins base xs (writeReg τ (M + iJ) v) := by
-  have haddr : M + iJ < M + ctlJmax := by omega
-  refine pinsAndWord_writeReg M pins base xs (M + iJ) v τ h hpin
-    (word_len_disjoint_ctl M base (M + iJ) hbase haddr)
-    (fun k _ => word_disjoint_ctl M base (M + iJ) k hbase haddr)
 
 lemma clauseWriter_atLeastOne_word (M Jmax iInner : ℕ) (cntE varE : Expr)
     (pins : List (ℕ × ℕ)) (vs : List ℕ) (base : ℕ) (xs : List ℕ)
