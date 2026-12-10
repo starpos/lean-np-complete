@@ -177,12 +177,13 @@ lemma threeSatVerifierProg_correct (f : ValidThreeCNF) (w : List Bool) :
     have h3 := f.2 c hc c.l3 (by simp [ThreeClause.literals])
     have hnv := encodeThreeCNF_numVars_succ_le f.1
     omega
-  have hnumvarsskipW : 16 < τ 5 := by have := hSpec.bases.1; omega
+  have hbelowW : threeStdLayout.top ≤ τ 5 :=
+    le_trans threeStdLayout_top_le_prelude hSpec.bases.1
   have hWA : τ 5 < τ 1 := hSpec.bases.2
   have hfinal := decodeThreeCNFEvalProgramAt_eval threeStdLayout (τ 1) (τ 5) L f.1
     ([] : Bits) σ3
-    (haddr := by rw [threeStdLayout_top]; have := hnumvarsskipW; omega)
-    (hwtop := by rw [threeStdLayout_top]; have := hnumvarsskipW; omega)
+    (haddr := by omega)
+    (hwtop := hbelowW)
     (hWA := hWA)
     (hwbase := hσ35) (hcnf0 := hσ315) (hb := hσ30) (hboundNV := hboundNV)
     (hboundCC := hboundCC) (hvarbound := hvarbound) (hc := hσ31)

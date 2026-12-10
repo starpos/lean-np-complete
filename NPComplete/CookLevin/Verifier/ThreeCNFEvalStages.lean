@@ -68,6 +68,9 @@ and a layout version that supplies separation and index bounds wholesale. -/
   ⟨17, ⟨threeStdReg, threeStdReg_injective⟩⟩
 
 @[stage_layout] lemma threeStdLayout_top : threeStdLayout.top = 17 := rfl
+
+/-- The standard layout fits below the prelude's witness-base lower bound. -/
+lemma threeStdLayout_top_le_prelude : threeStdLayout.top ≤ 100 := by decide
 @[stage_layout] lemma threeStdLayout_reg_bound : threeStdLayout.reg .bound = 0 := rfl
 @[stage_layout] lemma threeStdLayout_reg_cursor : threeStdLayout.reg .cursor = 1 := rfl
 @[stage_layout] lemma threeStdLayout_reg_wBase : threeStdLayout.reg .wBase = 5 := rfl
