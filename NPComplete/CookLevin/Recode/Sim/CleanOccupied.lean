@@ -57,20 +57,20 @@ lemma simCleanMachine_normal_stmt_step_occupied {Γ Λ : Type} [Inhabited Γ]
       (Tape.mk' L (ListBlank.append b R)) := by
     exact simCleanRightTailOccupied_of_split e L b R
       (Tape.mk' L (ListBlank.append b R)) hold rfl hRocc
+  have htransport : ∀ {U'}, StepsTo (TM0.step (simCleanMachine M e))
+      ⟨.run (.ready q), U⟩ ⟨.run (.ready q'), U'⟩ (simCleanStmtTime e s) →
+      SimCleanRightTailOccupied e U' → SimCleanRightTailOccupied e U₂ := by
+    intro U' hsteps hocc
+    have hc := stepsTo_endpoint_eq hsteps₂ hsteps
+    cases hc
+    exact hocc
   cases s with
   | write z =>
       obtain ⟨bits, U', hbits, hsteps, hocc'⟩ :=
         simCleanMachine_partial_write_macro_occupied M e q q' z a
           b L R hold hdec hm' hn hocc'
       rw [← hU'] at hsteps
-      have heq : U₂ = U' := by
-        have hc := stepsTo_endpoint_eq hsteps₂ hsteps
-        cases hc
-        rfl
-      have hocc₂ : SimCleanRightTailOccupied e U₂ := by
-        rw [heq]
-        exact hocc'
-      exact ⟨U₂, hsteps₂, ⟨by simpa using hrel₂, hocc₂⟩⟩
+      exact ⟨U₂, hsteps₂, ⟨by simpa using hrel₂, htransport hsteps hocc'⟩⟩
   | move d =>
       cases d with
       | right =>
@@ -78,14 +78,7 @@ lemma simCleanMachine_normal_stmt_step_occupied {Γ Λ : Type} [Inhabited Γ]
             simCleanMachine_partial_move_right_macro_occupied_of_tail M e
               q q' a b L R hold hdec hm' hn hRocc
           rw [← hU'] at hsteps
-          have heq : U₂ = U' := by
-            have hc := stepsTo_endpoint_eq hsteps₂ hsteps
-            cases hc
-            rfl
-          have hocc₂ : SimCleanRightTailOccupied e U₂ := by
-            rw [heq]
-            exact hocc'
-          exact ⟨U₂, hsteps₂, ⟨by simpa using hrel₂, hocc₂⟩⟩
+          exact ⟨U₂, hsteps₂, ⟨by simpa using hrel₂, htransport hsteps hocc'⟩⟩
       | left =>
           cases bl with
           | nil =>
@@ -105,14 +98,7 @@ lemma simCleanMachine_normal_stmt_step_occupied {Γ Λ : Type} [Inhabited Γ]
                   b b₀ L₀ L R hold hdec hm' hn
                   hb₀ hL hRocc
               rw [← hU'] at hsteps
-              have heq : U₂ = U' := by
-                have hc := stepsTo_endpoint_eq hsteps₂ hsteps
-                cases hc
-                rfl
-              have hocc₂ : SimCleanRightTailOccupied e U₂ := by
-                rw [heq]
-                exact hocc'
-              exact ⟨U₂, hsteps₂, ⟨by simpa using hrel₂, hocc₂⟩⟩
+              exact ⟨U₂, hsteps₂, ⟨by simpa using hrel₂, htransport hsteps hocc'⟩⟩
           | cons b₀ bl' =>
               cases hbl with
               | cons hb₀ hbl' =>
@@ -125,14 +111,7 @@ lemma simCleanMachine_normal_stmt_step_occupied {Γ Λ : Type} [Inhabited Γ]
                     simCleanMachine_partial_move_left_macro_occupied M e q q' a
                       b b₀ L₀ L R hold hdec hm' hn hb₀len hL hRocc
                   rw [← hU'] at hsteps
-                  have heq : U₂ = U' := by
-                    have hc := stepsTo_endpoint_eq hsteps₂ hsteps
-                    cases hc
-                    rfl
-                  have hocc₂ : SimCleanRightTailOccupied e U₂ := by
-                    rw [heq]
-                    exact hocc'
-                  exact ⟨U₂, hsteps₂, ⟨by simpa using hrel₂, hocc₂⟩⟩
+                  exact ⟨U₂, hsteps₂, ⟨by simpa using hrel₂, htransport hsteps hocc'⟩⟩
 
 lemma simCleanMachine_partial_halt_macro_rep {Γ Λ : Type} [Inhabited Γ]
     [Finite Γ] [Inhabited Λ] (M : TM0.Machine Γ Λ) (e : BlockEnc Γ)
