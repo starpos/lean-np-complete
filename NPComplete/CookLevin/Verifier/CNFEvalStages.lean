@@ -108,6 +108,88 @@ decrements it and every other write target is distinct. -/
       (decodeClauseEvalStepAt_eval_remaining_le cursorReg polReg varReg doneReg remainingReg
         satReg bitReg valReg wBaseReg boundReg _ hrc hrp hrv hrd hrbit hrval hrs)
 
+def decodeClauseEvalLoopPairs {Role : Type} (c p v d r s bit val w b : Role) : List (Role × Role) :=
+ [(c,p),(c,v),(c,d),(v,d),(b,c),(b,p),(b,v),(b,d),(r,c),(c,bit),(c,val),
+  (b,r),(b,bit),(b,val),(c,w),(p,w),(v,w),(d,w),(r,w),(bit,w),(val,w),
+  (r,v),(r,p),(r,d),(r,bit),(r,val),(s,c),(s,r),(s,b),(s,w)]
+
+def decodeClauseEvalLoopUsed {Role : Type} (c p v d r s bit val w b : Role) : Set Role :=
+ {c,p,v,d,r,s,bit,val,w,b}
+
+@[stage_impl] lemma programBoundedIn_decodeClauseEvalLoopAt_core {Role : Type} (B N : ℕ) (reg : Role → ℕ)
+    (c p v d r s bit val w b : Role) (σ : Store) (e : Expr)
+    (hsep : Separates reg (decodeClauseEvalLoopPairs c p v d r s bit val w b))
+    (hidx : RegsLe reg (decodeClauseEvalLoopUsed c p v d r s bit val w b) B)
+    (he : ExprBoundedIn B σ e) (hcount : e.eval σ ≤ N) (hrem : σ (reg r) ≤ N)
+    (hN : N ≤ B) (hcursor : σ (reg c) + N * (σ (reg b) + 1) + 1 + σ (reg b) ≤ B)
+    (hw : σ (reg w) + σ (reg b) ≤ B) :
+    ProgramBoundedIn B σ (Program.forN e (decodeClauseEvalStepAt (reg c) (reg p) (reg v)
+      (reg d) (reg r) (reg s) (reg bit) (reg val) (reg w) (reg b))) := by
+  have hpairs (a z : Role) (hm : (a,z) ∈ decodeClauseEvalLoopPairs c p v d r s bit val w b) := hsep a z hm
+  have hcp := hpairs c p (by simp [decodeClauseEvalLoopPairs])
+  have hcv := hpairs c v (by simp [decodeClauseEvalLoopPairs])
+  have hcd := hpairs c d (by simp [decodeClauseEvalLoopPairs])
+  have hvd := hpairs v d (by simp [decodeClauseEvalLoopPairs])
+  have hbc := hpairs b c (by simp [decodeClauseEvalLoopPairs])
+  have hbp := hpairs b p (by simp [decodeClauseEvalLoopPairs])
+  have hbv := hpairs b v (by simp [decodeClauseEvalLoopPairs])
+  have hbd := hpairs b d (by simp [decodeClauseEvalLoopPairs])
+  have hrc := hpairs r c (by simp [decodeClauseEvalLoopPairs])
+  have hcbit := hpairs c bit (by simp [decodeClauseEvalLoopPairs])
+  have hcval := hpairs c val (by simp [decodeClauseEvalLoopPairs])
+  have hbr := hpairs b r (by simp [decodeClauseEvalLoopPairs])
+  have hbb := hpairs b bit (by simp [decodeClauseEvalLoopPairs])
+  have hbval := hpairs b val (by simp [decodeClauseEvalLoopPairs])
+  have hcw := hpairs c w (by simp [decodeClauseEvalLoopPairs])
+  have hpw := hpairs p w (by simp [decodeClauseEvalLoopPairs])
+  have hvw := hpairs v w (by simp [decodeClauseEvalLoopPairs])
+  have hdw := hpairs d w (by simp [decodeClauseEvalLoopPairs])
+  have hrw := hpairs r w (by simp [decodeClauseEvalLoopPairs])
+  have hbitw := hpairs bit w (by simp [decodeClauseEvalLoopPairs])
+  have hvalw := hpairs val w (by simp [decodeClauseEvalLoopPairs])
+  have hrv := hpairs r v (by simp [decodeClauseEvalLoopPairs])
+  have hrp := hpairs r p (by simp [decodeClauseEvalLoopPairs])
+  have hrd := hpairs r d (by simp [decodeClauseEvalLoopPairs])
+  have hrbit := hpairs r bit (by simp [decodeClauseEvalLoopPairs])
+  have hrval := hpairs r val (by simp [decodeClauseEvalLoopPairs])
+  have hsc := hpairs s c (by simp [decodeClauseEvalLoopPairs])
+  have hsr := hpairs s r (by simp [decodeClauseEvalLoopPairs])
+  have hsb := hpairs s b (by simp [decodeClauseEvalLoopPairs])
+  have hsw := hpairs s w (by simp [decodeClauseEvalLoopPairs])
+  refine programBoundedIn_forN_of_invariant B N σ e _
+    (fun j τ => τ (reg b) = σ (reg b) ∧ τ (reg w) = σ (reg w) ∧
+      τ (reg r) ≤ σ (reg r) ∧ τ (reg c) ≤ σ (reg c) + j * (σ (reg b) + 1))
+    he hcount (fun j _ => ?_) (fun j _ τ hI => ?_)
+  · exact ⟨decodeClauseEvalStepAt_loopEval_bound_frame (reg c) (reg p) (reg v) (reg d) (reg r)
+      (reg s) (reg bit) (reg val) (reg w) (reg b) j σ hbc hbp hbv hbd hbr hsb.symm hbb hbval,
+      decodeClauseEvalStepAt_loopEval_wBase_frame (reg c) (reg p) (reg v) (reg d) (reg r)
+      (reg s) (reg bit) (reg val) (reg w) (reg b) j σ hcw hpw hvw hdw hrw hbitw hvalw hsw,
+      decodeClauseEvalStepAt_loopEval_remaining_le (reg c) (reg p) (reg v) (reg d) (reg r)
+      (reg s) (reg bit) (reg val) (reg w) (reg b) j σ hrc hrp hrv hrd hrbit hrval hsr.symm,
+      decodeClauseEvalStepAt_cursor_le (reg c) (reg p) (reg v) (reg d) (reg r)
+      (reg s) (reg bit) (reg val) (reg w) (reg b) j σ hcp hcv hcd hrc hcbit hcval
+        hsc.symm hbc hbp hbv hbd hbr hbb hbval hsb.symm⟩
+  · obtain ⟨hbdτ, hwτ, hremτ, hcurτ⟩ := hI
+    have hjN : j ≤ N := by omega
+    have hmb := Nat.mul_le_mul_right (σ (reg b) + 1) hjN
+    have hcurm : τ (reg c) ≤ B := by omega
+    have hremm : ((decodeLiteralValueProgramAt (reg c) (reg p) (reg v) (reg d)
+        (reg b)).eval τ) (reg r) ≤ B := by
+      rw [decodeLiteralValueProgramAt_frame (reg c) (reg p) (reg v) (reg d) (reg b)
+        (reg r) τ hrc hrp hrv hrd]
+      omega
+    have hbudm : τ (reg c) + 1 + τ (reg b) ≤ B := by rw [hbdτ]; omega
+    have hwbm : τ (reg w) + τ (reg b) ≤ B := by rw [hwτ, hbdτ]; exact hw
+    exact programBoundedIn_decodeClauseEvalStepAt_of_local_bounds B (reg c) (reg p) (reg v)
+      (reg d) (reg r) (reg s) (reg bit) (reg val) (reg w) (reg b) τ
+      ⟨hidx c (by simp [decodeClauseEvalLoopUsed]), hidx p (by simp [decodeClauseEvalLoopUsed]),
+       hidx v (by simp [decodeClauseEvalLoopUsed]), hidx d (by simp [decodeClauseEvalLoopUsed]),
+       hidx r (by simp [decodeClauseEvalLoopUsed]), hidx s (by simp [decodeClauseEvalLoopUsed]),
+       hidx bit (by simp [decodeClauseEvalLoopUsed]), hidx val (by simp [decodeClauseEvalLoopUsed]),
+       hidx w (by simp [decodeClauseEvalLoopUsed]), hidx b (by simp [decodeClauseEvalLoopUsed])⟩
+      ⟨hcp, hcv, hcd, hvd, hbc, hbp, hbv, hbd⟩
+      hcw hpw hvw hdw hrw hrv hcurm hremm hbudm hwbm
+
 /-! ## The clause step's necessary-separation core
 
 The proof body of the clause step's resource bound is stated once against a role assignment
@@ -189,67 +271,70 @@ lemma decodeCNFEvalBudgets.outerCoarse {B c wBase bound : ℕ}
       bound * (bound + 1) ≤ B :=
   h.2
 
-/-- The clause step's resource body at a role assignment: one proof against `reg`, from the
-pairs it separates and the index bounds of the roles it names. -/
-@[stage_impl] lemma programBoundedIn_decodeCNFEvalClauseStepAt_core
+def clauseLengthPairs : List (CNFEvalRole × CNFEvalRole) :=
+  decodeClauseEvalLoopPairs .cursor .pol .var .done .remaining .sat .bit .val .wBase .bound ++
+    [(.cursor, .length), (.length, .done), (.bound, .length), (.length, .wBase)]
+
+def clauseLengthUsed : Set CNFEvalRole :=
+  {.cursor, .pol, .var, .done, .remaining, .sat, .bit, .val, .wBase, .length, .bound}
+
+@[stage_impl] lemma programBoundedIn_decodeClauseEvalWithLengthProgramAt_core
     (B : ℕ) (reg : CNFEvalRole → ℕ) (σ : Store)
-    (hsep : Separates reg clauseStepPairs) (hidx : RegsLe reg clauseStepUsed B)
+    (hsep : Separates reg clauseLengthPairs) (hidx : RegsLe reg clauseLengthUsed B)
     (hb : clauseStepBudgets B (σ (reg .cursor)) (σ (reg .wBase)) (σ (reg .bound))) :
-    ProgramBoundedIn B σ (decodeCNFEvalClauseStepAtL reg) := by
+    ProgramBoundedIn B σ (decodeClauseEvalWithLengthProgramAt (reg .cursor) (reg .pol) (reg .var)
+      (reg .done) (reg .remaining) (reg .sat) (reg .bit) (reg .val) (reg .wBase) (reg .length)
+      (reg .bound)) := by
   rcases hb with ⟨hbudget, hwbudget, hinner⟩
-  rcases (⟨hidx .cursor (by simp [clauseStepUsed]), hidx .pol (by simp [clauseStepUsed]),
-      hidx .var (by simp [clauseStepUsed]), hidx .done (by simp [clauseStepUsed]),
-      hidx .remaining (by simp [clauseStepUsed]), hidx .sat (by simp [clauseStepUsed]),
-      hidx .bit (by simp [clauseStepUsed]), hidx .val (by simp [clauseStepUsed]),
-      hidx .wBase (by simp [clauseStepUsed]), hidx .length (by simp [clauseStepUsed]),
-      hidx .cnf (by simp [clauseStepUsed]), hidx .bound (by simp [clauseStepUsed])⟩ :
-      _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _) with
-    ⟨hci, hpi, hvi, hdi, hri, hsi, hbiti, hvali, hwi, hli, hki, hbi⟩
-  rcases (⟨hsep .cursor .pol (by decide), hsep .cursor .var (by decide),
-      hsep .cursor .done (by decide), hsep .var .done (by decide),
-      hsep .bound .cursor (by decide), hsep .bound .pol (by decide),
-      hsep .bound .var (by decide), hsep .bound .done (by decide),
-      hsep .bound .remaining (by decide), hsep .cursor .length (by decide),
-      hsep .length .done (by decide), hsep .remaining .cursor (by decide),
-      hsep .remaining .var (by decide), hsep .bound .length (by decide),
-      hsep .remaining .pol (by decide), hsep .remaining .done (by decide),
-      hsep .remaining .bit (by decide), hsep .remaining .val (by decide),
-      hsep .cursor .wBase (by decide), hsep .pol .wBase (by decide),
-      hsep .var .wBase (by decide), hsep .done .wBase (by decide),
-      hsep .remaining .wBase (by decide), hsep .length .wBase (by decide),
-      hsep .cursor .bit (by decide), hsep .cursor .val (by decide),
-      hsep .bound .bit (by decide), hsep .bound .val (by decide),
-      hsep .bit .wBase (by decide), hsep .val .wBase (by decide),
-      hsep .sat .cursor (by decide), hsep .sat .done (by decide),
-      hsep .sat .remaining (by decide), hsep .sat .length (by decide),
-      hsep .sat .bound (by decide), hsep .sat .wBase (by decide)⟩ :
-      _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧
-        _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _) with
-    ⟨hcp, hcv, hcd, hvd, hbc, hbp, hbv, hbd, hbr, hcl, hld, hrc, hrv, hbl, hrp, hrd, hrbit,
-      hrval, hcw, hpw, hvw, hdw, hrw, hlw, hcbit, hcval, hbb, hbval, hbitw, hvw2, hsc, hsd,
-      hsr, hsl, hsb, hsw⟩
+  have hloopsep : Separates reg (decodeClauseEvalLoopPairs .cursor .pol .var .done .remaining
+      .sat .bit .val .wBase .bound) := by
+    have hsub : decodeClauseEvalLoopPairs .cursor .pol .var .done .remaining .sat .bit .val
+        .wBase .bound ⊆ clauseLengthPairs := by decide
+    intro a b hab
+    exact hsep a b (hsub hab)
+  have hloopidx : RegsLe reg (decodeClauseEvalLoopUsed .cursor .pol .var .done .remaining
+      .sat .bit .val .wBase .bound) B := by
+    intro a ha
+    apply hidx
+    simp only [decodeClauseEvalLoopUsed, clauseLengthUsed, Set.mem_insert_iff,
+      Set.mem_singleton_iff] at ha ⊢
+    tauto
+  have hci := hidx .cursor (by simp [clauseLengthUsed])
+  have hdi := hidx .done (by simp [clauseLengthUsed])
+  have hri := hidx .remaining (by simp [clauseLengthUsed])
+  have hli := hidx .length (by simp [clauseLengthUsed])
+  have hbi := hidx .bound (by simp [clauseLengthUsed])
+  have hsi := hidx .sat (by simp [clauseLengthUsed])
+  have hcd := hsep .cursor .done (by decide)
+  have hcl := hsep .cursor .length (by decide)
+  have hld := hsep .length .done (by decide)
+  have hbc := hsep .bound .cursor (by decide)
+  have hbl := hsep .bound .length (by decide)
+  have hbd := hsep .bound .done (by decide)
+  have hbr := hsep .bound .remaining (by decide)
+  have hrc := hsep .remaining .cursor (by decide)
+  have hcw := hsep .cursor .wBase (by decide)
+  have hdw := hsep .done .wBase (by decide)
+  have hrw := hsep .remaining .wBase (by decide)
+  have hlw := hsep .length .wBase (by decide)
+  have hsr := hsep .sat .remaining (by decide)
+  have hsb := hsep .sat .bound (by decide)
+  have hsw := hsep .sat .wBase (by decide)
+  have hsc := hsep .sat .cursor (by decide)
   have hprefix : ProgramBoundedIn B σ
       (decodeClauseWithLengthPrefixAt (reg .cursor) (reg .done) (reg .remaining) (reg .length)
         (reg .bound)) :=
     programBoundedIn_decodeClauseWithLengthPrefixAt_of_value_bounds B (reg .cursor) (reg .done)
       (reg .remaining) (reg .length) (reg .bound) σ ⟨hci, hdi, hri, hli, hbi⟩
       ⟨hcd, hcl, hld, hbc, hbl, hbd⟩ hbudget
-  have hprefixBound : (decodeClauseWithLengthPrefixAt (reg .cursor) (reg .done) (reg .remaining)
-      (reg .length) (reg .bound)).eval σ (reg .bound) = σ (reg .bound) :=
-    decodeClauseWithLengthPrefixAt_bound_frame (reg .cursor) (reg .done) (reg .remaining)
-      (reg .length) (reg .bound) σ hbc hbd hbl hbr
-  have hprefixRem : (decodeClauseWithLengthPrefixAt (reg .cursor) (reg .done) (reg .remaining)
-      (reg .length) (reg .bound)).eval σ (reg .remaining) ≤ σ (reg .bound) :=
-    decodeClauseWithLengthPrefixAt_remaining_le (reg .cursor) (reg .done) (reg .remaining)
-      (reg .length) (reg .bound) σ hcl hld hbd hbl
-  have hprefixCur : (decodeClauseWithLengthPrefixAt (reg .cursor) (reg .done) (reg .remaining)
-      (reg .length) (reg .bound)).eval σ (reg .cursor) ≤ σ (reg .cursor) + 1 + σ (reg .bound) :=
-    decodeClauseWithLengthPrefixAt_cursor_le (reg .cursor) (reg .done) (reg .remaining)
-      (reg .length) (reg .bound) σ hcd hcl hrc hbl hbd
-  have hprefixW : (decodeClauseWithLengthPrefixAt (reg .cursor) (reg .done) (reg .remaining)
-      (reg .length) (reg .bound)).eval σ (reg .wBase) = σ (reg .wBase) :=
-    decodeClauseWithLengthPrefixAt_frame (reg .cursor) (reg .done) (reg .remaining) (reg .length)
-      (reg .bound) (reg .wBase) σ hcw.symm hdw.symm hrw.symm hlw.symm
+  have hprefixBound := decodeClauseWithLengthPrefixAt_bound_frame (reg .cursor) (reg .done)
+      (reg .remaining) (reg .length) (reg .bound) σ hbc hbd hbl hbr
+  have hprefixRem := decodeClauseWithLengthPrefixAt_remaining_le (reg .cursor) (reg .done)
+      (reg .remaining) (reg .length) (reg .bound) σ hcl hld hbd hbl
+  have hprefixCur := decodeClauseWithLengthPrefixAt_cursor_le (reg .cursor) (reg .done)
+      (reg .remaining) (reg .length) (reg .bound) σ hcd hcl hrc hbl hbd
+  have hprefixW := decodeClauseWithLengthPrefixAt_frame (reg .cursor) (reg .done) (reg .remaining)
+      (reg .length) (reg .bound) (reg .wBase) σ hcw.symm hdw.symm hrw.symm hlw.symm
   set σ0 := (decodeClauseWithLengthPrefixAt (reg .cursor) (reg .done) (reg .remaining)
     (reg .length) (reg .bound)).eval σ with hσ0def
   set σ1 := (Program.assign (reg .sat) (.const 0)).eval σ0 with hσ1def
@@ -259,85 +344,43 @@ pairs it separates and the index bounds of the roles it names. -/
     rw [hσ1def, eval_assign, Expr.eval]; exact writeReg_diff σ0 (reg .sat) 0 (reg .bound) hsb.symm
   have hσ1w : σ1 (reg .wBase) = σ0 (reg .wBase) := by
     rw [hσ1def, eval_assign, Expr.eval]; exact writeReg_diff σ0 (reg .sat) 0 (reg .wBase) hsw.symm
-  have hBndEq : σ1 (reg .bound) = σ (reg .bound) := by rw [hσ1bnd, hprefixBound]
-  have hRemLe1 : σ1 (reg .remaining) ≤ σ (reg .bound) := by rw [hσ1rem]; exact hprefixRem
-  have hσ1wbase : σ1 (reg .wBase) = σ (reg .wBase) := by rw [hσ1w, hprefixW]
-  have hσ1cur : σ1 (reg .cursor) ≤ σ (reg .cursor) + 1 + σ (reg .bound) := by
-    have h1 : σ1 (reg .cursor) = σ0 (reg .cursor) := by
-      rw [hσ1def, eval_assign, Expr.eval]; exact writeReg_diff σ0 (reg .sat) 0 (reg .cursor) hsc.symm
-    rw [h1]; exact hprefixCur
-  have hloop : ProgramBoundedIn B σ1
-      (Program.forN (.reg (reg .remaining))
-        (decodeClauseEvalStepAt (reg .cursor) (reg .pol) (reg .var) (reg .done) (reg .remaining)
-          (reg .sat) (reg .bit) (reg .val) (reg .wBase) (reg .bound))) := by
-    refine programBoundedIn_forN_of_invariant B (σ (reg .bound)) σ1 (.reg (reg .remaining)) _
-      (fun j τ => τ (reg .bound) = σ (reg .bound) ∧ τ (reg .wBase) = σ (reg .wBase) ∧
-        τ (reg .remaining) ≤ σ1 (reg .remaining) ∧
-        τ (reg .cursor) ≤ σ1 (reg .cursor) + j * (σ (reg .bound) + 1))
-      (show ExprBoundedIn B σ1 (Expr.reg (reg .remaining)) from hri) ?_ (fun j _ => ?_)
-      (fun j _ τ hI => ?_)
-    · show (Expr.reg (reg .remaining)).eval σ1 ≤ σ (reg .bound)
-      simp only [Expr.eval]
-      exact hRemLe1
-    · have hboundτ : (loopEval (decodeClauseEvalStepAt (reg .cursor) (reg .pol) (reg .var)
-            (reg .done) (reg .remaining) (reg .sat) (reg .bit) (reg .val) (reg .wBase)
-            (reg .bound)) j σ1) (reg .bound) = σ (reg .bound) :=
-        (decodeClauseEvalStepAt_loopEval_bound_frame (reg .cursor) (reg .pol) (reg .var)
-          (reg .done) (reg .remaining) (reg .sat) (reg .bit) (reg .val) (reg .wBase) (reg .bound)
-          j σ1 hbc hbp hbv hbd hbr hsb.symm hbb hbval).trans hBndEq
-      have hwτ : (loopEval (decodeClauseEvalStepAt (reg .cursor) (reg .pol) (reg .var)
-          (reg .done) (reg .remaining) (reg .sat) (reg .bit) (reg .val) (reg .wBase)
-          (reg .bound)) j σ1) (reg .wBase) = σ (reg .wBase) :=
-        (decodeClauseEvalStepAt_loopEval_wBase_frame (reg .cursor) (reg .pol) (reg .var)
-          (reg .done) (reg .remaining) (reg .sat) (reg .bit) (reg .val) (reg .wBase) (reg .bound)
-          j σ1 hcw hpw hvw hdw hrw hbitw hvw2 hsw).trans hσ1wbase
-      have hremτ : (loopEval (decodeClauseEvalStepAt (reg .cursor) (reg .pol) (reg .var)
-          (reg .done) (reg .remaining) (reg .sat) (reg .bit) (reg .val) (reg .wBase)
-          (reg .bound)) j σ1) (reg .remaining) ≤ σ1 (reg .remaining) :=
-        decodeClauseEvalStepAt_loopEval_remaining_le (reg .cursor) (reg .pol) (reg .var)
-          (reg .done) (reg .remaining) (reg .sat) (reg .bit) (reg .val) (reg .wBase) (reg .bound)
-          j σ1 hrc hrp hrv hrd hrbit hrval hsr.symm
-      have hcurτ : (loopEval (decodeClauseEvalStepAt (reg .cursor) (reg .pol) (reg .var)
-          (reg .done) (reg .remaining) (reg .sat) (reg .bit) (reg .val) (reg .wBase)
-          (reg .bound)) j σ1) (reg .cursor) ≤
-          σ1 (reg .cursor) + j * (σ (reg .bound) + 1) := by
-        rw [← hBndEq]
-        exact decodeClauseEvalStepAt_cursor_le (reg .cursor) (reg .pol) (reg .var)
-          (reg .done) (reg .remaining) (reg .sat) (reg .bit) (reg .val) (reg .wBase) (reg .bound)
-          j σ1
-          hcp hcv hcd hrc hcbit hcval hsc.symm hbc hbp hbv hbd hbr hbb hbval hsb.symm
-      exact ⟨hboundτ, hwτ, hremτ, hcurτ⟩
-    · obtain ⟨hbdτ, hwτ, hremτ, hcurτ⟩ := hI
-      have hjB : j ≤ σ (reg .bound) := by omega
-      have hmb : j * (σ (reg .bound) + 1) ≤ σ (reg .bound) * (σ (reg .bound) + 1) :=
-        Nat.mul_le_mul_right _ hjB
-      have hcurm : τ (reg .cursor) ≤ B := by omega
-      have hremm : ((decodeLiteralValueProgramAt (reg .cursor) (reg .pol) (reg .var) (reg .done)
-          (reg .bound)).eval τ) (reg .remaining) ≤ B := by
-        rw [decodeLiteralValueProgramAt_frame (reg .cursor) (reg .pol) (reg .var) (reg .done)
-          (reg .bound) (reg .remaining) τ hrc hrp hrv hrd]
-        omega
-      have hbudm : τ (reg .cursor) + 1 + τ (reg .bound) ≤ B := by rw [hbdτ]; omega
-      have hwbm : τ (reg .wBase) + τ (reg .bound) ≤ B := by rw [hwτ, hbdτ]; exact hwbudget
-      exact programBoundedIn_decodeClauseEvalStepAt_of_local_bounds B (reg .cursor) (reg .pol)
-        (reg .var) (reg .done) (reg .remaining) (reg .sat) (reg .bit) (reg .val) (reg .wBase)
-        (reg .bound) τ
-        ⟨hci, hpi, hvi, hdi, hri, hsi, hbiti, hvali, hwi, hbi⟩
-        ⟨hcp, hcv, hcd, hvd, hbc, hbp, hbv, hbd⟩
-        hcw hpw hvw hdw hrw hrv hcurm hremm hbudm hwbm
-  have hclause : ProgramBoundedIn B σ
-      (decodeClauseEvalWithLengthProgramAt (reg .cursor) (reg .pol) (reg .var) (reg .done)
-        (reg .remaining) (reg .sat) (reg .bit) (reg .val) (reg .wBase) (reg .length)
-        (reg .bound)) := by
-    unfold decodeClauseEvalWithLengthProgramAt
-    simp only [ProgramBoundedIn]
-    exact ⟨hprefix, ⟨⟨hsi, Nat.zero_le B⟩, hloop⟩⟩
-  change ProgramBoundedIn B σ
-      ((decodeClauseEvalWithLengthProgramAt (reg .cursor) (reg .pol) (reg .var) (reg .done)
-        (reg .remaining) (reg .sat) (reg .bit) (reg .val) (reg .wBase) (reg .length)
-        (reg .bound)).seq (andIntoProg (reg .sat) (reg .cnf)))
+  have hσ1cur : σ1 (reg .cursor) = σ0 (reg .cursor) := by
+    rw [hσ1def, eval_assign, Expr.eval]; exact writeReg_diff σ0 (reg .sat) 0 (reg .cursor) hsc.symm
+  have hN : σ (reg .bound) ≤ B := by omega
+  have hloop := programBoundedIn_decodeClauseEvalLoopAt_core B (σ (reg .bound)) reg
+    .cursor .pol .var .done .remaining .sat .bit .val .wBase .bound σ1 (.reg (reg .remaining))
+    hloopsep hloopidx hri (by simpa [Expr.eval, hσ1rem] using hprefixRem)
+    (by simpa [hσ1rem] using hprefixRem) hN
+    (by rw [hσ1cur, hσ1bnd, hprefixBound]; omega)
+    (by rw [hσ1w, hσ1bnd, hprefixBound, hprefixW]; exact hwbudget)
+  unfold decodeClauseEvalWithLengthProgramAt
   simp only [ProgramBoundedIn]
-  exact ⟨hclause, programBoundedIn_andIntoProg B (reg .sat) (reg .cnf) _ hsi hki⟩
+  exact ⟨hprefix, ⟨⟨hsi, Nat.zero_le B⟩, hloop⟩⟩
+
+/-- The clause step's resource body at a role assignment: one proof against `reg`, from the
+pairs it separates and the index bounds of the roles it names. -/
+@[stage_impl] lemma programBoundedIn_decodeCNFEvalClauseStepAt_core
+    (B : ℕ) (reg : CNFEvalRole → ℕ) (σ : Store)
+    (hsep : Separates reg clauseStepPairs) (hidx : RegsLe reg clauseStepUsed B)
+    (hb : clauseStepBudgets B (σ (reg .cursor)) (σ (reg .wBase)) (σ (reg .bound))) :
+    ProgramBoundedIn B σ (decodeCNFEvalClauseStepAtL reg) := by
+  have hsep' : Separates reg clauseLengthPairs := by
+    have hsub : clauseLengthPairs ⊆ clauseStepPairs := by decide
+    intro a b hab
+    exact hsep a b (hsub hab)
+  have hsmall : RegsLe reg clauseLengthUsed B := by
+    intro a ha
+    apply hidx
+    simp only [clauseLengthUsed, clauseStepUsed, Set.mem_insert_iff, Set.mem_singleton_iff] at ha ⊢
+    tauto
+  change ProgramBoundedIn B σ
+    ((decodeClauseEvalWithLengthProgramAt (reg .cursor) (reg .pol) (reg .var) (reg .done)
+      (reg .remaining) (reg .sat) (reg .bit) (reg .val) (reg .wBase) (reg .length)
+      (reg .bound)).seq (andIntoProg (reg .sat) (reg .cnf)))
+  simp only [ProgramBoundedIn]
+  exact ⟨programBoundedIn_decodeClauseEvalWithLengthProgramAt_core B reg σ hsep' hsmall hb,
+    programBoundedIn_andIntoProg B (reg .sat) (reg .cnf) _
+      (hidx .sat (by simp [clauseStepUsed])) (hidx .cnf (by simp [clauseStepUsed]))⟩
 
 /-- Layout version of the clause-step resource core: separation and index bounds come
 wholesale from the layout. -/
