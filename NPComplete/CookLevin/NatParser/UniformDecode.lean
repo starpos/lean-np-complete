@@ -568,21 +568,6 @@ lemma zeroRegsProg_frame (rs : List ℕ) (s : ℕ) (σ : Store) (hs : s ∉ rs) 
       exact (ih _ (fun h => hcons (Or.inr h))).trans
         (writeReg_diff σ r 0 s (fun h => hcons (Or.inl h)))
 
-lemma zeroRegsProg_zero (rs : List ℕ) (r : ℕ) (σ : Store) (hr : r ∈ rs) :
-    (zeroRegsProg rs).eval σ r = 0 := by
-  induction rs generalizing σ with
-  | nil => cases hr
-  | cons s rest ih =>
-      simp only [zeroRegsProg, eval_seq]
-      rcases List.mem_cons.mp hr with h | h
-      · subst h
-        by_cases hmem : r ∈ rest
-        · exact ih _ hmem
-        · have hfr := zeroRegsProg_frame rest r
-            ((Program.assign r (.const 0)).eval σ) hmem
-          simpa [eval_assign, Expr.eval, writeReg_same] using hfr
-      · exact ih _ h
-
 /-! Fixed register layout for the uniform CNF decoder.  Cell 0 is the bound. -/
 
 def uctBoundReg : ℕ := 0

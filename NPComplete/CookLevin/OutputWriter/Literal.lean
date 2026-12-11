@@ -182,16 +182,6 @@ lemma writerAppendLiteralProg_frame
     (writerAppendLiteralProg curJ tmpJ polReg varReg).eval σ r = σ r := by
   exact writerAppendLiteralProg_frame_both M curJ tmpJ start pref polReg varReg varVal σ hcurJ htmpJ hvar hs hroom hvarLow (Or.inl hr)
 
-lemma writerAppendLiteralProg_frame_high
-    (M curJ tmpJ start : ℕ) (pref : Bits) (polReg varReg : ℕ)
-    (varVal : ℕ) (σ : Store) (hcurJ : 1 ≤ curJ) (htmpJ : curJ < tmpJ)
-    (hvar : σ varReg = varVal) (hs : WriterState σ M curJ start pref)
-    (hroom : start + pref.length + varVal + 2 < M + curJ)
-    (hvarLow : varReg < start) {r : ℕ}
-    (hr : M + tmpJ < r) :
-    (writerAppendLiteralProg curJ tmpJ polReg varReg).eval σ r = σ r := by
-  exact writerAppendLiteralProg_frame_both M curJ tmpJ start pref polReg varReg varVal σ hcurJ htmpJ hvar hs hroom hvarLow (Or.inr hr)
-
 lemma writerAppendLiteralProg_frame_after
     (M curJ tmpJ start : ℕ) (pref : Bits) (polReg varReg : ℕ)
     (varVal : ℕ) (σ : Store) (hcurJ : 1 ≤ curJ) (htmpJ : curJ < tmpJ)

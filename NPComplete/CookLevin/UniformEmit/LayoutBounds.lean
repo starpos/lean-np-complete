@@ -421,12 +421,6 @@ lemma uniformStartNat_le_uniformAddrNat_add_n_add_one (N n : ℕ) :
   have h := uniformAddrNat_ge_start N
   omega
 
-lemma uniform_flatten_addr_gt_length_done (N n : ℕ) :
-    uctLengthReg < uniformAddrNat N + n + 1 ∧
-      uctDoneReg < uniformAddrNat N + n + 1 := by
-  have h := uniformAddrNat_gt_length_done N
-  omega
-
 lemma encodeThreeCNF_toThreeCNF_length_le_cube (φ : CNF) :
     (encodeThreeCNF (toThreeCNF φ)).length ≤
       ((encodeCNF φ).length + 1) * ((encodeCNF φ).length + 1) *

@@ -88,12 +88,6 @@ def decodeClauseStep
 
 export NPComplete.SAT (decodeLiteralValueProgram_core decodeLiteralValueProgram_correct)
 
-lemma decode_nat_step_cost_le (cursorReg countReg doneReg : ℕ) :
-    ∀ σ : Store, (decodeUnaryStep cursorReg countReg doneReg).cost σ ≤ 20 := by
-  intro σ
-  simp [decodeUnaryStep, Expr.cost]
-  split <;> (try split) <;> omega
-
 lemma decodeClauseStep_eval
     (cursorReg polReg varReg doneReg remainingReg maxReg bound addr k m : ℕ)
     (l : Literal) (rest : Bits) (σ : Store)

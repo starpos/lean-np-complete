@@ -512,9 +512,6 @@ lemma clauseLoopPairs_subset_progPairs : clauseLoopPairs ⊆ progPairs :=
 lemma clauseLoopUsed_subset_progUsed : clauseLoopUsed ⊆ progUsed :=
   fun _ hr => hr
 
-lemma clauseStepPairs_subset_progPairs : clauseStepPairs ⊆ progPairs :=
-  List.Subset.trans clauseStepPairs_subset_clauseLoopPairs clauseLoopPairs_subset_progPairs
-
 /-- The pairs of `progPairs` are pairs of distinct roles. -/
 lemma progPairs_ne (a b : CNFEvalRole) (h : (a, b) ∈ progPairs) : a ≠ b := by
   simp only [progPairs, List.mem_append] at h

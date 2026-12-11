@@ -59,7 +59,6 @@ def ctlJmax : ℕ := 7
 lemma wpJ_pos : 1 ≤ wpJ := by unfold wpJ; omega
 lemma wpJ_le : wpJ ≤ ctlJmax := by unfold wpJ ctlJmax; omega
 lemma wpJ_lt_ctlJmax : wpJ < ctlJmax := by unfold wpJ ctlJmax; omega
-lemma lvJ3_lt_ctlJmax : lvJ3 < ctlJmax := by unfold lvJ3 ctlJmax; omega
 
 lemma lv_counters_lt_ctlJmax :
     lvJ0 < ctlJmax ∧ lvJ1 < ctlJmax ∧ lvJ2 < ctlJmax ∧ lvJ3 < ctlJmax := by

@@ -98,10 +98,6 @@ lemma scanFree_finalizeOutputProg :
     ScanFree (finalizeOutputProg uctOutBaseReg uctOutLenReg) := by
   simp [ScanFree, finalizeOutputProg]
 
-lemma scanFree_decodeUnaryStep (cursorReg countReg doneReg : ℕ) :
-    ScanFree (decodeUnaryStep cursorReg countReg doneReg) := by
-  simp [ScanFree, decodeUnaryStep]
-
 export NPComplete.RAMToTM (scanFree_decodeUnaryProgAt)
 
 lemma scanFree_decodeNatProgramAt (cursorReg countReg doneReg boundReg : ℕ) :
@@ -248,10 +244,6 @@ lemma scanFree_emitClauseCommitProg (outerReg : ℕ) :
 lemma scanFree_emitClauseEmptyFreshProg (freshReg : ℕ) :
     ScanFree (emitClauseEmptyFreshProg freshReg) := by
   simp [ScanFree, emitClauseEmptyFreshProg]
-
-lemma scanFree_emitClauseResetProg (lengthReg doneReg : ℕ) :
-    ScanFree (emitClauseResetProg lengthReg doneReg) := by
-  simp [ScanFree, emitClauseResetProg]
 
 lemma scanFree_splitTailEmitTerminalZeroProg
     (curJ tmpJ cursorReg polReg varReg doneReg remainingReg carryPolReg
