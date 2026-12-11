@@ -187,9 +187,8 @@ lemma uniform_emit_dispatch_long_prep_state_assign
   have hframe : ∀ r, r ≠ uctRemainingReg → r ≠ uctCarryPolReg → r ≠ uctCarryValReg →
       r ≠ uctPosPolReg → σprep r = σdec r := by
     intro r h1 h2 h3 h4
-    simp only [σprep, σ3, σ2, σ1, eval_assign]
-    rw [writeReg_diff _ _ _ _ h4, writeReg_diff _ _ _ _ h3, writeReg_diff _ _ _ _ h2,
-      writeReg_diff _ _ _ _ h1]
+    rw [← hunf]
+    exact Program.eval_frame _ _ rfl σdec r (by simp [h1, h2, h3, h4])
   have hdist : uctRemainingReg ≠ uctPosPolReg ∧ uctRemainingReg ≠ uctCarryValReg ∧
       uctRemainingReg ≠ uctCarryPolReg ∧ uctCarryValReg ≠ uctPosPolReg ∧
       uctCarryPolReg ≠ uctPosPolReg ∧ uctCarryPolReg ≠ uctCarryValReg ∧
