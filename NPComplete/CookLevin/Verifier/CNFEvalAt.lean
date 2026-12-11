@@ -205,6 +205,57 @@ def decodeCNFEvalProgramAt
       | .bound => boundReg
       | _ => 0)
 
+@[stage_impl] lemma initDecodeListLength_layout {α : Type} (enc : α → Bits)
+    (R : RegLayout CNFEvalRole) (addr bound : ℕ) (xs : List α) (rest : Bits) (σ : Store)
+    (haddr : R.top ≤ addr) (hbound : xs.length + 1 ≤ bound)
+    (hb : σ (R.reg .bound) = bound) (hc : σ (R.reg .cursor) = addr)
+    (hbits : BitsFrom σ addr (encodeList enc xs ++ rest)) :
+    let τ := ((Program.assign (R.reg .done) (.const 0)).seq
+      ((Program.assign (R.reg .outer) (.const 0)).seq
+        (decodeNatProgramAt (R.reg .cursor) (R.reg .outer) (R.reg .done) (R.reg .bound)))).eval σ
+    τ (R.reg .outer) = xs.length ∧ τ (R.reg .cursor) = addr + xs.length + 1 ∧
+    (∀ r, r ≠ R.reg .cursor → r ≠ R.reg .outer → r ≠ R.reg .done → τ r = σ r) ∧
+    BitsFrom τ (addr + xs.length + 1) ((xs.map enc).flatten ++ rest) := by
+  let σ1 := (Program.assign (R.reg .outer) (.const 0)).eval
+    ((Program.assign (R.reg .done) (.const 0)).eval σ)
+  have hf : ∀ r, r ≠ R.reg .outer → r ≠ R.reg .done → σ1 r = σ r := by
+    intro r ho hd
+    simpa only [σ1, eval_seq] using
+      (Program.eval_frame (Program.seq (.assign (R.reg .done) (.const 0))
+        (.assign (R.reg .outer) (.const 0))) _ rfl σ r (by simp [ho, hd]))
+  have hout : σ1 (R.reg .outer) = 0 := by simp [σ1, eval_assign, Expr.eval, writeReg_same]
+  have hdone : σ1 (R.reg .done) = 0 := by
+    simp [σ1, eval_assign, Expr.eval, writeReg_same,
+      writeReg_diff _ _ _ _ (R.reg_ne (show CNFEvalRole.done ≠ .outer by decide))]
+  have hbits1 : BitsFrom σ1 addr (encodeList enc xs ++ rest) := by
+    apply bitsFrom_of_eq_on _ hbits
+    intro i hi
+    exact hf _ (by have := R.reg_lt_of_top_le .outer haddr; omega)
+      (by have := R.reg_lt_of_top_le .done haddr; omega)
+  obtain ⟨hcur, hout', _, hframe⟩ := decodeNatProgramAt_encodeList_length_append
+    enc (R.reg .cursor) (R.reg .outer) (R.reg .done) (R.reg .bound) bound addr 0 xs rest σ1
+    (R.reg_ne (by decide)) (R.reg_ne (by decide)) (R.reg_ne (by decide)) hbound
+    ((hf _ (R.reg_ne (by decide)) (R.reg_ne (by decide))).trans hb)
+    (R.reg_lt_of_top_le .cursor haddr) (R.reg_lt_of_top_le .outer haddr)
+    (R.reg_lt_of_top_le .done haddr)
+    ((hf _ (R.reg_ne (by decide)) (R.reg_ne (by decide))).trans hc) hout hdone hbits1
+  have hframe' : ∀ r, r ≠ R.reg .cursor → r ≠ R.reg .outer → r ≠ R.reg .done →
+      (decodeNatProgramAt (R.reg .cursor) (R.reg .outer) (R.reg .done) (R.reg .bound)).eval σ1 r = σ r :=
+    fun r h1 h2 h3 => (hframe r h1 h2 h3).trans (hf r h2 h3)
+  have hbits2 : BitsFrom
+      ((decodeNatProgramAt (R.reg .cursor) (R.reg .outer) (R.reg .done) (R.reg .bound)).eval σ1)
+      (addr + xs.length + 1) ((xs.map enc).flatten ++ rest) := by
+    apply bitsFrom_of_eq_on _ (by
+      simpa [encodeList, List.append_assoc, encodeNat_length, Nat.add_assoc] using
+        (bitsFrom_append σ addr (encodeNat xs.length) ((xs.map enc).flatten ++ rest)
+          (by simpa [encodeList, List.append_assoc] using hbits)).2)
+    intro i hi
+    exact hframe' _ (by have := R.reg_lt_of_top_le .cursor haddr; omega)
+      (by have := R.reg_lt_of_top_le .outer haddr; omega)
+      (by have := R.reg_lt_of_top_le .done haddr; omega)
+  simpa only [eval_seq, eval_assign, Expr.eval, σ1, zero_add] using
+    And.intro hout' (And.intro hcur (And.intro hframe' hbits2))
+
 /-- Correctness of `decodeCNFEvalProgramAtL`: decoding the clause-count prefix off
     `encodeList encodeClause cs ++ rest` and then folding `decodeCNFEvalClauseStepAt`
     over the decoded clauses leaves `cnfReg` holding `cnfSatBool w ⟨cs⟩`'s Boolean value.
@@ -225,145 +276,38 @@ def decodeCNFEvalProgramAt
     (hwbits : ∀ c ∈ cs, ∀ l ∈ c.lits, σ (wBase + l.var) = if w.getD l.var false then 1 else 0) :
     (decodeCNFEvalProgramAtL R.reg).eval σ (R.reg .cnf) =
       (if ∀ c ∈ cs, clauseSatBool w c = true then 1 else 0) := by
-  set cursorReg := R.reg .cursor
-  set polReg := R.reg .pol
-  set varReg := R.reg .var
-  set doneReg := R.reg .done
-  set outerReg := R.reg .outer
-  set remainingReg := R.reg .remaining
-  set satReg := R.reg .sat
-  set bitReg := R.reg .bit
-  set valReg := R.reg .val
-  set wBaseReg := R.reg .wBase
-  set lengthReg := R.reg .length
-  set cnfReg := R.reg .cnf
-  set boundReg := R.reg .bound
-  have hdist : cursorReg ≠ polReg ∧ cursorReg ≠ varReg ∧ cursorReg ≠ doneReg ∧
-    polReg ≠ varReg ∧ polReg ≠ doneReg ∧ varReg ≠ doneReg ∧ remainingReg ≠ cursorReg ∧
-    remainingReg ≠ polReg ∧ remainingReg ≠ varReg ∧ remainingReg ≠ doneReg ∧
-    bitReg ≠ cursorReg ∧ bitReg ≠ polReg ∧ bitReg ≠ remainingReg ∧ valReg ≠ cursorReg ∧
-    valReg ≠ remainingReg ∧ wBaseReg ≠ cursorReg ∧ wBaseReg ≠ polReg ∧ wBaseReg ≠ varReg ∧
-    wBaseReg ≠ doneReg ∧ wBaseReg ≠ remainingReg ∧ wBaseReg ≠ bitReg ∧ wBaseReg ≠ valReg ∧
-    wBaseReg ≠ lengthReg ∧ satReg ≠ cursorReg ∧ satReg ≠ polReg ∧ satReg ≠ varReg ∧
-    satReg ≠ doneReg ∧ satReg ≠ remainingReg ∧ satReg ≠ bitReg ∧ satReg ≠ valReg ∧
-    satReg ≠ wBaseReg ∧ lengthReg ≠ cursorReg ∧ lengthReg ≠ doneReg ∧ cnfReg ≠ cursorReg ∧
-    cnfReg ≠ polReg ∧ cnfReg ≠ varReg ∧ cnfReg ≠ doneReg ∧ cnfReg ≠ remainingReg ∧
-    cnfReg ≠ satReg ∧ cnfReg ≠ bitReg ∧ cnfReg ≠ valReg ∧ cnfReg ≠ wBaseReg ∧
-    cnfReg ≠ lengthReg ∧ boundReg ≠ cursorReg ∧ boundReg ≠ polReg ∧ boundReg ≠ varReg ∧
-    boundReg ≠ doneReg ∧ boundReg ≠ remainingReg ∧ boundReg ≠ satReg ∧ boundReg ≠ bitReg ∧
-    boundReg ≠ valReg ∧ boundReg ≠ lengthReg ∧ boundReg ≠ cnfReg ∧ boundReg ≠ outerReg ∧
-    outerReg ≠ cursorReg ∧ outerReg ≠ doneReg ∧ outerReg ≠ cnfReg ∧ outerReg ≠ wBaseReg
-    :=
-    ⟨R.reg_ne (by decide), R.reg_ne (by decide), R.reg_ne (by decide),
-      R.reg_ne (by decide), R.reg_ne (by decide), R.reg_ne (by decide),
-      R.reg_ne (by decide), R.reg_ne (by decide), R.reg_ne (by decide),
-      R.reg_ne (by decide), R.reg_ne (by decide), R.reg_ne (by decide),
-      R.reg_ne (by decide), R.reg_ne (by decide), R.reg_ne (by decide),
-      R.reg_ne (by decide), R.reg_ne (by decide), R.reg_ne (by decide),
-      R.reg_ne (by decide), R.reg_ne (by decide), R.reg_ne (by decide),
-      R.reg_ne (by decide), R.reg_ne (by decide), R.reg_ne (by decide),
-      R.reg_ne (by decide), R.reg_ne (by decide), R.reg_ne (by decide),
-      R.reg_ne (by decide), R.reg_ne (by decide), R.reg_ne (by decide),
-      R.reg_ne (by decide), R.reg_ne (by decide), R.reg_ne (by decide),
-      R.reg_ne (by decide), R.reg_ne (by decide), R.reg_ne (by decide),
-      R.reg_ne (by decide), R.reg_ne (by decide), R.reg_ne (by decide),
-      R.reg_ne (by decide), R.reg_ne (by decide), R.reg_ne (by decide),
-      R.reg_ne (by decide), R.reg_ne (by decide), R.reg_ne (by decide),
-      R.reg_ne (by decide), R.reg_ne (by decide), R.reg_ne (by decide),
-      R.reg_ne (by decide), R.reg_ne (by decide), R.reg_ne (by decide),
-      R.reg_ne (by decide), R.reg_ne (by decide), R.reg_ne (by decide),
-      R.reg_ne (by decide), R.reg_ne (by decide), R.reg_ne (by decide),
-      R.reg_ne (by decide)⟩
-  obtain ⟨hcp, hcv, hcd, hpv, hpd, hvd, hrc, hrp, hrv, hrd, hbc, hbp, hbr, hvc, hvr,
-    hwc, hwp, hwv, hwd, hwr, hwb, hwl, hwlen, hsc, hsp, hsv, hsd, hsr, hsb, hsl, hsw,
-    hlc, hld, hkc, hkp, hkv, hkd, hkr, hks, hkb, hkval, hkw, hkl, hbboc, hbbop, hbbov,
-    hbbod, hbbor, hbbos, hbbob, hbboval, hbbol, hbbok, hbboo, houtc, houtd, houtk, houtw⟩ := hdist
-  have hbelowW : cursorReg < wBase ∧ polReg < wBase ∧ varReg < wBase ∧ doneReg < wBase ∧
-    remainingReg < wBase ∧ satReg < wBase ∧ bitReg < wBase ∧ valReg < wBase
-    :=
-    ⟨R.reg_lt_of_top_le .cursor hwtop, R.reg_lt_of_top_le .pol hwtop,
-      R.reg_lt_of_top_le .var hwtop, R.reg_lt_of_top_le .done hwtop,
-      R.reg_lt_of_top_le .remaining hwtop, R.reg_lt_of_top_le .sat hwtop,
-      R.reg_lt_of_top_le .bit hwtop, R.reg_lt_of_top_le .val hwtop⟩
-  have hlenW : lengthReg < wBase := R.reg_lt_of_top_le .length hwtop
-  have hcnfregW : cnfReg < wBase := R.reg_lt_of_top_le .cnf hwtop
-  have houterW : outerReg < wBase := R.reg_lt_of_top_le .outer hwtop
-  have hbelow : cursorReg < addr ∧ polReg < addr ∧ varReg < addr ∧ doneReg < addr ∧
-    remainingReg < addr ∧ satReg < addr ∧ bitReg < addr ∧ valReg < addr ∧ wBaseReg < addr ∧
-    lengthReg < addr ∧ cnfReg < addr ∧ boundReg < addr ∧ outerReg < addr
-    :=
-    ⟨R.reg_lt_of_top_le .cursor haddr, R.reg_lt_of_top_le .pol haddr,
-      R.reg_lt_of_top_le .var haddr, R.reg_lt_of_top_le .done haddr,
-      R.reg_lt_of_top_le .remaining haddr, R.reg_lt_of_top_le .sat haddr,
-      R.reg_lt_of_top_le .bit haddr, R.reg_lt_of_top_le .val haddr,
-      R.reg_lt_of_top_le .wBase haddr, R.reg_lt_of_top_le .length haddr,
-      R.reg_lt_of_top_le .cnf haddr, R.reg_lt_of_top_le .bound haddr,
-      R.reg_lt_of_top_le .outer haddr⟩
-  change ((Program.assign doneReg (.const 0)).seq
-      ((Program.assign outerReg (.const 0)).seq
-        ((decodeNatProgramAt cursorReg outerReg doneReg boundReg).seq
-          (Program.forN (.reg outerReg)
-            (decodeCNFEvalClauseStepAt cursorReg polReg varReg doneReg remainingReg satReg
-              bitReg valReg wBaseReg lengthReg cnfReg boundReg))))).eval σ cnfReg =
-    (if ∀ c ∈ cs, clauseSatBool w c = true then 1 else 0)
-  rw [eval_seq, eval_seq, eval_seq, eval_forN]
-  set σ0 := (Program.assign doneReg (.const 0)).eval σ with hσ0def
-  have hσ0done : σ0 doneReg = 0 := by rw [hσ0def]; simp [eval_assign, Expr.eval, writeReg_same]
-  have hσ0frame : ∀ r, r ≠ doneReg → σ0 r = σ r := by
-    intro r hr; rw [hσ0def]; simp [eval_assign, Expr.eval, writeReg_diff _ doneReg _ r hr]
-  set σ1 := (Program.assign outerReg (.const 0)).eval σ0 with hσ1def
-  have hσ1out : σ1 outerReg = 0 := by rw [hσ1def]; simp [eval_assign, Expr.eval, writeReg_same]
-  have hσ1frame : ∀ r, r ≠ outerReg → σ1 r = σ0 r := by
-    intro r hr; rw [hσ1def]; simp [eval_assign, Expr.eval, writeReg_diff _ outerReg _ r hr]
-  have hσ1cur : σ1 cursorReg = addr :=
-    (hσ1frame cursorReg houtc.symm).trans ((hσ0frame cursorReg hcd).trans hc)
-  have hσ1done : σ1 doneReg = 0 := (hσ1frame doneReg houtd.symm).trans hσ0done
-  have hσ1bound : σ1 boundReg = bound :=
-    (hσ1frame boundReg hbboo).trans ((hσ0frame boundReg hbbod).trans hb)
-  have hσ1sat0 : σ1 cnfReg = 1 :=
-    (hσ1frame cnfReg houtk.symm).trans ((hσ0frame cnfReg hkd).trans hcnf0)
-  have hσ1wbase : σ1 wBaseReg = wBase :=
-    (hσ1frame wBaseReg houtw.symm).trans ((hσ0frame wBaseReg hwd).trans hwbase)
-  have hbits1 : BitsFrom σ1 addr (encodeList encodeClause cs ++ rest) := by
-    apply bitsFrom_of_eq_on _ hbits
-    intro i hi
-    rw [hσ1frame _ (by omega), hσ0frame _ (by omega)]
-  obtain ⟨hcur2, hout2, hdone2, hframe2⟩ := decodeNatProgramAt_encodeList_length_append
-    encodeClause cursorReg outerReg doneReg boundReg bound addr 0 cs rest σ1
-    houtc.symm hcd houtd hbound hσ1bound hbelow.1
-    hbelow.2.2.2.2.2.2.2.2.2.2.2.2 hbelow.2.2.2.1 hσ1cur hσ1out hσ1done hbits1
-  set σ2 := (decodeNatProgramAt cursorReg outerReg doneReg boundReg).eval σ1 with hσ2def
-  have hout2' : σ2 outerReg = cs.length := by simpa using hout2
-  simp only [Expr.eval, hout2']
-  have hσ2cur : σ2 cursorReg = addr + cs.length + 1 := hcur2
-  have hσ2bound : σ2 boundReg = bound := (hframe2 boundReg hbboc hbboo hbbod).trans hσ1bound
-  have hσ2sat0 : σ2 cnfReg = 1 := (hframe2 cnfReg hkc houtk.symm hkd).trans hσ1sat0
-  have hσ2wbase : σ2 wBaseReg = wBase := (hframe2 wBaseReg hwc houtw.symm hwd).trans hσ1wbase
-  have hbits2 : BitsFrom σ2 (addr + cs.length + 1) ((cs.map encodeClause).flatten ++ rest) := by
-    apply bitsFrom_of_eq_on _ (by
-      simpa [encodeList, List.append_assoc, encodeNat_length, Nat.add_assoc] using
-        (bitsFrom_append σ1 addr (encodeNat cs.length) ((cs.map encodeClause).flatten ++ rest)
-          (by simpa [encodeList, List.append_assoc] using hbits1)).2)
-    intro i hi
-    exact hframe2 _ (by omega) (by omega) (by omega)
-  have hwbits2 : ∀ c ∈ cs, ∀ l ∈ c.lits,
+  let σ2 := (decodeNatProgramAt (R.reg .cursor) (R.reg .outer) (R.reg .done) (R.reg .bound)).eval
+    ((Program.assign (R.reg .outer) (.const 0)).eval ((Program.assign (R.reg .done) (.const 0)).eval σ))
+  have hinit : σ2 (R.reg .outer) = cs.length ∧ σ2 (R.reg .cursor) = addr + cs.length + 1 ∧
+      (∀ r, r ≠ R.reg .cursor → r ≠ R.reg .outer → r ≠ R.reg .done → σ2 r = σ r) ∧
+      BitsFrom σ2 (addr + cs.length + 1) ((cs.map encodeClause).flatten ++ rest) := by
+    simpa only [eval_seq, σ2] using
+      initDecodeListLength_layout encodeClause R addr bound cs rest σ haddr hbound hb hc hbits
+  obtain ⟨hout, hcur, hframe, hbits'⟩ := hinit
+  have hbound' : σ2 (R.reg .bound) = bound :=
+    (hframe _ (R.reg_ne (by decide)) (R.reg_ne (by decide)) (R.reg_ne (by decide))).trans hb
+  have hcnf' : σ2 (R.reg .cnf) = 1 :=
+    (hframe _ (R.reg_ne (by decide)) (R.reg_ne (by decide)) (R.reg_ne (by decide))).trans hcnf0
+  have hwbase' : σ2 (R.reg .wBase) = wBase :=
+    (hframe _ (R.reg_ne (by decide)) (R.reg_ne (by decide)) (R.reg_ne (by decide))).trans hwbase
+  have hwbits' : ∀ c ∈ cs, ∀ l ∈ c.lits,
       σ2 (wBase + l.var) = if w.getD l.var false then 1 else 0 := by
     intro c hc' l hl
-    have hne1 : wBase + l.var ≠ cursorReg := by have := hbelowW.1; omega
-    have hne2 : wBase + l.var ≠ outerReg := by have := houterW; omega
-    have hne3 : wBase + l.var ≠ doneReg := by have := hbelowW.2.2.2.1; omega
-    rw [hframe2 (wBase + l.var) hne1 hne2 hne3]
-    have hσ0wl : σ0 (wBase + l.var) = σ (wBase + l.var) := hσ0frame _ hne3
-    have hσ1wl : σ1 (wBase + l.var) = σ0 (wBase + l.var) := hσ1frame _ hne2
-    rw [hσ1wl, hσ0wl]
+    rw [hframe _ (by have := R.reg_lt_of_top_le .cursor hwtop; omega)
+      (by have := R.reg_lt_of_top_le .outer hwtop; omega)
+      (by have := R.reg_lt_of_top_le .done hwtop; omega)]
     exact hwbits c hc' l hl
-  rw [decodeCNFEvalClauseStepAt_loopEval_eq cursorReg polReg varReg doneReg remainingReg satReg
-    bitReg valReg wBaseReg lengthReg cnfReg boundReg bound cs.length σ2 hσ2bound
-    hbboc hbbop hbbov hbbod hbbol hbbor hbbos hbbob hbboval hbbok]
-  have hWA' : wBase < addr + cs.length + 1 := by omega
-  have haddr' : R.top ≤ addr + cs.length + 1 := by omega
+  unfold decodeCNFEvalProgramAtL
+  rw [eval_seq, eval_seq, eval_seq, eval_forN]
+  change loopEval (decodeCNFEvalClauseStepAt (R.reg .cursor) (R.reg .pol) (R.reg .var) (R.reg .done)
+    (R.reg .remaining) (R.reg .sat) (R.reg .bit) (R.reg .val) (R.reg .wBase)
+    (R.reg .length) (R.reg .cnf) (R.reg .bound)) (σ2 (R.reg .outer)) σ2 (R.reg .cnf) = _
+  rw [hout, decodeCNFEvalClauseStepAt_loopEval_eq _ _ _ _ _ _ _ _ _ _ _ _ bound cs.length σ2 hbound'
+    (R.reg_ne (by decide)) (R.reg_ne (by decide)) (R.reg_ne (by decide)) (R.reg_ne (by decide))
+    (R.reg_ne (by decide)) (R.reg_ne (by decide)) (R.reg_ne (by decide)) (R.reg_ne (by decide))
+    (R.reg_ne (by decide)) (R.reg_ne (by decide))]
   have hloop := decode_cnf_eval_clause_loop_eval R bound (addr + cs.length + 1) 1 wBase cs rest σ2
-      haddr' hwtop hWA' hσ2wbase hσ2sat0 (Or.inr rfl) hbound2 hvarbound hσ2cur hbits2 w hwbits2
+    (by omega) hwtop (by omega) hwbase' hcnf' (Or.inr rfl) hbound2 hvarbound hcur hbits' w hwbits'
   have hloop2 := hloop.2
   simp at hloop2
   exact hloop2
