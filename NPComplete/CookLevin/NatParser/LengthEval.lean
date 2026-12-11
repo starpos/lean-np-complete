@@ -45,7 +45,9 @@ lemma decodeClauseWithLengthProgram_eval_decode_length
   have hfr : ∀ r, r ≠ doneReg → r ≠ lengthReg → σlen r = σ r := by
     intro r h1 h2
     subst hσlen
-    simp [eval_assign, Expr.eval, writeReg_diff _ doneReg _ r h1, writeReg_diff _ lengthReg _ r h2]
+    simpa only [eval_seq] using
+      (Program.eval_frame (Program.seq (.assign doneReg (.const 0)) (.assign lengthReg (.const 0)))
+        _ rfl σ r (by simp [h1, h2]))
   have hlen0 : σlen lengthReg = 0 := by
     subst hσlen
     simp [eval_assign, Expr.eval, writeReg_same]
@@ -95,8 +97,9 @@ lemma decodeClauseWithLengthProgram_eval_write_remaining
   have hfr : ∀ r, r ≠ doneReg → r ≠ remainingReg → σ3 r = σ1 r := by
     intro r h1 h2
     subst hσ3
-    simp [eval_assign, Expr.eval, writeReg_diff _ doneReg _ r h1,
-      writeReg_diff _ remainingReg _ r h2]
+    simpa only [eval_seq] using
+      (Program.eval_frame (Program.seq (.assign doneReg (.const 0))
+        (.assign remainingReg (.reg lengthReg))) _ rfl σ1 r (by simp [h1, h2]))
   refine ⟨σ3, hσ3, ?_, ?_, ?_, ?_, ?_, hfr⟩
   · subst hσ3
     simp [eval_assign, Expr.eval, writeReg_same,

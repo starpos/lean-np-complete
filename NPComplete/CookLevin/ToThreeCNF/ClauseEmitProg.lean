@@ -119,8 +119,7 @@ lemma emitClauseResetProg_frame
     {r : ℕ}
     (hrl : r ≠ lengthReg) (hrd : r ≠ doneReg) :
     (emitClauseResetProg lengthReg doneReg).eval σ r = σ r := by
-  rw [emitClauseResetProg_eval]
-  rw [writeReg_diff _ doneReg 0 r hrd, writeReg_diff σ lengthReg 0 r hrl]
+  exact Program.eval_frame _ _ rfl σ r (by simp [hrl, hrd])
 
 lemma emitClauseResetProg_writer
     (M curJ start lengthReg doneReg : ℕ) (pref : Bits) (σ : Store)
