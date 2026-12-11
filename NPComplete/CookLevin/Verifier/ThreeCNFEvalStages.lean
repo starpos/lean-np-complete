@@ -263,6 +263,86 @@ lemma threeProgPairs_ne (a b : ThreeCNFEvalRole) (h : (a, b) ∈ threeProgPairs)
       ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | hm
     all_goals first | decide | nomatch hm
 
+def threeClauseLoopPairs : List (ThreeCNFEvalRole × ThreeCNFEvalRole) :=
+  threeStepPairs ++ [(.cursor, .cnf), (.bound, .cnf), (.cnf, .wBase)]
+
+def threeClauseLoopUsed : Set ThreeCNFEvalRole := threeStepUsed ∪ {.outer}
+
+@[stage_impl] lemma decodeThreeCNFEvalClauseLoop_resource_stage (B C W N : ℕ)
+    (reg : ThreeCNFEvalRole → ℕ) (hsep : Separates reg threeClauseLoopPairs)
+    (hidx : RegsLe reg threeClauseLoopUsed B) (h3 : 3 ≤ B)
+    (hw : W + N ≤ B) (hbudget : C + N * (3 * (N + 1)) + 3 * (N + 1) + 1 + N ≤ B) :
+    StageSpec B
+      (fun τ => τ (reg .wBase) = W ∧ τ (reg .bound) = N ∧ τ (reg .cursor) ≤ C ∧ τ (reg .outer) ≤ N)
+      (Program.forN (.reg (reg .outer)) (decodeThreeCNFEvalClauseStepAt (reg .cursor) (reg .pol)
+        (reg .var) (reg .done) (reg .remaining) (reg .sat) (reg .bit) (reg .val) (reg .wBase)
+        (reg .cnf) (reg .bound)))
+      {r | r = reg .cursor ∨ r = reg .pol ∨ r = reg .var ∨ r = reg .done ∨ r = reg .remaining ∨
+        r = reg .sat ∨ r = reg .bit ∨ r = reg .val ∨ r = reg .cnf} (fun _ => True) := by
+  have hcp := hsep .cursor .pol (by decide)
+  have hcv := hsep .cursor .var (by decide)
+  have hcd := hsep .cursor .done (by decide)
+  have hbc := hsep .bound .cursor (by decide)
+  have hbp := hsep .bound .pol (by decide)
+  have hbv := hsep .bound .var (by decide)
+  have hbd := hsep .bound .done (by decide)
+  have hbr := hsep .bound .remaining (by decide)
+  have hck := hsep .cursor .cnf (by decide)
+  have hbk := hsep .bound .cnf (by decide)
+  have hrc := hsep .remaining .cursor (by decide)
+  have hcbit := hsep .cursor .bit (by decide)
+  have hcval := hsep .cursor .val (by decide)
+  have hcsat := (hsep .sat .cursor (by decide)).symm
+  have hbb := hsep .bound .bit (by decide)
+  have hbval := hsep .bound .val (by decide)
+  have hbs := (hsep .sat .bound (by decide)).symm
+  have hcw := hsep .cursor .wBase (by decide)
+  have hpw := hsep .pol .wBase (by decide)
+  have hvw := hsep .var .wBase (by decide)
+  have hdw := hsep .done .wBase (by decide)
+  have hrw := hsep .remaining .wBase (by decide)
+  have hbw := hsep .bit .wBase (by decide)
+  have hvalw := hsep .val .wBase (by decide)
+  have hsw := hsep .sat .wBase (by decide)
+  have hkw := hsep .cnf .wBase (by decide)
+  have hoi := hidx .outer (by simp [threeClauseLoopUsed])
+  refine StageSpec.forN_le (N := N)
+    (I := fun j τ => τ (reg .bound) = N ∧ τ (reg .wBase) = W ∧
+      τ (reg .cursor) ≤ C + j * (3 * (N + 1))) ?_ ?_ ?_ ?_ ?_
+  · intro ρ _; show ExprBoundedIn B ρ (Expr.reg (reg .outer)); exact hoi
+  · intro ρ hρ; show (Expr.reg (reg .outer)).eval ρ ≤ N
+    simpa only [Expr.eval] using hρ.2.2.2
+  · intro ρ hρ j _
+    obtain ⟨hwρ, hbdρ, hcurρ, _⟩ := hρ
+    have hboundτ := (decodeThreeCNFEvalClauseStepAt_loopEval_bound_frame (reg .cursor) (reg .pol)
+      (reg .var) (reg .done) (reg .remaining) (reg .sat) (reg .bit) (reg .val) (reg .wBase)
+      (reg .cnf) (reg .bound) j ρ hbr hbs hbc hbp hbv hbd hbb hbval hbk).trans hbdρ
+    have hwτ := (decodeThreeCNFEvalClauseStepAt_loopEval_wBase_frame (reg .cursor) (reg .pol)
+      (reg .var) (reg .done) (reg .remaining) (reg .sat) (reg .bit) (reg .val) (reg .wBase)
+      (reg .cnf) (reg .bound) j ρ hrw hsw hcw hpw hvw hdw hbw hvalw hkw).trans hwρ
+    have hg := decodeThreeCNFEvalClauseStepAt_cursor_le (reg .cursor) (reg .pol) (reg .var)
+      (reg .done) (reg .remaining) (reg .sat) (reg .bit) (reg .val) (reg .wBase) (reg .cnf)
+      (reg .bound) j ρ hcp hcv hcd hrc hcbit hcval hcsat hck hbc hbp hbv hbd hbr hbb hbval hbs hbk
+    rw [hbdρ] at hg
+    exact ⟨hboundτ, hwτ, by omega⟩
+  · refine Program.Avoids.mono (P := fun r => r ≠ reg .cursor ∧ r ≠ reg .pol ∧ r ≠ reg .var ∧
+        r ≠ reg .done ∧ r ≠ reg .remaining ∧ r ≠ reg .sat ∧ r ≠ reg .bit ∧ r ≠ reg .val ∧ r ≠ reg .cnf) ?_ ?_
+    · exact decodeThreeCNFEvalClauseStepAt_avoids_frame (reg .cursor) (reg .pol) (reg .var) (reg .done)
+        (reg .remaining) (reg .sat) (reg .bit) (reg .val) (reg .wBase) (reg .cnf) (reg .bound)
+    · intro r hr
+      simp only [Set.mem_ofPred_eq, not_or] at hr
+      exact hr
+  · intro j _ τ hI
+    obtain ⟨hbdτ, hwτ, hcurτ⟩ := hI
+    have hjB : j ≤ N := by omega
+    have hmb : j * (3 * (N + 1)) ≤ N * (3 * (N + 1)) := Nat.mul_le_mul_right _ hjB
+    apply programBoundedIn_decodeThreeCNFEvalClauseStepAt_core B reg τ
+    · apply Separates.of_subset hsep
+      exact List.subset_append_left _ _
+    · apply RegsLe.mono _ hidx
+      exact Set.subset_union_left
+    · exact ⟨h3, by rw [hwτ, hbdτ]; exact hw, by rw [hbdτ]; omega⟩
+
 /-- The ThreeCNF evaluator's resource composition at a role assignment. -/
 @[stage_impl] lemma decodeThreeCNFEvalProgramAt_resource_stage_core
     (B : ℕ) (reg : ThreeCNFEvalRole → ℕ) (σ : Store)
@@ -281,12 +361,25 @@ lemma threeProgPairs_ne (a b : ThreeCNFEvalRole) (h : (a, b) ∈ threeProgPairs)
                 r = reg .cnf}))))))
       (fun _ => True) := by
   rcases hb with ⟨hwbudget, h3, houterCoarse⟩
-  rcases (⟨hidx .cursor (by simp [threeProgUsed, threeStepUsed]), hidx .pol (by simp [threeProgUsed, threeStepUsed]), hidx .var (by simp [threeProgUsed, threeStepUsed]), hidx .done (by simp [threeProgUsed, threeStepUsed]), hidx .outer (by simp [threeProgUsed, threeStepUsed]), hidx .remaining (by simp [threeProgUsed, threeStepUsed]), hidx .sat (by simp [threeProgUsed, threeStepUsed]), hidx .bit (by simp [threeProgUsed, threeStepUsed]), hidx .val (by simp [threeProgUsed, threeStepUsed]), hidx .wBase (by simp [threeProgUsed, threeStepUsed]), hidx .cnf (by simp [threeProgUsed, threeStepUsed]), hidx .bound (by simp [threeProgUsed, threeStepUsed]), hidx .numVarsSkip (by simp [threeProgUsed, threeStepUsed])⟩ :
-      _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _) with
-    ⟨hci, hpi, hvi, hdi, hoi, hri, hsi, hbiti, hvali, hwi, hki, hbi, hnvi⟩
-  rcases (⟨hsep .cursor .pol (by decide : (.cursor, .pol) ∈ threeProgPairs), hsep .cursor .var (by decide : (.cursor, .var) ∈ threeProgPairs), hsep .cursor .done (by decide : (.cursor, .done) ∈ threeProgPairs), hsep .var .done (by decide : (.var, .done) ∈ threeProgPairs), hsep .bound .cursor (by decide : (.bound, .cursor) ∈ threeProgPairs), hsep .bound .pol (by decide : (.bound, .pol) ∈ threeProgPairs), hsep .bound .var (by decide : (.bound, .var) ∈ threeProgPairs), hsep .bound .done (by decide : (.bound, .done) ∈ threeProgPairs), hsep .bound .remaining (by decide : (.bound, .remaining) ∈ threeProgPairs), hsep .cursor .numVarsSkip (by decide : (.cursor, .numVarsSkip) ∈ threeProgPairs), hsep .numVarsSkip .done (by decide : (.numVarsSkip, .done) ∈ threeProgPairs), hsep .cursor .outer (by decide : (.cursor, .outer) ∈ threeProgPairs), hsep .done .outer (by decide : (.done, .outer) ∈ threeProgPairs), hsep .outer .wBase (by decide : (.outer, .wBase) ∈ threeProgPairs), hsep .bound .outer (by decide : (.bound, .outer) ∈ threeProgPairs), hsep .numVarsSkip .outer (by decide : (.numVarsSkip, .outer) ∈ threeProgPairs), hsep .bound .numVarsSkip (by decide : (.bound, .numVarsSkip) ∈ threeProgPairs), hsep .numVarsSkip .wBase (by decide : (.numVarsSkip, .wBase) ∈ threeProgPairs), hsep .cursor .cnf (by decide : (.cursor, .cnf) ∈ threeProgPairs), hsep .bound .cnf (by decide : (.bound, .cnf) ∈ threeProgPairs), hsep .remaining .cursor (by decide : (.remaining, .cursor) ∈ threeProgPairs), hsep .cursor .bit (by decide : (.cursor, .bit) ∈ threeProgPairs), hsep .cursor .val (by decide : (.cursor, .val) ∈ threeProgPairs), (hsep .sat .cursor (by decide : (.sat, .cursor) ∈ threeProgPairs)).symm, hsep .bound .bit (by decide : (.bound, .bit) ∈ threeProgPairs), hsep .bound .val (by decide : (.bound, .val) ∈ threeProgPairs), (hsep .sat .bound (by decide : (.sat, .bound) ∈ threeProgPairs)).symm, (hsep .sat .remaining (by decide : (.sat, .remaining) ∈ threeProgPairs)).symm, hsep .sat .done (by decide : (.sat, .done) ∈ threeProgPairs), hsep .cursor .wBase (by decide : (.cursor, .wBase) ∈ threeProgPairs), hsep .pol .wBase (by decide : (.pol, .wBase) ∈ threeProgPairs), hsep .var .wBase (by decide : (.var, .wBase) ∈ threeProgPairs), hsep .done .wBase (by decide : (.done, .wBase) ∈ threeProgPairs), hsep .remaining .wBase (by decide : (.remaining, .wBase) ∈ threeProgPairs), hsep .bit .wBase (by decide : (.bit, .wBase) ∈ threeProgPairs), hsep .val .wBase (by decide : (.val, .wBase) ∈ threeProgPairs), hsep .sat .wBase (by decide : (.sat, .wBase) ∈ threeProgPairs), hsep .cnf .wBase (by decide : (.cnf, .wBase) ∈ threeProgPairs), hsep .remaining .pol (by decide : (.remaining, .pol) ∈ threeProgPairs), hsep .remaining .done (by decide : (.remaining, .done) ∈ threeProgPairs), hsep .remaining .bit (by decide : (.remaining, .bit) ∈ threeProgPairs), hsep .remaining .val (by decide : (.remaining, .val) ∈ threeProgPairs), hsep .remaining .var (by decide : (.remaining, .var) ∈ threeProgPairs)⟩ :
-      _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _) with
-    ⟨hcp, hcv, hcd, hvd, hbc, hbp, hbv, hbd, hbr, hcl, hld, hco, hdo, how, hbo, hno, hbl, hnw, hck, hbk, hrc, hcbit, hcval, hcsat, hbb, hbval, hbs, hrs, hsd, hcw, hpw, hvw, hdw, hrw, hbw, hvalw, hsw, hkw, hrp, hrd, hrbit, hrval, hrv⟩
+  have hci := hidx .cursor (by simp [threeProgUsed, threeStepUsed])
+  have hdi := hidx .done (by simp [threeProgUsed, threeStepUsed])
+  have hoi := hidx .outer (by simp [threeProgUsed, threeStepUsed])
+  have hbi := hidx .bound (by simp [threeProgUsed, threeStepUsed])
+  have hnvi := hidx .numVarsSkip (by simp [threeProgUsed, threeStepUsed])
+  have hcd := hsep .cursor .done (by decide)
+  have hbc := hsep .bound .cursor (by decide)
+  have hbd := hsep .bound .done (by decide)
+  have hcl := hsep .cursor .numVarsSkip (by decide)
+  have hld := hsep .numVarsSkip .done (by decide)
+  have hco := hsep .cursor .outer (by decide)
+  have hdo := hsep .done .outer (by decide)
+  have how := hsep .outer .wBase (by decide)
+  have hbo := hsep .bound .outer (by decide)
+  have hno := hsep .numVarsSkip .outer (by decide)
+  have hbl := hsep .bound .numVarsSkip (by decide)
+  have hnw := hsep .numVarsSkip .wBase (by decide)
+  have hcw := hsep .cursor .wBase (by decide)
+  have hdw := hsep .done .wBase (by decide)
   have hC1 : ReadsOnly (fun a => a ≠ (reg .done))
       (fun ρ => ρ (reg .wBase) = σ (reg .wBase) ∧ ρ (reg .bound) = σ (reg .bound) ∧ ρ (reg .cursor) = σ (reg .cursor)) := by
     intro τ τ' he hτ
@@ -396,6 +489,15 @@ lemma threeProgPairs_ne (a b : ThreeCNFEvalRole) (h : (a, b) ∈ threeProgPairs)
       (c := (reg .cursor)) (k := (reg .outer)) (d := (reg .done)) (lr := (reg .bound))
       (S := {(reg .wBase), (reg .bound), (reg .cursor)}) hco hcd hdo.symm
       ⟨hbc, hbo, hbd⟩ ⟨hci, hoi, hdi, hbi⟩ hC6 hdS (by omega) (by omega)
+  have hsep' : Separates reg threeClauseLoopPairs := by
+    have hsub : threeClauseLoopPairs ⊆ threeProgPairs := by decide
+    exact Separates.of_subset hsep hsub
+  have hidx' : RegsLe reg threeClauseLoopUsed B := by
+    apply RegsLe.mono _ hidx
+    intro a ha
+    simp only [threeClauseLoopUsed, threeProgUsed, Set.mem_union, Set.mem_insert_iff,
+      Set.mem_singleton_iff] at ha ⊢
+    tauto
   have s7 : StageSpec B
       (fun τ => ValuesLeOn B {(reg .wBase), (reg .bound), (reg .cursor)} τ ∧ τ (reg .wBase) = σ (reg .wBase) ∧
         τ (reg .bound) = σ (reg .bound) ∧ τ (reg .cursor) ≤ (σ (reg .cursor) + σ (reg .bound)) + σ (reg .bound) ∧
@@ -406,58 +508,10 @@ lemma threeProgPairs_ne (a b : ThreeCNFEvalRole) (h : (a, b) ∈ threeProgPairs)
       {r | r = (reg .cursor) ∨ r = (reg .pol) ∨ r = (reg .var) ∨ r = (reg .done) ∨ r = (reg .remaining) ∨
         r = (reg .sat) ∨ r = (reg .bit) ∨ r = (reg .val) ∨ r = (reg .cnf)}
       (fun _ => True) := by
-    refine StageSpec.forN_le (N := σ (reg .bound))
-      (I := fun j τ => τ (reg .bound) = σ (reg .bound) ∧ τ (reg .wBase) = σ (reg .wBase) ∧
-        τ (reg .cursor) ≤ (σ (reg .cursor) + σ (reg .bound)) + σ (reg .bound) +
-          j * (3 * (σ (reg .bound) + 1)))
-      ?_ ?_ ?_ ?_ ?_
-    · intro ρ _; show ExprBoundedIn B ρ (Expr.reg (reg .outer)); exact hoi
-    · intro ρ hρ; show (Expr.reg (reg .outer)).eval ρ ≤ σ (reg .bound)
-      simp only [Expr.eval]; omega
-    · intro ρ hρ j _
-      obtain ⟨_, hwρ, hbdρ, hcurρ, _⟩ := hρ
-      have hboundτ : (loopEval (decodeThreeCNFEvalClauseStepAt (reg .cursor) (reg .pol) (reg .var) (reg .done)
-          (reg .remaining) (reg .sat) (reg .bit) (reg .val) (reg .wBase) (reg .cnf) (reg .bound)) j ρ) (reg .bound) =
-          σ (reg .bound) :=
-        (decodeThreeCNFEvalClauseStepAt_loopEval_bound_frame (reg .cursor) (reg .pol) (reg .var) (reg .done)
-          (reg .remaining) (reg .sat) (reg .bit) (reg .val) (reg .wBase) (reg .cnf) (reg .bound) j ρ
-          hbr hbs hbc hbp hbv hbd hbb hbval hbk).trans hbdρ
-      have hwτ : (loopEval (decodeThreeCNFEvalClauseStepAt (reg .cursor) (reg .pol) (reg .var) (reg .done)
-          (reg .remaining) (reg .sat) (reg .bit) (reg .val) (reg .wBase) (reg .cnf) (reg .bound)) j ρ) (reg .wBase) =
-          σ (reg .wBase) :=
-        (decodeThreeCNFEvalClauseStepAt_loopEval_wBase_frame (reg .cursor) (reg .pol) (reg .var) (reg .done)
-          (reg .remaining) (reg .sat) (reg .bit) (reg .val) (reg .wBase) (reg .cnf) (reg .bound) j ρ
-          hrw hsw hcw hpw hvw hdw hbw hvalw hkw).trans hwρ
-      have hcurτ : (loopEval (decodeThreeCNFEvalClauseStepAt (reg .cursor) (reg .pol) (reg .var) (reg .done)
-          (reg .remaining) (reg .sat) (reg .bit) (reg .val) (reg .wBase) (reg .cnf) (reg .bound)) j ρ) (reg .cursor) ≤
-          (σ (reg .cursor) + σ (reg .bound)) + σ (reg .bound) + j * (3 * (σ (reg .bound) + 1)) := by
-        have hg := decodeThreeCNFEvalClauseStepAt_cursor_le (reg .cursor) (reg .pol) (reg .var) (reg .done)
-          (reg .remaining) (reg .sat) (reg .bit) (reg .val) (reg .wBase) (reg .cnf) (reg .bound) j ρ
-          hcp hcv hcd hrc hcbit hcval hcsat hck hbc hbp hbv hbd hbr hbb hbval hbs hbk
-        rw [hbdρ] at hg
-        omega
-      exact ⟨hboundτ, hwτ, hcurτ⟩
-    · refine Program.Avoids.mono (P := fun r => r ≠ (reg .cursor) ∧ r ≠ (reg .pol) ∧ r ≠ (reg .var) ∧
-          r ≠ (reg .done) ∧ r ≠ (reg .remaining) ∧ r ≠ (reg .sat) ∧ r ≠ (reg .bit) ∧ r ≠ (reg .val) ∧ r ≠ (reg .cnf)) ?_
-        (fun r hr => ⟨fun h => hr (Or.inl h), fun h => hr (Or.inr (Or.inl h)),
-          fun h => hr (Or.inr (Or.inr (Or.inl h))),
-          fun h => hr (Or.inr (Or.inr (Or.inr (Or.inl h)))),
-          fun h => hr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl h))))),
-          fun h => hr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl h)))))),
-          fun h => hr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl h))))))),
-          fun h => hr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl h)))))))),
-          fun h => hr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr h))))))))⟩)
-      exact decodeThreeCNFEvalClauseStepAt_avoids_frame (reg .cursor) (reg .pol) (reg .var) (reg .done)
-        (reg .remaining) (reg .sat) (reg .bit) (reg .val) (reg .wBase) (reg .cnf) (reg .bound)
-    · intro j _ τ hI
-      obtain ⟨hbdτ, hwτ, hcurτ⟩ := hI
-      have hjB : j ≤ σ (reg .bound) := by omega
-      have hmb : j * (3 * (σ (reg .bound) + 1)) ≤ σ (reg .bound) * (3 * (σ (reg .bound) + 1)) :=
-        Nat.mul_le_mul_right _ hjB
-      exact programBoundedIn_decodeThreeCNFEvalClauseStepAt_core B reg τ
-        (Separates.of_subset hsep threeStepPairs_subset_threeProgPairs)
-        (RegsLe.mono threeStepUsed_subset_threeProgUsed hidx)
-        ⟨h3, by rw [hwτ, hbdτ]; exact hwbudget, by rw [hbdτ]; omega⟩
+    exact (decodeThreeCNFEvalClauseLoop_resource_stage B
+      ((σ (reg .cursor) + σ (reg .bound)) + σ (reg .bound)) (σ (reg .wBase))
+      (σ (reg .bound)) reg hsep' hidx' h3 hwbudget (by omega)).weaken
+        (fun _ h => ⟨h.2.1, h.2.2.1, h.2.2.2.1, by omega⟩) (fun _ => id) (fun _ => id)
   exact StageSpec.seq s1 (StageSpec.seq s2 (StageSpec.seq s3
     (StageSpec.seq s4 (StageSpec.seq s5 (StageSpec.seq s6 s7)))))
 /-- Layout version of the ThreeCNF resource composition core: separation and index bounds
