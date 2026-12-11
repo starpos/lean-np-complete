@@ -266,12 +266,7 @@ untouched, so the tail satisfies the same invariants. -/
         h10 =>
     decodeClauseEvalWithLengthProgram_frame
       cursorReg polReg varReg doneReg remainingReg satReg bitReg valReg wBaseReg lengthReg
-      bound addr wBase c rest σ r
-      hcp hcv hcd hpv hpd hvd hrc hrp hrv hrd hbc hbp hbr
-      hvc hvr hwc hwp hwv hwd hwr hwb hwl hwlen
-      hsc hsp hsv hsd hsr hsb hsl hsw hlc hld
-      hbelowW' hlenW hbelow' hWA hwbase hbound_c hvarbound_c hc hbits w hwbits_c
-      h1 h2 h3 h4 h5 h6 h7 h8 h10
+      bound σ r h1 h2 h3 h4 h5 h6 h7 h8 h10
   obtain ⟨σ1, hσ1⟩ : ∃ s, s = (decodeClauseEvalWithLengthProgram cursorReg polReg varReg doneReg
       remainingReg satReg bitReg valReg wBaseReg lengthReg bound).eval σ := ⟨_, rfl⟩
   rw [← hσ1] at hcurE hsatE hwbaseE hfrAll

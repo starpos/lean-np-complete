@@ -252,96 +252,12 @@ lemma decodeClauseEvalWithLengthProgram_eval
     across clauses. -/
 lemma decodeClauseEvalWithLengthProgram_frame
     (cursorReg polReg varReg doneReg remainingReg satReg bitReg valReg wBaseReg lengthReg
-      bound addr wBase : ℕ) (c : Clause) (rest : Bits) (σ : Store) (r : ℕ)
-    (hcp : cursorReg ≠ polReg) (hcv : cursorReg ≠ varReg) (hcd : cursorReg ≠ doneReg)
-    (hpv : polReg ≠ varReg) (hpd : polReg ≠ doneReg) (hvd : varReg ≠ doneReg)
-    (hrc : remainingReg ≠ cursorReg) (hrp : remainingReg ≠ polReg)
-    (hrv : remainingReg ≠ varReg) (hrd : remainingReg ≠ doneReg)
-    (hbc : bitReg ≠ cursorReg) (hbp : bitReg ≠ polReg)
-    (hbr : bitReg ≠ remainingReg)
-    (hvc : valReg ≠ cursorReg) (hvr : valReg ≠ remainingReg)
-    (hwc : wBaseReg ≠ cursorReg) (hwp : wBaseReg ≠ polReg) (hwv : wBaseReg ≠ varReg)
-    (hwd : wBaseReg ≠ doneReg) (hwr : wBaseReg ≠ remainingReg) (hwb : wBaseReg ≠ bitReg)
-    (hwl : wBaseReg ≠ valReg) (hwlen : wBaseReg ≠ lengthReg)
-    (hsc : satReg ≠ cursorReg) (hsp : satReg ≠ polReg) (hsv : satReg ≠ varReg)
-    (hsd : satReg ≠ doneReg) (hsr : satReg ≠ remainingReg) (hsb : satReg ≠ bitReg)
-    (hsl : satReg ≠ valReg) (hsw : satReg ≠ wBaseReg)
-    (hlc : lengthReg ≠ cursorReg) (hld : lengthReg ≠ doneReg)
-    (hbelowW : cursorReg < wBase ∧ polReg < wBase ∧ varReg < wBase ∧ doneReg < wBase ∧
-      remainingReg < wBase ∧ satReg < wBase ∧ bitReg < wBase ∧ valReg < wBase)
-    (hlenW : lengthReg < wBase)
-    (hbelow : cursorReg < addr ∧ polReg < addr ∧ varReg < addr ∧ doneReg < addr ∧
-      remainingReg < addr ∧ satReg < addr ∧ bitReg < addr ∧ valReg < addr ∧ wBaseReg < addr ∧
-      lengthReg < addr)
-    (hWA : wBase < addr)
-    (hwbase : σ wBaseReg = wBase)
-    (hbound : c.lits.length + 1 ≤ bound) (hvarbound : ∀ l ∈ c.lits, l.var + 1 ≤ bound)
-    (hc : σ cursorReg = addr)
-    (hbits : BitsFrom σ addr (encodeClause c ++ rest))
-    (w : List Bool) (hwbits : ∀ l ∈ c.lits, σ (wBase + l.var) = if w.getD l.var false then 1 else 0)
+      bound : ℕ) (σ : Store) (r : ℕ)
     (hr1 : r ≠ cursorReg) (hr2 : r ≠ polReg) (hr3 : r ≠ varReg) (hr4 : r ≠ doneReg)
     (hr5 : r ≠ remainingReg) (hr6 : r ≠ satReg) (hr7 : r ≠ bitReg) (hr8 : r ≠ valReg)
     (hr10 : r ≠ lengthReg) :
     (decodeClauseEvalWithLengthProgram cursorReg polReg varReg doneReg remainingReg satReg
       bitReg valReg wBaseReg lengthReg bound).eval σ r = σ r := by
-  unfold decodeClauseEvalWithLengthProgram
-  rw [eval_seq, eval_seq]
-  have hbitsList : BitsFrom σ addr (encodeList encodeLiteral c.lits ++ rest) := by
-    simpa [encodeClause] using hbits
-  obtain ⟨hcurP, hbitsP, hremP, hframeP⟩ := decodeClauseWithLengthPrefix_full_eval
-    cursorReg doneReg remainingReg lengthReg bound addr c.lits rest σ
-    hcd hlc hld hrc
-    ⟨hbelow.1, hbelow.2.2.2.1, hbelow.2.2.2.2.2.2.2.2.2, hbelow.2.2.2.2.1⟩
-    hc hbound hbitsList
-  set σp := (decodeClauseWithLengthPrefix cursorReg doneReg remainingReg lengthReg bound).eval σ
-    with hσp
-  have hpr : σp r = σ r := hframeP r hr1 hr4 hr5 hr10
-  set σs := (Program.assign satReg (.const 0)).eval σp with hσs
-  have hsr' : σs r = σp r := by
-    rw [hσs]; simp [eval_assign, Expr.eval, writeReg_diff _ satReg _ r hr6]
-  have hssat : σs satReg = 0 := by rw [hσs]; simp [eval_assign, Expr.eval, writeReg_same]
-  have hscur : σs cursorReg = σp cursorReg := by
-    rw [hσs]; simp [eval_assign, Expr.eval, writeReg_diff _ satReg _ cursorReg hsc.symm]
-  have hsrem : σs remainingReg = σp remainingReg := by
-    rw [hσs]; simp [eval_assign, Expr.eval, writeReg_diff _ satReg _ remainingReg hsr.symm]
-  have hswbase : σs wBaseReg = wBase := by
-    have hpwbase : σp wBaseReg = wBase := (hframeP wBaseReg hwc hwd hwr hwlen).trans hwbase
-    rw [hσs]; simp [eval_assign, Expr.eval, writeReg_diff _ satReg _ wBaseReg hsw.symm, hpwbase]
-  have hswbits : ∀ l ∈ c.lits, σs (wBase + l.var) = if w.getD l.var false then 1 else 0 := by
-    intro l hl
-    have hne : wBase + l.var ≠ satReg := by have := hbelowW.2.2.2.2.2.1; omega
-    have hpb : σp (wBase + l.var) = σ (wBase + l.var) := by
-      have hne1 : wBase + l.var ≠ cursorReg := by have := hbelowW.1; omega
-      have hne2 : wBase + l.var ≠ doneReg := by have := hbelowW.2.2.2.1; omega
-      have hne3 : wBase + l.var ≠ remainingReg := by have := hbelowW.2.2.2.2.1; omega
-      have hne4 : wBase + l.var ≠ lengthReg := by omega
-      exact hframeP (wBase + l.var) hne1 hne2 hne3 hne4
-    rw [hσs]; simp [eval_assign, Expr.eval, writeReg_diff _ satReg _ (wBase + l.var) hne, hpb]
-    exact hwbits l hl
-  have hbitsS : BitsFrom σs (addr + c.lits.length + 1) ((c.lits.map encodeLiteral).flatten ++ rest) := by
-    intro i hi
-    have hne : addr + c.lits.length + 1 + i ≠ satReg := by have := hbelow.2.2.2.2.2.1; omega
-    rw [hσs]; simp only [eval_assign, Expr.eval]
-    rw [writeReg_diff _ satReg _ (addr + c.lits.length + 1 + i) hne]
-    exact hbitsP i hi
-  have hbelowAddr' : cursorReg < addr + c.lits.length + 1 ∧ polReg < addr + c.lits.length + 1 ∧
-      varReg < addr + c.lits.length + 1 ∧ doneReg < addr + c.lits.length + 1 ∧
-      remainingReg < addr + c.lits.length + 1 ∧ satReg < addr + c.lits.length + 1 ∧
-      bitReg < addr + c.lits.length + 1 ∧ valReg < addr + c.lits.length + 1 ∧
-      wBaseReg < addr + c.lits.length + 1 := by omega
-  have hWA' : wBase < addr + c.lits.length + 1 := by omega
-  obtain ⟨hcurL, hremL, hsatL, hframeL⟩ := decode_clause_eval_loop_eval
-    cursorReg polReg varReg doneReg remainingReg satReg bitReg valReg wBaseReg bound
-    (addr + c.lits.length + 1) 0 wBase c.lits rest σs
-    hcp hcv hcd hpv hpd hvd hrc hrp hrv hrd hbc hbp hbr
-    hvc hvr hwc hwp hwv hwd hwr hwb hwl
-    hsc hsp hsv hsd hsr hsb hsl hsw hbelowW hbelowAddr' hWA'
-    (by rw [hsrem, hremP]) hssat (Or.inl rfl) hswbase hvarbound
-    (by rw [hscur, hcurP]) hbitsS w hswbits
-  have hfrL := hframeL r hr1 hr2 hr3 hr4 hr5 hr6 hr7 hr8
-  show (Program.forN (.reg remainingReg)
-    (decodeClauseEvalStep cursorReg polReg varReg doneReg remainingReg satReg bitReg valReg
-      wBaseReg bound)).eval σs r = σ r
-  rw [eval_forN, Expr.eval, hsrem, hremP, hfrL, hsr', hpr]
+  exact Program.eval_frame _ _ rfl σ r (by simp [hr1, hr2, hr3, hr4, hr5, hr6, hr7, hr8, hr10])
 
 end NPComplete.CookLevin
