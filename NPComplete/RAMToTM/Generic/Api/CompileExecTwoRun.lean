@@ -1018,6 +1018,97 @@ lemma compileScanList_exec_tworun (body : Program) (r sb : ℕ)
               rw [show 3 + kb + i = 3 + (kb + i) from by omega, run_add, run_add]]
           exact tdyn i (by omega)
 
+lemma lookup_pair_dyn_tworun (keyReg resReg sb k v : ℕ) (hkey : keyReg < sb + 3)
+    (r1 r2 : RAM) (hmem : r1.mem = r2.mem) (hkeyeq : r1.regs keyReg = r2.regs keyReg)
+    (segPair1 : SegmentAt r1.program r1.pc
+      [.loadImm (sb + 3) k, .setIfEq (sb + 4) keyReg (sb + 3), .branchIfNZ (sb + 4) (r1.pc + 4), .jump (r1.pc + 5), .loadImm resReg v])
+    (segPair2 : SegmentAt r2.program r2.pc
+      [.loadImm (sb + 3) k, .setIfEq (sb + 4) keyReg (sb + 3), .branchIfNZ (sb + 4) (r2.pc + 4), .jump (r2.pc + 5), .loadImm resReg v]) :
+    ∀ j < 4, DynOpAgree (run j r1) (run j r2) := by
+  have hc0_1 : r1.current = Instruction.loadImm (sb + 3) k := by
+    have := current_of_segment 0 segPair1 (by simp) r1 rfl rfl; simpa using this
+  have hc0_2 : r2.current = Instruction.loadImm (sb + 3) k := by
+    have := current_of_segment 0 segPair2 (by simp) r2 rfl rfl; simpa using this
+  obtain ⟨s0regs1, s0pc1, s0mem1, s0prog1, s0fr1⟩ := step_loadImm r1 (sb + 3) k hc0_1
+  obtain ⟨s0regs2, s0pc2, s0mem2, s0prog2, s0fr2⟩ := step_loadImm r2 (sb + 3) k hc0_2
+  have hc1_1 : (step r1).current = Instruction.setIfEq (sb + 4) keyReg (sb + 3) := by
+    have := current_of_segment 1 segPair1 (by simp) (step r1) s0pc1 s0prog1; simpa using this
+  have hc1_2 : (step r2).current = Instruction.setIfEq (sb + 4) keyReg (sb + 3) := by
+    have := current_of_segment 1 segPair2 (by simp) (step r2) s0pc2 s0prog2; simpa using this
+  obtain ⟨s1regs1, s1pc1, s1mem1, s1prog1, _⟩ := step_setIfEq (step r1) (sb + 4) keyReg (sb + 3) hc1_1
+  obtain ⟨s1regs2, s1pc2, s1mem2, s1prog2, _⟩ := step_setIfEq (step r2) (sb + 4) keyReg (sb + 3) hc1_2
+  have hflag1 : (step (step r1)).regs (sb + 4) = (if r1.regs keyReg = k then 1 else 0) := by
+    rw [s1regs1, s0fr1 keyReg (by omega), s0regs1]
+  have hflag2 : (step (step r2)).regs (sb + 4) = (if r2.regs keyReg = k then 1 else 0) := by
+    rw [s1regs2, s0fr2 keyReg (by omega), s0regs2]
+  have hp2pc1 : (step (step r1)).pc = r1.pc + 2 := by rw [s1pc1, s0pc1]
+  have hp2pc2 : (step (step r2)).pc = r2.pc + 2 := by rw [s1pc2, s0pc2]
+  have hp2prog1 : (step (step r1)).program = r1.program := by rw [s1prog1, s0prog1]
+  have hp2prog2 : (step (step r2)).program = r2.program := by rw [s1prog2, s0prog2]
+  have hc2_1 : (step (step r1)).current = Instruction.branchIfNZ (sb + 4) (r1.pc + 4) := by
+    have := current_of_segment 2 segPair1 (by simp) (step (step r1)) hp2pc1 hp2prog1; simpa using this
+  have hc2_2 : (step (step r2)).current = Instruction.branchIfNZ (sb + 4) (r2.pc + 4) := by
+    have := current_of_segment 2 segPair2 (by simp) (step (step r2)) hp2pc2 hp2prog2; simpa using this
+  obtain ⟨brPc1, brMem1, _, brProg1⟩ := step_branchIfNZ (step (step r1)) (sb + 4) (r1.pc + 4) hc2_1
+  obtain ⟨brPc2, brMem2, _, brProg2⟩ := step_branchIfNZ (step (step r2)) (sb + 4) (r2.pc + 4) hc2_2
+  have s3mem1 : (step (step (step r1))).mem = r1.mem := by rw [brMem1, s1mem1, s0mem1]
+  have s3mem2 : (step (step (step r2))).mem = r2.mem := by rw [brMem2, s1mem2, s0mem2]
+  have s3prog1 : (step (step (step r1))).program = r1.program := by rw [brProg1, s1prog1, s0prog1]
+  have s3prog2 : (step (step (step r2))).program = r2.program := by rw [brProg2, s1prog2, s0prog2]
+  intro j hj
+  interval_cases j
+  · simp only [run_zero]; exact ⟨hmem, by simp only [hc0_1]; exact hc0_2⟩
+  · rw [show run 1 r1 = step r1 from rfl, show run 1 r2 = step r2 from rfl]
+    refine ⟨by rw [s0mem1, s0mem2, hmem], ?_⟩
+    simp only [hc1_1]
+    exact ⟨hc1_2, by rw [s0fr1 keyReg (by omega), s0fr2 keyReg (by omega)]; exact hkeyeq,
+      by rw [s0regs1, s0regs2]⟩
+  · rw [show run 2 r1 = step (step r1) from rfl, show run 2 r2 = step (step r2) from rfl]
+    refine ⟨by rw [s1mem1, s1mem2, s0mem1, s0mem2, hmem], ?_⟩
+    simp only [hc2_1]
+    exact ⟨⟨r2.pc + 4, hc2_2⟩, by rw [hflag1, hflag2, hkeyeq]⟩
+  · rw [show run 3 r1 = step (step (step r1)) from rfl, show run 3 r2 = step (step (step r2)) from rfl]
+    refine ⟨by rw [s3mem1, s3mem2, hmem], ?_⟩
+    by_cases hk : r1.regs keyReg = k
+    · have hk2 : r2.regs keyReg = k := hkeyeq.symm.trans hk
+      have hp1 : (step (step (step r1))).pc = r1.pc + 4 := by rw [brPc1, hflag1]; simp [hk]
+      have hp2 : (step (step (step r2))).pc = r2.pc + 4 := by rw [brPc2, hflag2]; simp [hk2]
+      have hc1 : (step (step (step r1))).current = Instruction.loadImm resReg v := by
+        have := current_of_segment 4 segPair1 (by simp) (step (step (step r1))) hp1 s3prog1; simpa using this
+      have hc2 : (step (step (step r2))).current = Instruction.loadImm resReg v := by
+        have := current_of_segment 4 segPair2 (by simp) (step (step (step r2))) hp2 s3prog2; simpa using this
+      simp only [hc1]; exact hc2
+    · have hk2 : r2.regs keyReg ≠ k := fun h => hk (hkeyeq.trans h)
+      have hp1 : (step (step (step r1))).pc = r1.pc + 2 + 1 := by rw [brPc1, hflag1, hp2pc1]; simp [hk]
+      have hp2 : (step (step (step r2))).pc = r2.pc + 2 + 1 := by rw [brPc2, hflag2, hp2pc2]; simp [hk2]
+      have hc1 : (step (step (step r1))).current = Instruction.jump (r1.pc + 5) := by
+        have := current_of_segment 3 segPair1 (by simp) (step (step (step r1))) hp1 s3prog1; simpa using this
+      have hc2 : (step (step (step r2))).current = Instruction.jump (r2.pc + 5) := by
+        have := current_of_segment 3 segPair2 (by simp) (step (step (step r2))) hp2 s3prog2; simpa using this
+      simp only [hc1]; exact ⟨r2.pc + 5, hc2⟩
+
+lemma lookup_pair_exec_tworun (keyReg resReg sb k v : ℕ) (hkey : keyReg < sb + 3)
+    (hres : resReg < sb + 3) (r1 r2 : RAM) (hmem : r1.mem = r2.mem)
+    (hkeyeq : r1.regs keyReg = r2.regs keyReg)
+    (segPair1 : SegmentAt r1.program r1.pc
+      [.loadImm (sb + 3) k, .setIfEq (sb + 4) keyReg (sb + 3), .branchIfNZ (sb + 4) (r1.pc + 4), .jump (r1.pc + 5), .loadImm resReg v])
+    (segPair2 : SegmentAt r2.program r2.pc
+      [.loadImm (sb + 3) k, .setIfEq (sb + 4) keyReg (sb + 3), .branchIfNZ (sb + 4) (r2.pc + 4), .jump (r2.pc + 5), .loadImm resReg v]) :
+    (run 4 r1).pc = r1.pc + 5 ∧ (run 4 r2).pc = r2.pc + 5 ∧
+    (run 4 r1).mem = r1.mem ∧ (run 4 r2).mem = r2.mem ∧
+    (run 4 r1).regs resReg = (if r1.regs keyReg = k then v else r1.regs resReg) ∧
+    (run 4 r2).regs resReg = (if r2.regs keyReg = k then v else r2.regs resReg) ∧
+    (∀ y, y < sb + 3 → y ≠ resReg → (run 4 r1).regs y = r1.regs y) ∧
+    (∀ y, y < sb + 3 → y ≠ resReg → (run 4 r2).regs y = r2.regs y) ∧
+    (run 4 r1).program = r1.program ∧ (run 4 r2).program = r2.program ∧
+    ∀ j < 4, DynOpAgree (run j r1) (run j r2) := by
+  obtain ⟨pc1, mem1, res1, fr1, prog1⟩ :=
+    compileLookupIters_exec_pair keyReg resReg sb k v hkey hres r1 segPair1
+  obtain ⟨pc2, mem2, res2, fr2, prog2⟩ :=
+    compileLookupIters_exec_pair keyReg resReg sb k v hkey hres r2 segPair2
+  exact ⟨pc1, pc2, mem1, mem2, res1, res2, fr1, fr2, prog1, prog2,
+    lookup_pair_dyn_tworun keyReg resReg sb k v hkey r1 r2 hmem hkeyeq segPair1 segPair2⟩
+
 /-- A two-run companion to `compileLookupIters_exec`. Each pair's compiled
     block reads `keyReg` (never writes it) and branches on `regs keyReg = k`; since `keyReg` here
     always holds `.mem kReg` from the caller's shared-`.mem` prologue, the two runs' `regs keyReg`
@@ -1025,7 +1116,7 @@ lemma compileScanList_exec_tworun (body : Program) (r sb : ℕ)
     `keyReg`) and hence decide the branch identically — even though the branch/jump *targets*
     themselves are the pc-dependent literals `r1.pc+4`/`r2.pc+4` etc. that `DynOpAgree`'s
     existential leaves unconstrained. A single `by_cases` on that shared decision (bundled into
-    `hp5`) drives both runs' four-step trace at once. -/
+    `lookup_pair_dyn_tworun`) drives both runs' four-step trace at once. -/
 lemma compileLookupIters_exec_tworun (keyReg resReg sb : ℕ)
     (hkey : keyReg < sb + 3) (hres : resReg < sb + 3) (hkr : keyReg ≠ resReg) :
     ∀ (ps : List (ℕ × ℕ)) (r1 r2 : RAM), r1.mem = r2.mem →
@@ -1058,149 +1149,8 @@ lemma compileLookupIters_exec_tworun (keyReg resReg sb : ℕ)
           [Instruction.loadImm (sb + 3) k, Instruction.setIfEq (sb + 4) keyReg (sb + 3),
            Instruction.branchIfNZ (sb + 4) (r2.pc + 4), Instruction.jump (r2.pc + 5),
            Instruction.loadImm resReg v] := hseg2.append_left
-      have hc0_1 : r1.current = Instruction.loadImm (sb + 3) k := by
-        have := current_of_segment 0 segPair1 (by simp) r1 rfl rfl; simpa using this
-      have hc0_2 : r2.current = Instruction.loadImm (sb + 3) k := by
-        have := current_of_segment 0 segPair2 (by simp) r2 rfl rfl; simpa using this
-      obtain ⟨s0regs1, s0pc1, s0mem1, s0prog1, s0fr1⟩ := step_loadImm r1 (sb + 3) k hc0_1
-      obtain ⟨s0regs2, s0pc2, s0mem2, s0prog2, s0fr2⟩ := step_loadImm r2 (sb + 3) k hc0_2
-      have hc1_1 : (step r1).current = Instruction.setIfEq (sb + 4) keyReg (sb + 3) := by
-        have := current_of_segment 1 segPair1 (by simp) (step r1) s0pc1 s0prog1; simpa using this
-      have hc1_2 : (step r2).current = Instruction.setIfEq (sb + 4) keyReg (sb + 3) := by
-        have := current_of_segment 1 segPair2 (by simp) (step r2) s0pc2 s0prog2; simpa using this
-      obtain ⟨s1regs1, s1pc1, s1mem1, s1prog1, s1fr1⟩ :=
-        step_setIfEq (step r1) (sb + 4) keyReg (sb + 3) hc1_1
-      obtain ⟨s1regs2, s1pc2, s1mem2, s1prog2, s1fr2⟩ :=
-        step_setIfEq (step r2) (sb + 4) keyReg (sb + 3) hc1_2
-      have hflag1 : (step (step r1)).regs (sb + 4) = (if r1.regs keyReg = k then 1 else 0) := by
-        rw [s1regs1, s0fr1 keyReg (by omega), s0regs1]
-      have hflag2 : (step (step r2)).regs (sb + 4) = (if r2.regs keyReg = k then 1 else 0) := by
-        rw [s1regs2, s0fr2 keyReg (by omega), s0regs2]
-      have hp2pc1 : (step (step r1)).pc = r1.pc + 2 := by rw [s1pc1, s0pc1]
-      have hp2pc2 : (step (step r2)).pc = r2.pc + 2 := by rw [s1pc2, s0pc2]
-      have hp2prog1 : (step (step r1)).program = r1.program := by rw [s1prog1, s0prog1]
-      have hp2prog2 : (step (step r2)).program = r2.program := by rw [s1prog2, s0prog2]
-      have hc2_1 : (step (step r1)).current = Instruction.branchIfNZ (sb + 4) (r1.pc + 4) := by
-        have := current_of_segment 2 segPair1 (by simp) (step (step r1)) hp2pc1 hp2prog1
-        simpa using this
-      have hc2_2 : (step (step r2)).current = Instruction.branchIfNZ (sb + 4) (r2.pc + 4) := by
-        have := current_of_segment 2 segPair2 (by simp) (step (step r2)) hp2pc2 hp2prog2
-        simpa using this
-      obtain ⟨brPc1, brMem1, brRegs1, brProg1⟩ :=
-        step_branchIfNZ (step (step r1)) (sb + 4) (r1.pc + 4) hc2_1
-      obtain ⟨brPc2, brMem2, brRegs2, brProg2⟩ :=
-        step_branchIfNZ (step (step r2)) (sb + 4) (r2.pc + 4) hc2_2
-      have s3mem1 : (step (step (step r1))).mem = r1.mem := by rw [brMem1, s1mem1, s0mem1]
-      have s3mem2 : (step (step (step r2))).mem = r2.mem := by rw [brMem2, s1mem2, s0mem2]
-      have s3prog1 : (step (step (step r1))).program = r1.program := by
-        rw [brProg1, s1prog1, s0prog1]
-      have s3prog2 : (step (step (step r2))).program = r2.program := by
-        rw [brProg2, s1prog2, s0prog2]
-      have s3res1 : (step (step (step r1))).regs resReg = r1.regs resReg := by
-        rw [brRegs1, s1fr1 resReg (by omega), s0fr1 resReg (by omega)]
-      have s3res2 : (step (step (step r2))).regs resReg = r2.regs resReg := by
-        rw [brRegs2, s1fr2 resReg (by omega), s0fr2 resReg (by omega)]
-      have s3fr1 : ∀ y, y < sb + 3 → y ≠ resReg → (step (step (step r1))).regs y = r1.regs y := by
-        intro y hy hyr; rw [brRegs1, s1fr1 y (by omega), s0fr1 y (by omega)]
-      have s3fr2 : ∀ y, y < sb + 3 → y ≠ resReg → (step (step (step r2))).regs y = r2.regs y := by
-        intro y hy hyr; rw [brRegs2, s1fr2 y (by omega), s0fr2 y (by omega)]
-      have hp5 : (run 4 r1).pc = r1.pc + 5 ∧ (run 4 r2).pc = r2.pc + 5 ∧
-          (run 4 r1).mem = r1.mem ∧ (run 4 r2).mem = r2.mem ∧
-          (run 4 r1).regs resReg = (if r1.regs keyReg = k then v else r1.regs resReg) ∧
-          (run 4 r2).regs resReg = (if r2.regs keyReg = k then v else r2.regs resReg) ∧
-          (∀ y, y < sb + 3 → y ≠ resReg → (run 4 r1).regs y = r1.regs y) ∧
-          (∀ y, y < sb + 3 → y ≠ resReg → (run 4 r2).regs y = r2.regs y) ∧
-          (run 4 r1).program = r1.program ∧ (run 4 r2).program = r2.program ∧
-          ∀ j < 4, DynOpAgree (run j r1) (run j r2) := by
-        have hrun4_1 : run 4 r1 = step (step (step (step r1))) := rfl
-        have hrun4_2 : run 4 r2 = step (step (step (step r2))) := rfl
-        by_cases hkk : r1.regs keyReg = k
-        · have hkk2 : r2.regs keyReg = k := hkeyeq.symm.trans hkk
-          have hflag1' : (step (step r1)).regs (sb + 4) = 1 := by rw [hflag1, ite_eq_left hkk]
-          have hflag2' : (step (step r2)).regs (sb + 4) = 1 := by rw [hflag2, ite_eq_left hkk2]
-          have hs3pc1 : (step (step (step r1))).pc = r1.pc + 4 := by rw [brPc1, hflag1']; simp
-          have hs3pc2 : (step (step (step r2))).pc = r2.pc + 4 := by rw [brPc2, hflag2']; simp
-          have hc4_1 : (step (step (step r1))).current = Instruction.loadImm resReg v := by
-            have := current_of_segment 4 segPair1 (by simp) (step (step (step r1))) hs3pc1 s3prog1
-            simpa using this
-          have hc4_2 : (step (step (step r2))).current = Instruction.loadImm resReg v := by
-            have := current_of_segment 4 segPair2 (by simp) (step (step (step r2))) hs3pc2 s3prog2
-            simpa using this
-          obtain ⟨w4regs1, w4pc1, w4mem1, w4prog1, w4fr1⟩ :=
-            step_loadImm (step (step (step r1))) resReg v hc4_1
-          obtain ⟨w4regs2, w4pc2, w4mem2, w4prog2, w4fr2⟩ :=
-            step_loadImm (step (step (step r2))) resReg v hc4_2
-          refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-          · rw [hrun4_1, w4pc1, hs3pc1]
-          · rw [hrun4_2, w4pc2, hs3pc2]
-          · rw [hrun4_1, w4mem1, s3mem1]
-          · rw [hrun4_2, w4mem2, s3mem2]
-          · rw [hrun4_1, w4regs1, ite_eq_left hkk]
-          · rw [hrun4_2, w4regs2, ite_eq_left hkk2]
-          · intro y hy hyr; rw [hrun4_1, w4fr1 y hyr, s3fr1 y hy hyr]
-          · intro y hy hyr; rw [hrun4_2, w4fr2 y hyr, s3fr2 y hy hyr]
-          · rw [hrun4_1, w4prog1, s3prog1]
-          · rw [hrun4_2, w4prog2, s3prog2]
-          · intro j hj
-            interval_cases j
-            · simp only [run_zero]
-              refine ⟨hmem, ?_⟩; simp only [hc0_1]; exact hc0_2
-            · rw [show run 1 r1 = step r1 from rfl, show run 1 r2 = step r2 from rfl]
-              refine ⟨by rw [s0mem1, s0mem2, hmem], ?_⟩
-              simp only [hc1_1]
-              exact ⟨hc1_2, by rw [s0fr1 keyReg (by omega), s0fr2 keyReg (by omega)]; exact hkeyeq,
-                by rw [s0regs1, s0regs2]⟩
-            · rw [show run 2 r1 = step (step r1) from rfl, show run 2 r2 = step (step r2) from rfl]
-              refine ⟨by rw [s1mem1, s1mem2, s0mem1, s0mem2, hmem], ?_⟩
-              simp only [hc2_1]
-              exact ⟨⟨r2.pc + 4, hc2_2⟩, by rw [hflag1, hflag2, hkeyeq]⟩
-            · rw [show run 3 r1 = step (step (step r1)) from rfl,
-                show run 3 r2 = step (step (step r2)) from rfl]
-              refine ⟨by rw [s3mem1, s3mem2, hmem], ?_⟩
-              simp only [hc4_1]; exact hc4_2
-        · have hkk2 : r2.regs keyReg ≠ k := fun h => hkk (hkeyeq.trans h)
-          have hflag1' : (step (step r1)).regs (sb + 4) = 0 := by rw [hflag1, ite_eq_right hkk]
-          have hflag2' : (step (step r2)).regs (sb + 4) = 0 := by rw [hflag2, ite_eq_right hkk2]
-          have hs3pc1 : (step (step (step r1))).pc = r1.pc + 2 + 1 := by
-            rw [brPc1, hflag1', hp2pc1]; simp
-          have hs3pc2 : (step (step (step r2))).pc = r2.pc + 2 + 1 := by
-            rw [brPc2, hflag2', hp2pc2]; simp
-          have hc3_1 : (step (step (step r1))).current = Instruction.jump (r1.pc + 5) := by
-            have := current_of_segment 3 segPair1 (by simp) (step (step (step r1))) hs3pc1 s3prog1
-            simpa using this
-          have hc3_2 : (step (step (step r2))).current = Instruction.jump (r2.pc + 5) := by
-            have := current_of_segment 3 segPair2 (by simp) (step (step (step r2))) hs3pc2 s3prog2
-            simpa using this
-          obtain ⟨j3pc1, j3mem1, j3regs1, j3prog1⟩ := step_jump (step (step (step r1))) _ hc3_1
-          obtain ⟨j3pc2, j3mem2, j3regs2, j3prog2⟩ := step_jump (step (step (step r2))) _ hc3_2
-          refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-          · rw [hrun4_1, j3pc1]
-          · rw [hrun4_2, j3pc2]
-          · rw [hrun4_1, j3mem1, s3mem1]
-          · rw [hrun4_2, j3mem2, s3mem2]
-          · rw [hrun4_1, j3regs1, s3res1, ite_eq_right hkk]
-          · rw [hrun4_2, j3regs2, s3res2, ite_eq_right hkk2]
-          · intro y hy hyr; rw [hrun4_1, j3regs1, s3fr1 y hy hyr]
-          · intro y hy hyr; rw [hrun4_2, j3regs2, s3fr2 y hy hyr]
-          · rw [hrun4_1, j3prog1, s3prog1]
-          · rw [hrun4_2, j3prog2, s3prog2]
-          · intro j hj
-            interval_cases j
-            · simp only [run_zero]
-              refine ⟨hmem, ?_⟩; simp only [hc0_1]; exact hc0_2
-            · rw [show run 1 r1 = step r1 from rfl, show run 1 r2 = step r2 from rfl]
-              refine ⟨by rw [s0mem1, s0mem2, hmem], ?_⟩
-              simp only [hc1_1]
-              exact ⟨hc1_2, by rw [s0fr1 keyReg (by omega), s0fr2 keyReg (by omega)]; exact hkeyeq,
-                by rw [s0regs1, s0regs2]⟩
-            · rw [show run 2 r1 = step (step r1) from rfl, show run 2 r2 = step (step r2) from rfl]
-              refine ⟨by rw [s1mem1, s1mem2, s0mem1, s0mem2, hmem], ?_⟩
-              simp only [hc2_1]
-              exact ⟨⟨r2.pc + 4, hc2_2⟩, by rw [hflag1, hflag2, hkeyeq]⟩
-            · rw [show run 3 r1 = step (step (step r1)) from rfl,
-                show run 3 r2 = step (step (step r2)) from rfl]
-              refine ⟨by rw [s3mem1, s3mem2, hmem], ?_⟩
-              simp only [hc3_1]; exact ⟨r2.pc + 5, hc3_2⟩
+      have hp5 := lookup_pair_exec_tworun keyReg resReg sb k v hkey hres r1 r2
+        hmem hkeyeq segPair1 segPair2
       obtain ⟨hp5pc1, hp5pc2, hp5mem1, hp5mem2, hp5res1, hp5res2, hp5fr1, hp5fr2, hp5prog1,
           hp5prog2, hp5dyn⟩ := hp5
       have segRest1 : SegmentAt (run 4 r1).program (run 4 r1).pc
