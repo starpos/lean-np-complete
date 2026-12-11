@@ -1515,7 +1515,7 @@ lemma compile_exec : ∀ (p : Program) (sb : ℕ) (rr : RAM),
 
 `compile_exec` bounds the *step count*.  The RAM's `cost` field additionally
 accumulates each executed instruction's bit-cost, so a runtime-cost bound needs a
-per-step bit-cost bound.  `cost_step_eq`/`cost_run_le` turn a uniform per-step
+per-step bit-cost bound.  `cost_step_eq_add`/`cost_run_le` turn a uniform per-step
 bit-cost bound `D` into a total-cost bound `k * D` — the arithmetic core.
 
 A *derived* bound on `D` (from an initial store bound `B₀` alone) does not hold for
@@ -1526,11 +1526,6 @@ count, while `Program.cost` (a plain operation count) stays linear. So
 per-step operand bound `W` as a *hypothesis* on the run rather than deriving it —
 `W` must come from a source-level value invariant proved separately for each
 concrete validator instantiation. -/
-
-/-- One `step` adds exactly the current instruction's bit-cost to `cost`. -/
-lemma cost_step_eq (r : RAM) :
-    (step r).cost = r.cost + instructionCost r.regs r.mem r.current := by
-  cases hcur : r.current <;> simp [step, hcur, instructionCost]
 
 /-- If every one of the first `k` steps has bit-cost at most `D`, the accumulated
     cost grows by at most `k * D`. -/
@@ -1549,7 +1544,7 @@ lemma cost_run_le (D : ℕ) : ∀ (k : ℕ) (r : RAM),
           (run j (step r)).mem (run j (step r)).current ≤ D := by
         intro j hj
         have := hstep (j + 1) (by omega); rwa [run_succ] at this
-      have hcost : (step r).cost ≤ r.cost + D := by rw [cost_step_eq]; omega
+      have hcost : (step r).cost ≤ r.cost + D := by rw [cost_step_eq_add]; omega
       calc (run (k + 1) r).cost = (run k (step r)).cost := by rw [run_succ]
         _ ≤ (step r).cost + k * D := ih (step r) hstep'
         _ ≤ r.cost + D + k * D := by omega

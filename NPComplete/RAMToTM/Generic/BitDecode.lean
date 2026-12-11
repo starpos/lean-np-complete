@@ -328,19 +328,12 @@ lemma bitsFrom_writeReg {σ : Store} {addr : ℕ} {bits : Bits} (hb : BitsFrom �
   rw [writeReg_diff σ r v (addr + i) (by omega)]
   exact hb i hi
 
-/-- If `body` leaves cell `r` unchanged from any starting store, looping it any number of times
-    also leaves that cell unchanged. -/
-lemma loopEval_frame_of_step_frame (body : Program) (r : ℕ)
-    (hstep : ∀ σ, body.eval σ r = σ r) (k : ℕ) (σ : Store) :
-    loopEval body k σ r = σ r :=
-  NPComplete.BoundedWhile.loopEval_frame body r hstep k σ
-
 lemma decodeUnaryProg_frame (cursorReg countReg doneReg bound r : ℕ) (σ : Store)
     (h1 : r ≠ cursorReg) (h2 : r ≠ countReg) (h3 : r ≠ doneReg) :
     (decodeUnaryProg cursorReg countReg doneReg bound).eval σ r = σ r := by
   unfold decodeUnaryProg
   rw [eval_forN, Expr.eval]
-  exact loopEval_frame_of_step_frame (decodeUnaryStep cursorReg countReg doneReg) r
+  exact NPComplete.BoundedWhile.loopEval_frame (decodeUnaryStep cursorReg countReg doneReg) r
     (fun σ' => decodeUnaryStep_frame cursorReg countReg doneReg r σ' h1 h2 h3) bound σ
 
 /-! ## Runtime-bound unary scanner -/
@@ -400,7 +393,7 @@ lemma loopEval_decodeUnaryStep_scan (c k d : ℕ) (hck : c ≠ k) (hcd : c ≠ d
       change τ k = _ at h2
       change τ d = _ at h3
       have hmem : τ (σ c + n) = σ (σ c + n) := by
-        exact loopEval_frame_of_step_frame _ _ (fun s => decodeUnaryStep_frame c k d _ s
+        exact NPComplete.BoundedWhile.loopEval_frame _ _ (fun s => decodeUnaryStep_frame c k d _ s
           (by omega) (by omega) (by omega)) n σ
       by_cases hb : σ (σ c + n) = 0
       · have hread : τ (τ c) = 0 := by rw [h1, hmem, hb]
@@ -462,7 +455,7 @@ lemma loopEval_decodeUnaryStep_scan (c k d : ℕ) (hck : c ≠ k) (hcd : c ≠ d
     (decodeUnaryProgAt cursorReg countReg doneReg boundE).eval σ r = σ r := by
   unfold decodeUnaryProgAt
   simp only [eval_forN]
-  exact loopEval_frame_of_step_frame (decodeUnaryStep cursorReg countReg doneReg) r
+  exact NPComplete.BoundedWhile.loopEval_frame (decodeUnaryStep cursorReg countReg doneReg) r
     (fun τ => decodeUnaryStep_frame cursorReg countReg doneReg r τ h1 h2 h3)
     (boundE.eval σ) σ
 

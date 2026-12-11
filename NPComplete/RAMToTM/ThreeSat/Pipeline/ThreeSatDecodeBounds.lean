@@ -158,7 +158,7 @@ lemma decodeThreeCNFHeaderProgAt_first_pass
   have hτ30 : (loopEval (decodeUnaryStep cursorReg numVarsReg doneReg) N τ2) 0 = N := by
     calc
       (loopEval (decodeUnaryStep cursorReg numVarsReg doneReg) N τ2) 0 = τ2 0 :=
-        loopEval_frame_of_step_frame (decodeUnaryStep cursorReg numVarsReg doneReg) 0
+        NPComplete.BoundedWhile.loopEval_frame (decodeUnaryStep cursorReg numVarsReg doneReg) 0
           (fun τ' => decodeUnaryStep_frame cursorReg numVarsReg doneReg 0 τ'
             hzero.1 hzero.2.1 hzero.2.2) N τ2
       _ = N := hτ20
