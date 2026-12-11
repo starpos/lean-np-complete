@@ -979,45 +979,22 @@ lemma boundedPrefixInitClauses_of_at_window_sat
     have hp : T + pref.length + i < W := by omega
     have hpNext : T + pref.length + i + 1 < W := by omega
     obtain ⟨a, ha, hEq, hcase⟩ := hfree i hi'
+    apply satisfied_implyPos
+    intro hblank
     by_cases hik : i < k
-    · have hne : a ≠ blank := by
-        rcases hcase with ⟨_, hne⟩ | hblank
-        · exact hne
-        · omega
-      have hcell := hstdCell (T + pref.length + i) hp
-      have hcell' : τ (cellVar 0 (T + pref.length + i)
-          (letterIdx a)) = true := by
-        simpa [hEq] using hcell
-      have hfalse := cell_value_false_of_uniqueness huniq hp hcell' hne
-      refine ⟨Literal.neg
-        (cellVar 0 (T + pref.length + i) (letterIdx blank)), by
-          simp [implyPos], ?_⟩
-      simp [Literal.eval, hfalse]
-    · have hblank : a = blank := by
-        rcases hcase with htrue | ⟨hge, hblank⟩
-        · omega
-        · exact hblank
+    · have hne : a ≠ blank := (hcase.resolve_right (by omega)).2
+      have hcell : τ (cellVar 0 (T + pref.length + i) (letterIdx a)) = true := by
+        simpa [hEq] using hstdCell (T + pref.length + i) hp
+      have hfalse := cell_value_false_of_uniqueness huniq hp hcell hne
+      simp [hblank] at hfalse
+    · have hnext := hstdCell (T + pref.length + i + 1) hpNext
       by_cases hinext : i + 1 < freeLen
-      · obtain ⟨a', ha', hEq', hcase'⟩ := hfree (i + 1) hinext
-        have hblank' : a' = blank := by
-          rcases hcase' with htrue | ⟨hge, hblank'⟩
-          · omega
-          · exact hblank'
-        refine ⟨Literal.pos
-          (cellVar 0 (T + pref.length + i + 1) (letterIdx blank)), by
-            simp [implyPos], ?_⟩
-        have hnext := hstdCell (T + pref.length + i + 1) hpNext
-        have hEq'' : initSymbol input
-            (idxToPos T (T + pref.length + i + 1)) = a' := by
-          simpa only [Nat.add_assoc] using hEq'
-        rw [hEq'', hblank'] at hnext
-        simpa [Literal.eval] using hnext
-      · refine ⟨Literal.pos
-          (cellVar 0 (T + pref.length + i + 1) (letterIdx blank)), by
-            simp [implyPos], ?_⟩
-        have hnext := hstdCell (T + pref.length + i + 1) hpNext
-        rw [htail (T + pref.length + i + 1) (by omega)] at hnext
-        simpa [Literal.eval] using hnext
+      · obtain ⟨a', _, hEq', hcase'⟩ := hfree (i + 1) hinext
+        have hblank' : a' = blank := (hcase'.resolve_left (by omega)).2
+        have hEq'' : initSymbol input (idxToPos T (T + pref.length + i + 1)) = blank := by
+          simpa only [Nat.add_assoc, hblank'] using hEq'
+        simpa [hEq''] using hnext
+      · simpa [htail (T + pref.length + i + 1) (by omega)] using hnext
 
 /-- `machineOutputs_of_prefixInitClauses_sat` generalized past the tight window: any
 `W ≥ windowSize ...` still lets a satisfying assignment of the custom
