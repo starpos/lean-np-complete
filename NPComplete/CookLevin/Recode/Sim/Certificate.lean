@@ -22,6 +22,28 @@ open scoped Polynomial
 open NPComplete.CookLevin.TM2to1
   (StepsTo stepsTo_zero stepsTo_succ stepsTo_cons stepsTo_trans)
 
+lemma sim_initList_eq_TM2_init (tm : FinTM2) (xs : List (tm.Γ tm.k₀)) :
+    letI : Inhabited tm.Λ := ⟨tm.main⟩
+    letI : Inhabited tm.σ := ⟨tm.initialState⟩
+    initList tm xs = TM2.init tm.k₀ xs := by
+  simp only [initList, TM2.init]
+  congr 1
+  funext k
+  by_cases hk : k = tm.k₀
+  · subst k
+    simp [Function.update]
+  · simp [hk, Function.update]
+
+lemma sim_packList_length (tm : FinTM2) (k : tm.K) (ys : List (tm.Γ k))
+    (hx : ∀ x ∈ ys, x ∈ TM2to1.usedSymbols tm k) :
+    (TM2to1.packList tm k ys hx).length = ys.length := by
+  induction ys with
+  | nil => rfl
+  | cons x ys ih =>
+      have htail := ih (fun y hy => hx y (List.mem_cons_of_mem x hy))
+      simp only [TM2to1.packList, List.length_cons]
+      exact congrArg (· + 1) htail
+
 lemma sim_drop_reaches_of_evals {α : Type} {f : α → Option α} {a b : α} {t : ℕ}
     (h : (flip bind f)^[t] (some a) = some b) :
     StateTransition.Reaches f a b := by
@@ -103,27 +125,8 @@ lemma sim_source_eval_mem {α β : Type} {ea : α → List Bool}
     rfl
   have hinit : TM2to1.TrCfg (initList tmP lP)
       (TM1.init (TM2to1.trInit tmP.k₀ lP)) := by
-    let init₂ := @TM2.init tmP.K tmP.Γ tmP.Λ tmP.σ
-      (inferInstance : Inhabited tmP.Λ)
-      (inferInstance : DecidableEq tmP.K)
-      (inferInstance : Inhabited tmP.σ) tmP.k₀ lP
-    have hinit₂ : TM2to1.TrCfg init₂
-        (TM1.init (TM2to1.trInit tmP.k₀ lP)) := by
-      dsimp [init₂]
-      exact (@TM2to1.trCfg_init tmP.K tmP.Γ tmP.Λ tmP.σ
-        (inferInstance : DecidableEq tmP.K)
-        (inferInstance : Inhabited tmP.Λ)
-        (inferInstance : Inhabited tmP.σ) tmP.k₀ lP)
-    have heq : initList tmP lP = init₂ := by
-      simp only [init₂, initList, TM2.init]
-      congr 1
-      funext k
-      by_cases hk : k = tmP.k₀
-      · subst k
-        simp [Function.update]
-      · simp [hk, Function.update]
-    rw [heq]
-    exact hinit₂
+    rw [sim_initList_eq_TM2_init]
+    exact TM2to1.trCfg_init tmP.k₀ lP
   have htr : StateTransition.Respects (TM2.step tmP.m)
       (TM1.step (TM2to1.tr tmP.m)) TM2to1.TrCfg :=
     TM2to1.tr_respects tmP.m

@@ -129,22 +129,9 @@ lemma sim_run_input_normalization
       (TM2to1.trInit tmP.k₀ lP).length := by
     exact length_le_trInit_length tmP.k₀ lP
   have hpackLen : lP.length = xs.length := by
-    have hp : ∀ (ys : List (tm.Γ tm.k₀))
-        (hx : ∀ x ∈ ys, x ∈ TM2to1.usedSymbols tm tm.k₀),
-        (TM2to1.packList tm tm.k₀ ys hx).length = ys.length := by
-      intro ys
-      induction ys with
-      | nil => intro; rfl
-      | cons x ys ih =>
-          intro hx
-          have htail := ih (fun y hy => hx y (List.mem_cons_of_mem x hy))
-          simp only [TM2to1.packList, List.length_cons]
-          exact congrArg (· + 1) htail
-    change (TM2to1.packList tm tm.k₀
-      (List.map inp.invFun xs) _).length = xs.length
-    have hp' := hp (List.map inp.invFun xs)
+    change (TM2to1.packList tm tm.k₀ (List.map inp.invFun xs) _).length = xs.length
+    simpa using sim_packList_length tm tm.k₀ (List.map inp.invFun xs)
       (TM2to1.mem_usedSymbols_of_list_k₀ tm _)
-    simpa [List.length_map] using hp'
   have hinputLen : xs.length ≤ l.length := by
     have hmul : (TM2to1.trInit tmP.k₀ lP).length ≤
         (TM2to1.trInit tmP.k₀ lP).length * e.n := by
@@ -158,14 +145,8 @@ lemma sim_run_input_normalization
       _ ≤ (TM2to1.trInit tmP.k₀ lP).length := htrInitLen
       _ ≤ (TM2to1.trInit tmP.k₀ lP).length * e.n := hmul
       _ = l.length := hlenL.symm
-  have hinit₂ : initList tmP lP = TM2.init tmP.k₀ lP := by
-    simp only [initList, TM2.init]
-    congr 1
-    funext k
-    by_cases hk : k = tmP.k₀
-    · subst k
-      simp [Function.update]
-    · simp [hk, Function.update]
+  have hinit₂ : initList tmP lP = TM2.init tmP.k₀ lP :=
+    sim_initList_eq_TM2_init tmP lP
   exact ⟨heqN, hencEq, hlenL, hpackLen, hinputLen, hinit₂⟩
 
 lemma listBlank_headI_of_eq_cons {Γ : Type} [Inhabited Γ]
