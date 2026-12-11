@@ -925,6 +925,52 @@ lemma loadImm_store_exec_tworun (sb tmp addrReg valueReg imm : ℕ) (htmp : sb �
       · rw [reg1, reg2]; rcases haddr with h | h <;> simp [h]
       · rw [reg1, reg2]; rcases hvalue with h | h <;> simp [h]
 
+lemma scan_init_exec_tworun (sb r x : ℕ) (r1 r2 : RAM) (hmem : r1.mem = r2.mem)
+    (segW1 : SegmentAt r1.program r1.pc [.loadImm sb r, .loadImm (sb + 1) x, .store (sb + 1) sb])
+    (segW2 : SegmentAt r2.program r2.pc [.loadImm sb r, .loadImm (sb + 1) x, .store (sb + 1) sb]) :
+    (run 3 r1).pc = r1.pc + 3 ∧ (run 3 r2).pc = r2.pc + 3 ∧
+    (run 3 r1).mem = writeReg r1.mem r x ∧ (run 3 r2).mem = writeReg r2.mem r x ∧
+    (∀ y, y < sb → (run 3 r1).regs y = r1.regs y) ∧
+    (∀ y, y < sb → (run 3 r2).regs y = r2.regs y) ∧
+    (run 3 r1).program = r1.program ∧ (run 3 r2).program = r2.program ∧
+    ∀ j < 3, DynOpAgree (run j r1) (run j r2) := by
+  have hc01 : r1.current = Instruction.loadImm sb r := by
+    have := current_of_segment 0 segW1 (by simp) r1 rfl rfl; simpa using this
+  have hc02 : r2.current = Instruction.loadImm sb r := by
+    have := current_of_segment 0 segW2 (by simp) r2 rfl rfl; simpa using this
+  obtain ⟨v1, p1, m1, g1, f1⟩ := step_loadImm r1 sb r hc01
+  obtain ⟨v2, p2, m2, g2, f2⟩ := step_loadImm r2 sb r hc02
+  have s1 : SegmentAt (step r1).program (step r1).pc
+      [.loadImm (sb + 1) x, .store (sb + 1) sb] := by
+    rw [g1, p1]
+    exact (show SegmentAt r1.program r1.pc ([.loadImm sb r] ++
+      [.loadImm (sb + 1) x, .store (sb + 1) sb]) from segW1).append_right
+  have s2 : SegmentAt (step r2).program (step r2).pc
+      [.loadImm (sb + 1) x, .store (sb + 1) sb] := by
+    rw [g2, p2]
+    exact (show SegmentAt r2.program r2.pc ([.loadImm sb r] ++
+      [.loadImm (sb + 1) x, .store (sb + 1) sb]) from segW2).append_right
+  obtain ⟨pc1, pc2, mem1, mem2, fr1, fr2, pr1, pr2, dyn⟩ :=
+    loadImm_store_exec_tworun sb (sb + 1) sb (sb + 1) x (by omega) (step r1) (step r2)
+      (by rw [m1, m2, hmem]) (Or.inr (by rw [v1, v2])) (Or.inl rfl) s1 s2
+  have run1 : run 3 r1 = run 2 (step r1) := by rw [show 3 = 1 + 2 from rfl, run_add]; rfl
+  have run2 : run 3 r2 = run 2 (step r2) := by rw [show 3 = 1 + 2 from rfl, run_add]; rfl
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  · rw [run1, pc1, p1]
+  · rw [run2, pc2, p2]
+  · rw [run1, mem1]; simp only [Nat.ne_add_one, ↓reduceIte, m1, v1]; rfl
+  · rw [run2, mem2]; simp only [Nat.ne_add_one, ↓reduceIte, m2, v2]; rfl
+  · intro y hy; rw [run1, fr1 y hy, f1 y (by omega)]
+  · intro y hy; rw [run2, fr2 y hy, f2 y (by omega)]
+  · rw [run1, pr1, g1]
+  · rw [run2, pr2, g2]
+  · intro j hj
+    cases j with
+    | zero => simp only [run_zero]; exact ⟨hmem, by simp only [hc01]; exact hc02⟩
+    | succ j =>
+      rw [show j + 1 = 1 + j from by omega, run_add, run_add]
+      exact dyn j (by omega)
+
 /-- A two-run companion to `compileScanList_exec`. `scanList`'s unrolling
     is straight-line code (no jump/branch), so — unlike `forN` — the two runs' `pc`s never need a
     shared anchor: each element writes `mem r ← x` via the same literal constants `r`/`x` on both
@@ -956,15 +1002,8 @@ lemma compileScanList_exec_tworun (body : Program) (r sb : ℕ)
   induction xs with
   | nil =>
       intro r1 r2 _ _ _
-      exact ⟨0, by simp, by simp,
-        by
-          simp only [run_zero]
-          change bankAsStore r1.mem = scanListEval body [] r (bankAsStore r1.mem)
-          simp only [scanListEval_nil],
-        by
-          simp only [run_zero]
-          change bankAsStore r2.mem = scanListEval body [] r (bankAsStore r2.mem)
-          simp only [scanListEval_nil],
+      exact ⟨0, by simp, by simp, (scanListEval_nil body r (bankAsStore r1.mem)).symm,
+        (scanListEval_nil body r (bankAsStore r2.mem)).symm,
         fun x _ => rfl, fun x _ => rfl, rfl, rfl,
         fun j hj => absurd hj (Nat.not_lt_zero j)⟩
   | cons x tail ih =>
@@ -977,48 +1016,8 @@ lemma compileScanList_exec_tworun (body : Program) (r sb : ℕ)
       have segW2 : SegmentAt r2.program r2.pc
           [Instruction.loadImm sb r, Instruction.loadImm (sb + 1) x,
            Instruction.store (sb + 1) sb] := hseg2.append_left
-      have hc01 : r1.current = Instruction.loadImm sb r := by
-        have := current_of_segment 0 segW1 (by simp) r1 rfl rfl; simpa using this
-      have hc02 : r2.current = Instruction.loadImm sb r := by
-        have := current_of_segment 0 segW2 (by simp) r2 rfl rfl; simpa using this
-      obtain ⟨v1, p1, m1, g1, f1⟩ := step_loadImm r1 sb r hc01
-      obtain ⟨v2, p2, m2, g2, f2⟩ := step_loadImm r2 sb r hc02
-      have s1 : SegmentAt (step r1).program (step r1).pc
-          [.loadImm (sb + 1) x, .store (sb + 1) sb] := by
-        rw [g1, p1]
-        have h : SegmentAt r1.program r1.pc
-            ([.loadImm sb r] ++ [.loadImm (sb + 1) x, .store (sb + 1) sb]) := segW1
-        simpa using h.append_right
-      have s2 : SegmentAt (step r2).program (step r2).pc
-          [.loadImm (sb + 1) x, .store (sb + 1) sb] := by
-        rw [g2, p2]
-        have h : SegmentAt r2.program r2.pc
-            ([.loadImm sb r] ++ [.loadImm (sb + 1) x, .store (sb + 1) sb]) := segW2
-        simpa using h.append_right
-      obtain ⟨pc1, pc2, mem1, mem2, fr1, fr2, pr1, pr2, dyn⟩ :=
-        loadImm_store_exec_tworun sb (sb + 1) sb (sb + 1) x (by omega) (step r1) (step r2)
-          (by rw [m1, m2, hmem]) (Or.inr (by rw [v1, v2])) (Or.inl rfl) s1 s2
-      have run1 : run 3 r1 = run 2 (step r1) := by rw [show 3 = 1 + 2 from rfl, run_add]; rfl
-      have run2 : run 3 r2 = run 2 (step r2) := by rw [show 3 = 1 + 2 from rfl, run_add]; rfl
-      have h3pc1 : (run 3 r1).pc = r1.pc + 3 := by rw [run1, pc1, p1]
-      have h3pc2 : (run 3 r2).pc = r2.pc + 3 := by rw [run2, pc2, p2]
-      have h3prog1 : (run 3 r1).program = r1.program := by rw [run1, pr1, g1]
-      have h3prog2 : (run 3 r2).program = r2.program := by rw [run2, pr2, g2]
-      have h3mem1 : (run 3 r1).mem = writeReg r1.mem r x := by
-        rw [run1, mem1]; simp only [Nat.ne_add_one, ↓reduceIte, m1, v1]; rfl
-      have h3mem2 : (run 3 r2).mem = writeReg r2.mem r x := by
-        rw [run2, mem2]; simp only [Nat.ne_add_one, ↓reduceIte, m2, v2]; rfl
-      have h3fr1 : ∀ y, y < sb → (run 3 r1).regs y = r1.regs y := by
-        intro y hy; rw [run1, fr1 y hy, f1 y (by omega)]
-      have h3fr2 : ∀ y, y < sb → (run 3 r2).regs y = r2.regs y := by
-        intro y hy; rw [run2, fr2 y hy, f2 y (by omega)]
-      have hdyn3 : ∀ j < 3, DynOpAgree (run j r1) (run j r2) := by
-        intro j hj
-        cases j with
-        | zero => simp only [run_zero]; exact ⟨hmem, by simp only [hc01]; exact hc02⟩
-        | succ j =>
-          rw [show j + 1 = 1 + j from by omega, run_add, run_add]
-          exact dyn j (by omega)
+      obtain ⟨h3pc1, h3pc2, h3mem1, h3mem2, h3fr1, h3fr2, h3prog1, h3prog2, hdyn3⟩ :=
+        scan_init_exec_tworun sb r x r1 r2 hmem segW1 segW2
       have hmem3 : (run 3 r1).mem = (run 3 r2).mem := by rw [h3mem1, h3mem2, hmem]
       have segB1 : SegmentAt (run 3 r1).program (run 3 r1).pc
           (compile body (run 3 r1).pc (sb + 2)) := by
