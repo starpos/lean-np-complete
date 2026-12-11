@@ -37,9 +37,7 @@ lemma cnfEmitRel_long_step_of_iter_post_concrete_prep_frame
       σprep r = σ0 r := by
   intro r hr hcp hcv hpp
   subst hprep
-  simp [eval_seq, eval_assign, Expr.eval, writeReg_diff _ _ _ _ hr,
-    writeReg_diff _ _ _ _ hcp, writeReg_diff _ _ _ _ hcv,
-    writeReg_diff _ _ _ _ hpp]
+  exact Program.eval_frame _ _ rfl σ0 r (by simp [hr, hcp, hcv, hpp])
 
 /-- Preparation preserves the cursor, outer, negation-polarity, and fresh registers. -/
 lemma cnfEmitRel_long_step_of_iter_post_concrete_prep_untouched

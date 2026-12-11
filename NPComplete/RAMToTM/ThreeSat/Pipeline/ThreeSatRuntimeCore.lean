@@ -176,30 +176,14 @@ lemma decodeLiteralProg_frame
     (h1 : r ≠ cursorReg) (h2 : r ≠ polReg) (h3 : r ≠ varReg) (h4 : r ≠ doneReg)
     (h5 : r ≠ literalPolCell clauseBase i j) (h6 : r ≠ literalVarCell clauseBase i j) :
     (decodeLiteralProg cursorReg polReg varReg doneReg bound clauseBase i j).eval σ r = σ r := by
-  simp only [decodeLiteralProg, eval_seq]
-  set σ1 := (readBitAdvanceProg cursorReg polReg).eval σ with hσ1def
-  have hσ1r : σ1 r = σ r := by
-    rw [hσ1def]; exact readBitAdvanceProg_frame cursorReg polReg r σ h1 h2
-  set σ2 := (Program.assign varReg (Expr.const 0)).eval σ1 with hσ2def
-  have hσ2r : σ2 r = σ1 r := by
-    rw [hσ2def]; simp only [eval_assign, Expr.eval]; exact writeReg_diff _ varReg _ r h3
-  set σ3 := (Program.assign doneReg (Expr.const 0)).eval σ2 with hσ3def
-  have hσ3r : σ3 r = σ2 r := by
-    rw [hσ3def]; simp only [eval_assign, Expr.eval]; exact writeReg_diff _ doneReg _ r h4
-  set σ4 := (decodeUnaryProg cursorReg varReg doneReg bound).eval σ3 with hσ4def
-  have hσ4r : σ4 r = σ3 r := by
-    rw [hσ4def]; exact decodeUnaryProg_frame cursorReg varReg doneReg bound r σ3 h1 h3 h4
-  set σ5 := (Program.assignInd (Expr.const (literalPolCell clauseBase i j))
-    (Expr.reg polReg)).eval σ4 with hσ5def
-  have hσ5r : σ5 r = σ4 r := by
-    rw [hσ5def]; simp only [eval_assignInd, Expr.eval]
-    exact writeReg_diff _ (literalPolCell clauseBase i j) _ r h5
-  set σ6 := (Program.assignInd (Expr.const (literalVarCell clauseBase i j))
-    (Expr.reg varReg)).eval σ5 with hσ6def
-  have hσ6r : σ6 r = σ5 r := by
-    rw [hσ6def]; simp only [eval_assignInd, Expr.eval]
-    exact writeReg_diff _ (literalVarCell clauseBase i j) _ r h6
-  rw [hσ6r, hσ5r, hσ4r, hσ3r, hσ2r, hσ1r]
+  have hp : (Program.seq (readBitAdvanceProg cursorReg polReg)
+      (.seq (.assign varReg (.const 0)) (.seq (.assign doneReg (.const 0))
+      (decodeUnaryProg cursorReg varReg doneReg bound)))).eval σ r = σ r := by
+    apply Program.eval_frame _ _ rfl σ r
+    simp [h1, h2, h3, h4]
+  simp only [decodeLiteralProg, eval_seq, eval_assignInd, Expr.eval]
+  rw [writeReg_diff _ _ _ _ h6, writeReg_diff _ _ _ _ h5]
+  simpa only [eval_seq] using hp
 
 
 /-! ## Decoding a full `ThreeClause`: composing three `decodeLiteralProg` lanes

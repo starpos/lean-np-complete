@@ -2,6 +2,7 @@ module
 
 public import NPComplete.RAMToTM.Generic.Machine.CallerAbiLayout
 public import NPComplete.RAMToTM.Generic.Api.BoundedWhileDecider
+public import NPComplete.BoundedWhile.Frame
 public import NPComplete.ArenaAddress
 public import NPComplete.SAT.ThreeSAT
 
@@ -157,8 +158,7 @@ lemma finalizeOutputProg_eval_addr (outBaseReg outLenReg : ℕ) (σ : Store)
 lemma finalizeOutputProg_frame (outBaseReg outLenReg r : ℕ) (σ : Store)
     (hr0 : r ≠ outAddrCell) (hr1 : r ≠ outLenCell) :
     (finalizeOutputProg outBaseReg outLenReg).eval σ r = σ r := by
-  simp only [finalizeOutputProg, eval_seq, eval_assign, Expr.eval]
-  rw [writeReg_diff _ _ _ _ hr0, writeReg_diff _ _ _ _ hr1]
+  exact Program.eval_frame _ _ rfl σ r (by simp [hr0, hr1])
 
 /-- Finalizing does not disturb an output range that lives strictly above the two
     metadata cells (`base ≥ 2`). -/
