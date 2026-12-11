@@ -242,6 +242,57 @@ lemma exec_bin_tworun (c1 c2 : List Instruction) (opI : Instruction) (dst sb : �
         simp only [h] <;>
         exact ⟨hcurop_b.trans h, by rw [hv1_a, hv1_b], by rw [hrsb2a, hrsb2b]⟩
 
+def CompileExprTwoRunContract (e : Expr) : Prop :=
+  ∀ (dst sb : ℕ), dst < sb → ∀ (r1 r2 : RAM), r1.mem = r2.mem →
+    SegmentAt r1.program r1.pc (compileExpr e dst sb) →
+    SegmentAt r2.program r2.pc (compileExpr e dst sb) →
+    ∃ k : ℕ, (run k r1).pc = r1.pc + (compileExpr e dst sb).length ∧
+      (run k r2).pc = r2.pc + (compileExpr e dst sb).length ∧
+      (run k r1).regs dst = e.eval r1.mem ∧ (run k r2).regs dst = e.eval r2.mem ∧
+      (run k r1).mem = r1.mem ∧ (run k r2).mem = r2.mem ∧
+      (∀ x, x < sb → x ≠ dst → (run k r1).regs x = r1.regs x) ∧
+      (∀ x, x < sb → x ≠ dst → (run k r2).regs x = r2.regs x) ∧
+      (run k r1).program = r1.program ∧ (run k r2).program = r2.program ∧
+      ∀ j < k, DynOpAgree (run j r1) (run j r2)
+
+lemma compileExpr_binary_exec_tworun (e1 e2 result : Expr)
+    (op : ℕ → ℕ → Instruction) (g : ℕ → ℕ → ℕ)
+    (ih1 : CompileExprTwoRunContract e1) (ih2 : CompileExprTwoRunContract e2)
+    (hcompile : ∀ dst sb, compileExpr result dst sb =
+      compileExpr e1 sb (sb + 2) ++ compileExpr e2 (sb + 1) (sb + 2) ++ [op dst sb])
+    (heval : ∀ σ : Store, result.eval σ = g (e1.eval σ) (e2.eval σ))
+    (hop : ∀ dst sb (rr : RAM), rr.current = op dst sb →
+      (step rr).regs dst = g (rr.regs sb) (rr.regs (sb + 1)) ∧ (step rr).pc = rr.pc + 1 ∧
+      (step rr).mem = rr.mem ∧ (step rr).program = rr.program ∧
+      ∀ y, y ≠ dst → (step rr).regs y = rr.regs y)
+    (hkind : ∀ dst sb, op dst sb = .add dst sb (sb + 1) ∨ op dst sb = .sub dst sb (sb + 1) ∨
+      op dst sb = .mul dst sb (sb + 1) ∨ op dst sb = .setIfLt dst sb (sb + 1) ∨
+      op dst sb = .setIfEq dst sb (sb + 1)) : CompileExprTwoRunContract result := by
+  intro dst sb _ r1 r2 hmem hseg1 hseg2
+  rw [hcompile] at hseg1 hseg2
+  obtain ⟨k, a, b, c, d, ee1, ee2, ff1, ff2, gg1, gg2, hdyn⟩ :=
+    exec_bin_tworun _ _ _ dst sb r1 r2 (e1.eval r1.mem) (e2.eval r1.mem) g hmem hseg1 hseg2
+      (by
+        obtain ⟨k, x1, x2, x3, x4, x5, x6, x7, x8, x9, x10, x11⟩ :=
+          ih1 sb (sb + 2) (by omega) r1 r2 hmem hseg1.append_left.append_left
+            hseg2.append_left.append_left
+        refine ⟨k, x1, x2, x3, ?_, x5, x6, x7, x8, x9, x10, x11⟩
+        rw [x4, hmem])
+      (fun s1 s2 hm1 hm2 hs1 hs2 => by
+        obtain ⟨k, x1, x2, x3, x4, x5, x6, x7, x8, x9, x10, x11⟩ :=
+          ih2 (sb + 1) (sb + 2) (by omega) s1 s2 (by rw [hm1, hm2, hmem]) hs1 hs2
+        refine ⟨k, x1, x2, ?_, ?_, x5, x6, x7, x8, x9, x10, x11⟩
+        · rw [x3, hm1]
+        · rw [x4, hm2, ← hmem])
+      (hop dst sb) (hkind dst sb)
+  refine ⟨k, ?_, ?_, ?_, ?_, ee1, ee2, ff1, ff2, gg1, gg2, hdyn⟩
+  · rw [hcompile]; exact a
+  · rw [hcompile]; exact b
+  · exact c.trans (heval (bankAsStore r1.mem)).symm
+  · apply d.trans
+    rw [hmem]
+    exact (heval (bankAsStore r2.mem)).symm
+
 /-- At the expression level, `compileExpr`'s compiled block reaches the same
     step count and the same per-step `DynOpAgree` trace from two runs that differ arbitrarily in
     their starting registers (dirty vs. clean), as long as they share the same `.mem` and each
@@ -363,107 +414,55 @@ lemma compileExpr_exec_tworun (e : Expr) (dst sb : ℕ) (hconv : dst < sb)
         simp only [hcurop_a]
         exact ⟨hcurop_b, by rw [hrd1a, hrd1b, hmem]⟩
   | add e1 e2 ih1 ih2 =>
-    simp only [compileExpr, Expr.eval] at hseg1 hseg2 ⊢
-    obtain ⟨k, a, b, c, d, ee1, ee2, ff1, ff2, gg1, gg2, hdyn⟩ :=
-      exec_bin_tworun _ _ _ dst sb r1 r2 (e1.eval r1.mem) (e2.eval r1.mem) (· + ·) hmem hseg1 hseg2
-        (by
-          obtain ⟨k, x1, x2, x3, x4, x5, x6, x7, x8, x9, x10, x11⟩ :=
-            ih1 sb (sb + 2) (by omega) r1 r2 hmem hseg1.append_left.append_left
-              hseg2.append_left.append_left
-          refine ⟨k, x1, x2, x3, ?_, x5, x6, x7, x8, x9, x10, x11⟩
-          rw [x4, hmem])
-        (fun s1 s2 hm1 hm2 hs1 hs2 => by
-          obtain ⟨k, x1, x2, x3, x4, x5, x6, x7, x8, x9, x10, x11⟩ :=
-            ih2 (sb + 1) (sb + 2) (by omega) s1 s2 (by rw [hm1, hm2, hmem]) hs1 hs2
-          refine ⟨k, x1, x2, ?_, ?_, x5, x6, x7, x8, x9, x10, x11⟩
-          · rw [x3, hm1]
-          · rw [x4, hm2, ← hmem])
-        (fun rr hc => ⟨by simp [step, hc], by simp [step, hc], by simp [step, hc],
-          by simp [step, hc], fun y hy => by simp only [step, hc]; exact bankWrite_diff _ _ _ _ hy⟩)
-        (Or.inl rfl)
-    exact ⟨k, a, b, c, by rw [d, hmem], ee1, ee2, ff1, ff2, gg1, gg2, hdyn⟩
+    apply (compileExpr_binary_exec_tworun e1 e2 (.add e1 e2)
+      (fun dst sb => .add dst sb (sb + 1)) (· + ·) ih1 ih2 ?_ ?_ ?_ ?_)
+      dst sb hconv r1 r2 hmem hseg1 hseg2
+    · intros; rfl
+    · intros; rfl
+    · intro dst sb rr hc
+      exact ⟨by simp [step, hc], by simp [step, hc], by simp [step, hc],
+        by simp [step, hc], fun y hy => by simp only [step, hc]; exact bankWrite_diff _ _ _ _ hy⟩
+    · intros; exact Or.inl rfl
   | sub e1 e2 ih1 ih2 =>
-    simp only [compileExpr, Expr.eval] at hseg1 hseg2 ⊢
-    obtain ⟨k, a, b, c, d, ee1, ee2, ff1, ff2, gg1, gg2, hdyn⟩ :=
-      exec_bin_tworun _ _ _ dst sb r1 r2 (e1.eval r1.mem) (e2.eval r1.mem) (· - ·) hmem hseg1 hseg2
-        (by
-          obtain ⟨k, x1, x2, x3, x4, x5, x6, x7, x8, x9, x10, x11⟩ :=
-            ih1 sb (sb + 2) (by omega) r1 r2 hmem hseg1.append_left.append_left
-              hseg2.append_left.append_left
-          refine ⟨k, x1, x2, x3, ?_, x5, x6, x7, x8, x9, x10, x11⟩
-          rw [x4, hmem])
-        (fun s1 s2 hm1 hm2 hs1 hs2 => by
-          obtain ⟨k, x1, x2, x3, x4, x5, x6, x7, x8, x9, x10, x11⟩ :=
-            ih2 (sb + 1) (sb + 2) (by omega) s1 s2 (by rw [hm1, hm2, hmem]) hs1 hs2
-          refine ⟨k, x1, x2, ?_, ?_, x5, x6, x7, x8, x9, x10, x11⟩
-          · rw [x3, hm1]
-          · rw [x4, hm2, ← hmem])
-        (fun rr hc => ⟨by simp [step, hc], by simp [step, hc], by simp [step, hc],
-          by simp [step, hc], fun y hy => by simp only [step, hc]; exact bankWrite_diff _ _ _ _ hy⟩)
-        (Or.inr (Or.inl rfl))
-    exact ⟨k, a, b, c, by rw [d, hmem], ee1, ee2, ff1, ff2, gg1, gg2, hdyn⟩
+    apply (compileExpr_binary_exec_tworun e1 e2 (.sub e1 e2)
+      (fun dst sb => .sub dst sb (sb + 1)) (· - ·) ih1 ih2 ?_ ?_ ?_ ?_)
+      dst sb hconv r1 r2 hmem hseg1 hseg2
+    · intros; rfl
+    · intros; rfl
+    · intro dst sb rr hc
+      exact ⟨by simp [step, hc], by simp [step, hc], by simp [step, hc],
+        by simp [step, hc], fun y hy => by simp only [step, hc]; exact bankWrite_diff _ _ _ _ hy⟩
+    · intros; exact Or.inr (Or.inl rfl)
   | mul e1 e2 ih1 ih2 =>
-    simp only [compileExpr, Expr.eval] at hseg1 hseg2 ⊢
-    obtain ⟨k, a, b, c, d, ee1, ee2, ff1, ff2, gg1, gg2, hdyn⟩ :=
-      exec_bin_tworun _ _ _ dst sb r1 r2 (e1.eval r1.mem) (e2.eval r1.mem) (· * ·) hmem hseg1 hseg2
-        (by
-          obtain ⟨k, x1, x2, x3, x4, x5, x6, x7, x8, x9, x10, x11⟩ :=
-            ih1 sb (sb + 2) (by omega) r1 r2 hmem hseg1.append_left.append_left
-              hseg2.append_left.append_left
-          refine ⟨k, x1, x2, x3, ?_, x5, x6, x7, x8, x9, x10, x11⟩
-          rw [x4, hmem])
-        (fun s1 s2 hm1 hm2 hs1 hs2 => by
-          obtain ⟨k, x1, x2, x3, x4, x5, x6, x7, x8, x9, x10, x11⟩ :=
-            ih2 (sb + 1) (sb + 2) (by omega) s1 s2 (by rw [hm1, hm2, hmem]) hs1 hs2
-          refine ⟨k, x1, x2, ?_, ?_, x5, x6, x7, x8, x9, x10, x11⟩
-          · rw [x3, hm1]
-          · rw [x4, hm2, ← hmem])
-        (fun rr hc => ⟨by simp [step, hc], by simp [step, hc], by simp [step, hc],
-          by simp [step, hc], fun y hy => by simp only [step, hc]; exact bankWrite_diff _ _ _ _ hy⟩)
-        (Or.inr (Or.inr (Or.inl rfl)))
-    exact ⟨k, a, b, c, by rw [d, hmem], ee1, ee2, ff1, ff2, gg1, gg2, hdyn⟩
+    apply (compileExpr_binary_exec_tworun e1 e2 (.mul e1 e2)
+      (fun dst sb => .mul dst sb (sb + 1)) (· * ·) ih1 ih2 ?_ ?_ ?_ ?_)
+      dst sb hconv r1 r2 hmem hseg1 hseg2
+    · intros; rfl
+    · intros; rfl
+    · intro dst sb rr hc
+      exact ⟨by simp [step, hc], by simp [step, hc], by simp [step, hc],
+        by simp [step, hc], fun y hy => by simp only [step, hc]; exact bankWrite_diff _ _ _ _ hy⟩
+    · intros; exact Or.inr (Or.inr (Or.inl rfl))
   | lt e1 e2 ih1 ih2 =>
-    simp only [compileExpr, Expr.eval] at hseg1 hseg2 ⊢
-    obtain ⟨k, a, b, c, d, ee1, ee2, ff1, ff2, gg1, gg2, hdyn⟩ :=
-      exec_bin_tworun _ _ _ dst sb r1 r2 (e1.eval r1.mem) (e2.eval r1.mem)
-        (fun a b => if a < b then 1 else 0) hmem hseg1 hseg2
-        (by
-          obtain ⟨k, x1, x2, x3, x4, x5, x6, x7, x8, x9, x10, x11⟩ :=
-            ih1 sb (sb + 2) (by omega) r1 r2 hmem hseg1.append_left.append_left
-              hseg2.append_left.append_left
-          refine ⟨k, x1, x2, x3, ?_, x5, x6, x7, x8, x9, x10, x11⟩
-          rw [x4, hmem])
-        (fun s1 s2 hm1 hm2 hs1 hs2 => by
-          obtain ⟨k, x1, x2, x3, x4, x5, x6, x7, x8, x9, x10, x11⟩ :=
-            ih2 (sb + 1) (sb + 2) (by omega) s1 s2 (by rw [hm1, hm2, hmem]) hs1 hs2
-          refine ⟨k, x1, x2, ?_, ?_, x5, x6, x7, x8, x9, x10, x11⟩
-          · rw [x3, hm1]
-          · rw [x4, hm2, ← hmem])
-        (fun rr hc => ⟨by simp [step, hc], by simp [step, hc], by simp [step, hc],
-          by simp [step, hc], fun y hy => by simp only [step, hc]; exact bankWrite_diff _ _ _ _ hy⟩)
-        (Or.inr (Or.inr (Or.inr (Or.inl rfl))))
-    exact ⟨k, a, b, c, by rw [d, hmem], ee1, ee2, ff1, ff2, gg1, gg2, hdyn⟩
+    apply (compileExpr_binary_exec_tworun e1 e2 (.lt e1 e2)
+      (fun dst sb => .setIfLt dst sb (sb + 1)) (fun a b => if a < b then 1 else 0) ih1 ih2 ?_ ?_ ?_ ?_)
+      dst sb hconv r1 r2 hmem hseg1 hseg2
+    · intros; rfl
+    · intros; rfl
+    · intro dst sb rr hc
+      exact ⟨by simp [step, hc], by simp [step, hc], by simp [step, hc],
+        by simp [step, hc], fun y hy => by simp only [step, hc]; exact bankWrite_diff _ _ _ _ hy⟩
+    · intros; exact Or.inr (Or.inr (Or.inr (Or.inl rfl)))
   | eq e1 e2 ih1 ih2 =>
-    simp only [compileExpr, Expr.eval] at hseg1 hseg2 ⊢
-    obtain ⟨k, a, b, c, d, ee1, ee2, ff1, ff2, gg1, gg2, hdyn⟩ :=
-      exec_bin_tworun _ _ _ dst sb r1 r2 (e1.eval r1.mem) (e2.eval r1.mem)
-        (fun a b => if a = b then 1 else 0) hmem hseg1 hseg2
-        (by
-          obtain ⟨k, x1, x2, x3, x4, x5, x6, x7, x8, x9, x10, x11⟩ :=
-            ih1 sb (sb + 2) (by omega) r1 r2 hmem hseg1.append_left.append_left
-              hseg2.append_left.append_left
-          refine ⟨k, x1, x2, x3, ?_, x5, x6, x7, x8, x9, x10, x11⟩
-          rw [x4, hmem])
-        (fun s1 s2 hm1 hm2 hs1 hs2 => by
-          obtain ⟨k, x1, x2, x3, x4, x5, x6, x7, x8, x9, x10, x11⟩ :=
-            ih2 (sb + 1) (sb + 2) (by omega) s1 s2 (by rw [hm1, hm2, hmem]) hs1 hs2
-          refine ⟨k, x1, x2, ?_, ?_, x5, x6, x7, x8, x9, x10, x11⟩
-          · rw [x3, hm1]
-          · rw [x4, hm2, ← hmem])
-        (fun rr hc => ⟨by simp [step, hc], by simp [step, hc], by simp [step, hc],
-          by simp [step, hc], fun y hy => by simp only [step, hc]; exact bankWrite_diff _ _ _ _ hy⟩)
-        (Or.inr (Or.inr (Or.inr (Or.inr rfl))))
-    exact ⟨k, a, b, c, by rw [d, hmem], ee1, ee2, ff1, ff2, gg1, gg2, hdyn⟩
+    apply (compileExpr_binary_exec_tworun e1 e2 (.eq e1 e2)
+      (fun dst sb => .setIfEq dst sb (sb + 1)) (fun a b => if a = b then 1 else 0) ih1 ih2 ?_ ?_ ?_ ?_)
+      dst sb hconv r1 r2 hmem hseg1 hseg2
+    · intros; rfl
+    · intros; rfl
+    · intro dst sb rr hc
+      exact ⟨by simp [step, hc], by simp [step, hc], by simp [step, hc],
+        by simp [step, hc], fun y hy => by simp only [step, hc]; exact bankWrite_diff _ _ _ _ hy⟩
+    · intros; exact Or.inr (Or.inr (Or.inr (Or.inr rfl)))
 
 /-- One iteration of the compiled `.forN` loop body (branch check, body,
     counter increment, loop back), threaded through two runs that agree on `.mem` and on the
