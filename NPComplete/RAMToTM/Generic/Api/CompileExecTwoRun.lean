@@ -464,6 +464,51 @@ lemma compileExpr_exec_tworun (e : Expr) (dst sb : ℕ) (hconv : dst < sb)
         by simp [step, hc], fun y hy => by simp only [step, hc]; exact bankWrite_diff _ _ _ _ hy⟩
     · intros; exact Or.inr (Or.inr (Or.inr (Or.inr rfl)))
 
+lemma forN_increment_jump_exec_tworun (sb target1 target2 : ℕ) (s1 s2 : RAM)
+    (hmem : s1.mem = s2.mem) (hcounter : s1.regs sb = s2.regs sb)
+    (hinc : s1.regs (sb + 2) = s2.regs (sb + 2))
+    (hseg1 : SegmentAt s1.program s1.pc [.add sb sb (sb + 2), .jump target1])
+    (hseg2 : SegmentAt s2.program s2.pc [.add sb sb (sb + 2), .jump target2]) :
+    (run 2 s1).pc = target1 ∧ (run 2 s2).pc = target2 ∧
+    (run 2 s1).mem = s1.mem ∧ (run 2 s2).mem = s2.mem ∧
+    (run 2 s1).regs sb = s1.regs sb + s1.regs (sb + 2) ∧
+    (run 2 s2).regs sb = s2.regs sb + s2.regs (sb + 2) ∧
+    (∀ x, x ≠ sb → (run 2 s1).regs x = s1.regs x) ∧
+    (∀ x, x ≠ sb → (run 2 s2).regs x = s2.regs x) ∧
+    (run 2 s1).program = s1.program ∧ (run 2 s2).program = s2.program ∧
+    ∀ j < 2, DynOpAgree (run j s1) (run j s2) := by
+  have hc1 : s1.current = Instruction.add sb sb (sb + 2) := by
+    have := current_of_segment 0 hseg1 (by simp) s1 rfl rfl; simpa using this
+  have hc2 : s2.current = Instruction.add sb sb (sb + 2) := by
+    have := current_of_segment 0 hseg2 (by simp) s2 rfl rfl; simpa using this
+  obtain ⟨r1, p1, m1, g1, f1⟩ := step_add s1 sb sb (sb + 2) hc1
+  obtain ⟨r2, p2, m2, g2, f2⟩ := step_add s2 sb sb (sb + 2) hc2
+  have hj1 : (step s1).current = Instruction.jump target1 := by
+    have := current_of_segment 1 hseg1 (by simp) (step s1) p1 g1; simpa using this
+  have hj2 : (step s2).current = Instruction.jump target2 := by
+    have := current_of_segment 1 hseg2 (by simp) (step s2) p2 g2; simpa using this
+  obtain ⟨jp1, jm1, jr1, jg1⟩ := step_jump (step s1) target1 hj1
+  obtain ⟨jp2, jm2, jr2, jg2⟩ := step_jump (step s2) target2 hj2
+  have hr1 : run 2 s1 = step (step s1) := rfl
+  have hr2 : run 2 s2 = step (step s2) := rfl
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  · rw [hr1, jp1]
+  · rw [hr2, jp2]
+  · rw [hr1, jm1, m1]
+  · rw [hr2, jm2, m2]
+  · rw [hr1, jr1, r1]
+  · rw [hr2, jr2, r2]
+  · intro x hx; rw [hr1, jr1, f1 x hx]
+  · intro x hx; rw [hr2, jr2, f2 x hx]
+  · rw [hr1, jg1, g1]
+  · rw [hr2, jg2, g2]
+  · intro j hj
+    interval_cases j
+    · simp only [run_zero]; refine ⟨hmem, ?_⟩; simp only [hc1]; exact ⟨hc2, hcounter, hinc⟩
+    · rw [show run 1 s1 = step s1 from rfl, show run 1 s2 = step s2 from rfl]
+      refine ⟨by rw [m1, m2, hmem], ?_⟩
+      simp only [hj1]; exact ⟨target2, hj2⟩
+
 /-- One iteration of the compiled `.forN` loop body (branch check, body,
     counter increment, loop back), threaded through two runs that agree on `.mem` and on the
     counter register `sb` at entry but may otherwise disagree on `.regs`. The counter/bound/
@@ -544,54 +589,45 @@ lemma forN_loop_iter_tworun (body : Program) (sb p1 p2 bound : ℕ)
     simp only [List.length_append, List.length_cons, List.length_nil, compile_length] at hb
     rw [show p2 + 4 + codeLenP body = p2 + 2 + (2 + codeLenP body) from by omega]
     exact hb
-  have hcurAdd1 : (run kb (step s1)).current = Instruction.add sb sb (sb + 2) := by
-    have := current_of_segment 0 segAdd1 (by simp) (run kb (step s1)) rfl rfl; simpa using this
-  have hcurAdd2 : (run kb (step s2)).current = Instruction.add sb sb (sb + 2) := by
-    have := current_of_segment 0 segAdd2 (by simp) (run kb (step s2)) rfl rfl; simpa using this
-  obtain ⟨addRegs1, addPc1, addMem1, addProg1, addFr1⟩ :=
-    step_add (run kb (step s1)) sb sb (sb + 2) hcurAdd1
-  obtain ⟨addRegs2, addPc2, addMem2, addProg2, addFr2⟩ :=
-    step_add (run kb (step s2)) sb sb (sb + 2) hcurAdd2
-  have hcurJb1 : (step (run kb (step s1))).current = Instruction.jump (p1 + 2) := by
-    have := current_of_segment 1 segAdd1 (by simp) (step (run kb (step s1))) addPc1 addProg1
-    simpa using this
-  have hcurJb2 : (step (run kb (step s2))).current = Instruction.jump (p2 + 2) := by
-    have := current_of_segment 1 segAdd2 (by simp) (step (run kb (step s2))) addPc2 addProg2
-    simpa using this
-  obtain ⟨jbPc1, jbMem1, jbRegs1, jbProg1⟩ := step_jump (step (run kb (step s1))) _ hcurJb1
-  obtain ⟨jbPc2, jbMem2, jbRegs2, jbProg2⟩ := step_jump (step (run kb (step s2))) _ hcurJb2
   have hisb1 : (run kb (step s1)).regs sb = s1.regs sb := by rw [bfr1 sb (by omega), brRegs1]
   have hisb2 : (run kb (step s2)).regs sb = s2.regs sb := by rw [bfr2 sb (by omega), brRegs2]
   have hone1' : (run kb (step s1)).regs (sb + 2) = 1 := by
     rw [bfr1 (sb + 2) (by omega), brRegs1, hone1]
   have hone2' : (run kb (step s2)).regs (sb + 2) = 1 := by
     rw [bfr2 (sb + 2) (by omega), brRegs2, hone2]
-  have hs2pc1 : (step (step (run kb (step s1)))).pc = p1 + 2 := jbPc1
-  have hs2pc2 : (step (step (run kb (step s2)))).pc = p2 + 2 := jbPc2
+  obtain ⟨pc1, pc2, mem1, mem2, reg1, reg2, fr1, fr2, prog1, prog2, dyn⟩ :=
+    forN_increment_jump_exec_tworun sb (p1 + 2) (p2 + 2)
+      (run kb (step s1)) (run kb (step s2)) (by rw [bmem1, bmem2, hstepmem])
+      (by rw [hisb1, hisb2, hsb]) (by rw [hone1', hone2']) segAdd1 segAdd2
+  simp only [show ∀ s : RAM, run 2 s = step (step s) from fun _ => rfl] at pc1 pc2 mem1 mem2 reg1 reg2 fr1 fr2 prog1 prog2
+  have hs2pc1 : (step (step (run kb (step s1)))).pc = p1 + 2 := pc1
+  have hs2pc2 : (step (step (run kb (step s2)))).pc = p2 + 2 := pc2
   have hs2prog1 : (step (step (run kb (step s1)))).program = s1.program := by
-    rw [jbProg1, addProg1, haddprog1]
+    rw [prog1, haddprog1]
   have hs2prog2 : (step (step (run kb (step s2)))).program = s2.program := by
-    rw [jbProg2, addProg2, haddprog2]
+    rw [prog2, haddprog2]
   have hs2sb1 : (step (step (run kb (step s1)))).regs sb = s1.regs sb + 1 := by
-    rw [jbRegs1, addRegs1, hisb1, hone1']
+    rw [reg1, hisb1, hone1']
   have hs2sb2 : (step (step (run kb (step s2)))).regs sb = s2.regs sb + 1 := by
-    rw [jbRegs2, addRegs2, hisb2, hone2']
+    rw [reg2, hisb2, hone2']
   have hs2b1_1 : (step (step (run kb (step s1)))).regs (sb + 1) = bound := by
-    rw [jbRegs1, addFr1 (sb + 1) (by omega), bfr1 (sb + 1) (by omega), brRegs1, hbound1]
+    rw [fr1 (sb + 1) (by omega), bfr1 (sb + 1) (by omega), brRegs1, hbound1]
   have hs2b1_2 : (step (step (run kb (step s2)))).regs (sb + 1) = bound := by
-    rw [jbRegs2, addFr2 (sb + 1) (by omega), bfr2 (sb + 1) (by omega), brRegs2, hbound2]
+    rw [fr2 (sb + 1) (by omega), bfr2 (sb + 1) (by omega), brRegs2, hbound2]
   have hs2b2_1 : (step (step (run kb (step s1)))).regs (sb + 2) = 1 := by
-    rw [jbRegs1, addFr1 (sb + 2) (by omega), hone1']
+    rw [fr1 (sb + 2) (by omega), hone1']
   have hs2b2_2 : (step (step (run kb (step s2)))).regs (sb + 2) = 1 := by
-    rw [jbRegs2, addFr2 (sb + 2) (by omega), hone2']
+    rw [fr2 (sb + 2) (by omega), hone2']
   have hs2mem1 : (step (step (run kb (step s1)))).mem = Program.eval body s1.mem := by
-    rw [jbMem1, addMem1, bmem1, brMem1]
+    rw [mem1, bmem1, brMem1]
   have hs2mem2 : (step (step (run kb (step s2)))).mem = Program.eval body s2.mem := by
-    rw [jbMem2, addMem2, bmem2, brMem2]
+    rw [mem2, bmem2, brMem2]
   have hs2fr1 : ∀ x, x < sb → (step (step (run kb (step s1)))).regs x = s1.regs x := by
-    intro x hx; rw [jbRegs1, addFr1 x (by omega), bfr1 x (by omega), brRegs1]
+    intro x hx
+    rw [fr1 x (by omega), bfr1 x (by omega), brRegs1]
   have hs2fr2 : ∀ x, x < sb → (step (step (run kb (step s2)))).regs x = s2.regs x := by
-    intro x hx; rw [jbRegs2, addFr2 x (by omega), bfr2 x (by omega), brRegs2]
+    intro x hx
+    rw [fr2 x (by omega), bfr2 x (by omega), brRegs2]
   have hrunmid1 : ∀ i, run (1 + i) s1 = run i (step s1) := fun i => run_add 1 i s1
   have hrunmid2 : ∀ i, run (1 + i) s2 = run i (step s2) := fun i => run_add 1 i s2
   have hkb3_1 : run (kb + 3) s1 = step (step (run kb (step s1))) := by
@@ -625,21 +661,10 @@ lemma forN_loop_iter_tworun (body : Program) (sb p1 p2 bound : ℕ)
     · obtain ⟨i, hieq⟩ : ∃ i, j = 1 + i := ⟨j - 1, by omega⟩
       rw [hieq, hrunmid1 i, hrunmid2 i]
       exact bdyn i (by omega)
-    rcases Nat.lt_or_ge j (1 + kb + 1) with hj2 | hj2
-    · have hjeq : j = 1 + kb := by omega
-      subst hjeq
-      rw [hrunmid1 kb, hrunmid2 kb]
-      refine ⟨by rw [bmem1, bmem2, hstepmem], ?_⟩
-      simp only [hcurAdd1]
-      exact ⟨hcurAdd2, by rw [hisb1, hisb2]; exact hsb, by rw [hone1', hone2']⟩
-    · have hjeq : j = 1 + kb + 1 := by omega
-      subst hjeq
-      rw [show 1 + kb + 1 = 1 + (kb + 1) from by omega, hrunmid1 (kb + 1), hrunmid2 (kb + 1),
-        show run (kb + 1) (step s1) = step (run kb (step s1)) from run_succ_right kb (step s1),
-        show run (kb + 1) (step s2) = step (run kb (step s2)) from run_succ_right kb (step s2)]
-      refine ⟨by rw [addMem1, addMem2, bmem1, bmem2, hstepmem], ?_⟩
-      simp only [hcurJb1]
-      exact ⟨p2 + 2, hcurJb2⟩
+    obtain ⟨i, hieq⟩ : ∃ i, j = 1 + kb + i := ⟨j - (1 + kb), by omega⟩
+    rw [hieq, show 1 + kb + i = 1 + (kb + i) from by omega, run_add, run_add,
+      run_add, run_add]
+    exact dyn i (by omega)
 
 /-- A two-run companion to `forN_loop`. The compiled `.forN` loop reaches
     the same step count and the same per-step `DynOpAgree` trace from two runs that start with
