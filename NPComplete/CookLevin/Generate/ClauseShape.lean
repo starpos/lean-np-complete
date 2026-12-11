@@ -1,6 +1,7 @@
 module
 
 public import NPComplete.CookLevin.Generate.ExecMapSAT
+public import NPComplete.CookLevin.Tableau.ClauseVars
 
 /-!
 # Executable clause shapes
@@ -54,116 +55,57 @@ lemma execClausesShape_map {α : Type} (f : α → Clause) (xs : List α)
 
 lemma execClausesShape_append (xs ys : List Clause)
     (hxs : ExecClausesShape xs) (hys : ExecClausesShape ys) :
-    ExecClausesShape (xs ++ ys) := by
-  intro c hc
-  rcases List.mem_append.mp hc with h | h
-  · exact hxs c h
-  · exact hys c h
+    ExecClausesShape (xs ++ ys) :=
+  clausesVarsSat_append hxs hys
 
 lemma execClausesShape_cons (c : Clause) (cs : List Clause)
     (hc : ExecClauseShape c) (hcs : ExecClausesShape cs) :
-    ExecClausesShape (c :: cs) := by
-  intro d hd
-  rcases List.mem_cons.mp hd with rfl | hd
-  · exact hc
-  · exact hcs d hd
+    ExecClausesShape (c :: cs) :=
+  clausesVarsSat_cons hc hcs
 
 lemma execClausesShape_flatMap {α : Type} (f : α → List Clause)
     (xs : List α) (hf : ∀ x ∈ xs, ExecClausesShape (f x)) :
-    ExecClausesShape (xs.flatMap f) := by
-  intro c hc
-  obtain ⟨x, hx, hc⟩ := List.mem_flatMap.mp hc
-  exact hf x hx c hc
+    ExecClausesShape (xs.flatMap f) :=
+  clausesVarsSat_flatMap hf
 
 lemma execClauseShape_unitPos (v : ℕ) (hv : ExecEncodableVar v) :
-    ExecClauseShape (unitPos v) := by
-  apply execClauseShape_of_lits
-  intro l hl
-  simp at hl
-  rcases hl with rfl
-  exact hv
+    ExecClauseShape (unitPos v) :=
+  unitPos_vars hv
 
 lemma execClauseShape_imply2 (a b d : ℕ)
     (ha : ExecEncodableVar a) (hb : ExecEncodableVar b) (hd : ExecEncodableVar d) :
-    ExecClauseShape (imply2 a b d) := by
-  apply execClauseShape_of_lits
-  intro l hl
-  simp at hl
-  rcases hl with rfl | rfl | rfl
-  · exact ha
-  · exact hb
-  · exact hd
+    ExecClauseShape (imply2 a b d) :=
+  imply2_vars ha hb hd
 
 lemma execClauseShape_imply3 (a b c d : ℕ)
     (ha : ExecEncodableVar a) (hb : ExecEncodableVar b) (hc : ExecEncodableVar c)
-    (hd : ExecEncodableVar d) : ExecClauseShape (imply3 a b c d) := by
-  apply execClauseShape_of_lits
-  intro l hl
-  simp at hl
-  rcases hl with rfl | rfl | rfl | rfl
-  · exact ha
-  · exact hb
-  · exact hc
-  · exact hd
+    (hd : ExecEncodableVar d) : ExecClauseShape (imply3 a b c d) :=
+  imply3_vars ha hb hc hd
 
 lemma execClauseShape_implyPos (a b : ℕ)
     (ha : ExecEncodableVar a) (hb : ExecEncodableVar b) :
-    ExecClauseShape (implyPos a b) := by
-  apply execClauseShape_of_lits
-  intro l hl
-  simp at hl
-  rcases hl with rfl | rfl
-  · exact ha
-  · exact hb
+    ExecClauseShape (implyPos a b) :=
+  implyPos_vars ha hb
 
 lemma execClauseShape_forbid3 (a b c : ℕ)
     (ha : ExecEncodableVar a) (hb : ExecEncodableVar b) (hc : ExecEncodableVar c) :
-    ExecClauseShape (forbid3 a b c) := by
-  apply execClauseShape_of_lits
-  intro l hl
-  simp at hl
-  rcases hl with rfl | rfl | rfl
-  · exact ha
-  · exact hb
-  · exact hc
+    ExecClauseShape (forbid3 a b c) :=
+  forbid3_vars ha hb hc
 
 lemma execClauseShape_atLeastOne (vs : List ℕ)
     (hvs : ∀ v ∈ vs, ExecEncodableVar v) :
-    ExecClauseShape (atLeastOne vs) := by
-  apply execClauseShape_of_lits
-  intro l hl
-  obtain ⟨v, hv, rfl⟩ := List.mem_map.mp (by simpa [atLeastOne] using hl)
-  exact hvs v hv
+    ExecClauseShape (atLeastOne vs) :=
+  clausesVarsSat_atLeastOne hvs
 
 lemma execClausesShape_atMostOne (vs : List ℕ)
     (hvs : ∀ v ∈ vs, ExecEncodableVar v) :
-    ExecClausesShape (atMostOne vs) := by
-  induction vs with
-  | nil =>
-      intro c hc
-      cases hc
-  | cons v vs ih =>
-      apply execClausesShape_append
-      · apply execClausesShape_map
-        intro w hw
-        apply execClauseShape_of_lits
-        intro l hl
-        simp at hl
-        rcases hl with rfl | rfl
-        · exact hvs v (by simp)
-        · exact hvs w (by simp [hw])
-      · apply ih
-        intro w hw
-        exact hvs w (by simp [hw])
+    ExecClausesShape (atMostOne vs) :=
+  clausesVarsSat_atMostOne hvs
 
 lemma execClausesShape_exactlyOne (vs : List ℕ)
     (hvs : ∀ v ∈ vs, ExecEncodableVar v) :
-    ExecClausesShape (exactlyOne vs) := by
-  intro c hc
-  simp only [exactlyOne, List.mem_cons] at hc
-  rcases hc with rfl | hc
-  · exact execClauseShape_atLeastOne vs hvs
-  · exact execClausesShape_atMostOne vs hvs c hc
+    ExecClausesShape (exactlyOne vs) :=
+  clausesVarsSat_exactlyOne hvs
 
 lemma execClausesShape_uniqueness (S A : List ℕ) (W T : ℕ) :
     ExecClausesShape (execUniquenessClauses S A W T) := by
