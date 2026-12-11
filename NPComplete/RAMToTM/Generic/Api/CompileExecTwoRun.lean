@@ -1254,6 +1254,580 @@ lemma compileLookupIters_exec_tworun (keyReg resReg sb : ℕ)
             show run (4 + i) r2 = run i (run 4 r2) from run_add 4 i r2]
           exact rdyn i (by omega)
 
+def CompileExecTwoRunContract (p : Program) : Prop :=
+  ∀ (sb : ℕ) (r1 r2 : RAM), r1.mem = r2.mem →
+    SegmentAt r1.program r1.pc (compile p r1.pc sb) →
+    SegmentAt r2.program r2.pc (compile p r2.pc sb) →
+    ∃ k, (run k r1).pc = r1.pc + codeLenP p ∧ (run k r2).pc = r2.pc + codeLenP p ∧
+      (run k r1).mem = Program.eval p r1.mem ∧ (run k r2).mem = Program.eval p r2.mem ∧
+      (∀ x, x < sb → (run k r1).regs x = r1.regs x) ∧
+      (∀ x, x < sb → (run k r2).regs x = r2.regs x) ∧
+      (run k r1).program = r1.program ∧ (run k r2).program = r2.program ∧
+      ∀ j < k, DynOpAgree (run j r1) (run j r2)
+
+lemma compile_exec_assign_tworun (r : ℕ) (e : Expr) :
+    CompileExecTwoRunContract (.assign r e) := by
+  intro sb r1 r2 hmem hseg1 hseg2
+  simp only [compile] at hseg1 hseg2
+  obtain ⟨k1, pc1a, pc1b, rd1a, rd1b, mem1a, mem1b, fr1a, fr1b, prog1a, prog1b, dyn1⟩ :=
+    compileExpr_exec_tworun e sb (sb + 1) (by omega) r1 r2 hmem hseg1.append_left
+      hseg2.append_left
+  have segtail1 : SegmentAt (run k1 r1).program (run k1 r1).pc
+      [Instruction.loadImm (sb + 1) r, Instruction.store sb (sb + 1)] := by
+    rw [prog1a, pc1a]; exact hseg1.append_right
+  have segtail2 : SegmentAt (run k1 r2).program (run k1 r2).pc
+      [Instruction.loadImm (sb + 1) r, Instruction.store sb (sb + 1)] := by
+    rw [prog1b, pc1b]; exact hseg2.append_right
+  obtain ⟨pc1, pc2, mem1, mem2, fr1, fr2, prog1, prog2, dyn⟩ :=
+    loadImm_store_exec_tworun sb (sb + 1) (sb + 1) sb r (by omega)
+      (run k1 r1) (run k1 r2) (by rw [mem1a, mem1b, hmem]) (Or.inl rfl)
+      (Or.inr (by rw [rd1a, rd1b, hmem])) segtail1 segtail2
+  have hrun1 : run (k1 + 2) r1 = run 2 (run k1 r1) := run_add k1 2 r1
+  have hrun2 : run (k1 + 2) r2 = run 2 (run k1 r2) := run_add k1 2 r2
+  refine ⟨k1 + 2, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  · rw [hrun1, pc1, pc1a, compileExpr_length]; simp only [codeLenP]; omega
+  · rw [hrun2, pc2, pc1b, compileExpr_length]; simp only [codeLenP]; omega
+  · rw [hrun1, mem1]
+    simp only [↓reduceIte, Nat.ne_add_one, mem1a, rd1a]
+    change writeReg (bankAsStore r1.mem) r (e.eval (bankAsStore r1.mem)) =
+      (Program.assign r e).eval (bankAsStore r1.mem)
+    rw [eval_assign]
+  · rw [hrun2, mem2]
+    simp only [↓reduceIte, Nat.ne_add_one, mem1b, rd1b]
+    change writeReg (bankAsStore r2.mem) r (e.eval (bankAsStore r2.mem)) =
+      (Program.assign r e).eval (bankAsStore r2.mem)
+    rw [eval_assign]
+  · intro x hx; rw [hrun1, fr1 x hx]; exact fr1a x (by omega) (by omega)
+  · intro x hx; rw [hrun2, fr2 x hx]; exact fr1b x (by omega) (by omega)
+  · rw [hrun1, prog1, prog1a]
+  · rw [hrun2, prog2, prog1b]
+  · intro j hj
+    rcases Nat.lt_or_ge j k1 with hj1 | hj1
+    · exact dyn1 j hj1
+    · obtain ⟨i, hi⟩ : ∃ i, j = k1 + i := ⟨j - k1, by omega⟩
+      rw [hi, run_add, run_add]
+      exact dyn i (by omega)
+
+lemma compile_exec_assignInd_tworun (eA eV : Expr) :
+    CompileExecTwoRunContract (.assignInd eA eV) := by
+  intro sb r1 r2 hmem hseg1 hseg2
+  simp only [compile] at hseg1 hseg2
+  rw [List.append_assoc] at hseg1 hseg2
+  obtain ⟨k1, pc1a, pc1b, rdA1, rdA2, mem1a, mem1b, fr1a, fr1b, prog1a, prog1b, dyn1⟩ :=
+    compileExpr_exec_tworun eA sb (sb + 2) (by omega) r1 r2 hmem hseg1.append_left
+      hseg2.append_left
+  have segB1 : SegmentAt (run k1 r1).program (run k1 r1).pc
+      (compileExpr eV (sb + 1) (sb + 2)) := by
+    rw [prog1a, pc1a]; exact hseg1.append_right.append_left
+  have segB2 : SegmentAt (run k1 r2).program (run k1 r2).pc
+      (compileExpr eV (sb + 1) (sb + 2)) := by
+    rw [prog1b, pc1b]; exact hseg2.append_right.append_left
+  obtain ⟨k2, pc2a, pc2b, rdV1, rdV2, mem2a, mem2b, fr2a, fr2b, prog2a, prog2b, dyn2⟩ :=
+    compileExpr_exec_tworun eV (sb + 1) (sb + 2) (by omega) (run k1 r1) (run k1 r2)
+      (by rw [mem1a, mem1b, hmem]) segB1 segB2
+  have segS1 : SegmentAt (run k2 (run k1 r1)).program (run k2 (run k1 r1)).pc
+      [Instruction.store (sb + 1) sb] := by
+    rw [prog2a, prog1a, pc2a, pc1a]; exact hseg1.append_right.append_right
+  have segS2 : SegmentAt (run k2 (run k1 r2)).program (run k2 (run k1 r2)).pc
+      [Instruction.store (sb + 1) sb] := by
+    rw [prog2b, prog1b, pc2b, pc1b]; exact hseg2.append_right.append_right
+  have hcurS1 : (run k2 (run k1 r1)).current = Instruction.store (sb + 1) sb := by
+    have := current_of_segment 0 segS1 (by simp) (run k2 (run k1 r1)) rfl rfl; simpa using this
+  have hcurS2 : (run k2 (run k1 r2)).current = Instruction.store (sb + 1) sb := by
+    have := current_of_segment 0 segS2 (by simp) (run k2 (run k1 r2)) rfl rfl; simpa using this
+  obtain ⟨sMem1, sPc1, sRegs1, sProg1⟩ :=
+    step_store (run k2 (run k1 r1)) (sb + 1) sb hcurS1
+  obtain ⟨sMem2, sPc2, sRegs2, sProg2⟩ :=
+    step_store (run k2 (run k1 r2)) (sb + 1) sb hcurS2
+  have hrun1 : run (k1 + k2 + 1) r1 = step (run k2 (run k1 r1)) := by
+    rw [show k1 + k2 + 1 = k1 + (k2 + 1) from by omega, run_add, run_succ_right]
+  have hrun2 : run (k1 + k2 + 1) r2 = step (run k2 (run k1 r2)) := by
+    rw [show k1 + k2 + 1 = k1 + (k2 + 1) from by omega, run_add, run_succ_right]
+  refine ⟨k1 + k2 + 1, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  · rw [hrun1, sPc1, pc2a, pc1a, compileExpr_length, compileExpr_length]
+    simp only [codeLenP]; omega
+  · rw [hrun2, sPc2, pc2b, pc1b, compileExpr_length, compileExpr_length]
+    simp only [codeLenP]; omega
+  · rw [hrun1, sMem1, fr2a sb (by omega) (by omega), rdA1, rdV1, mem2a, mem1a,
+      bankWrite_eq_writeReg]
+    change writeReg (bankAsStore r1.mem) (eA.eval (bankAsStore r1.mem))
+      (eV.eval (bankAsStore r1.mem)) =
+      (Program.assignInd eA eV).eval (bankAsStore r1.mem)
+    rw [eval_assignInd]
+  · rw [hrun2, sMem2, fr2b sb (by omega) (by omega), rdA2, rdV2, mem2b, mem1b,
+      bankWrite_eq_writeReg]
+    change writeReg (bankAsStore r2.mem) (eA.eval (bankAsStore r2.mem))
+      (eV.eval (bankAsStore r2.mem)) =
+      (Program.assignInd eA eV).eval (bankAsStore r2.mem)
+    rw [eval_assignInd]
+  · intro x hx; rw [hrun1, sRegs1, fr2a x (by omega) (by omega)]
+    exact fr1a x (by omega) (by omega)
+  · intro x hx; rw [hrun2, sRegs2, fr2b x (by omega) (by omega)]
+    exact fr1b x (by omega) (by omega)
+  · rw [hrun1, sProg1, prog2a, prog1a]
+  · rw [hrun2, sProg2, prog2b, prog1b]
+  · intro j hj
+    rcases Nat.lt_or_ge j k1 with hj1 | hj1
+    · exact dyn1 j hj1
+    rcases Nat.lt_or_ge j (k1 + k2) with hj2 | hj2
+    · obtain ⟨i, hieq⟩ : ∃ i, j = k1 + i := ⟨j - k1, by omega⟩
+      rw [hieq, run_add k1 i r1, run_add k1 i r2]
+      exact dyn2 i (by omega)
+    · have hjeq : j = k1 + k2 := by omega
+      subst hjeq
+      rw [run_add, run_add]
+      refine ⟨by rw [mem2a, mem2b, mem1a, mem1b, hmem], ?_⟩
+      simp only [hcurS1]
+      exact ⟨hcurS2, by rw [fr2a sb (by omega) (by omega), fr2b sb (by omega) (by omega),
+          rdA1, rdA2, hmem],
+        by rw [rdV1, rdV2, mem1a, mem1b, hmem]⟩
+
+lemma compile_exec_forN_tworun (n : Expr) (body : Program)
+    (ihbody : CompileExecTwoRunContract body) : CompileExecTwoRunContract (.forN n body) := by
+  intro sb r1 r2 hmem hseg1 hseg2
+  simp only [compile] at hseg1 hseg2
+  obtain ⟨k1, pc1a, pc1b, rd1a, rd1b, mem1a, mem1b, fr1a, fr1b, prog1a, prog1b, dyn1⟩ :=
+    compileExpr_exec_tworun n (sb + 1) (sb + 3) (by omega) r1 r2 hmem
+      hseg1.append_left.append_left hseg2.append_left.append_left
+  have seg2_1 : SegmentAt (run k1 r1).program (run k1 r1).pc
+      [Instruction.loadImm sb 0, Instruction.loadImm (sb + 2) 1] := by
+    rw [prog1a, pc1a]; exact hseg1.append_left.append_right
+  have seg2_2 : SegmentAt (run k1 r2).program (run k1 r2).pc
+      [Instruction.loadImm sb 0, Instruction.loadImm (sb + 2) 1] := by
+    rw [prog1b, pc1b]; exact hseg2.append_left.append_right
+  have hcurL0_1 : (run k1 r1).current = Instruction.loadImm sb 0 := by
+    have := current_of_segment 0 seg2_1 (by simp) (run k1 r1) rfl rfl; simpa using this
+  have hcurL0_2 : (run k1 r2).current = Instruction.loadImm sb 0 := by
+    have := current_of_segment 0 seg2_2 (by simp) (run k1 r2) rfl rfl; simpa using this
+  obtain ⟨l0regs1, l0pc1, l0mem1, l0prog1, l0fr1⟩ := step_loadImm (run k1 r1) sb 0 hcurL0_1
+  obtain ⟨l0regs2, l0pc2, l0mem2, l0prog2, l0fr2⟩ := step_loadImm (run k1 r2) sb 0 hcurL0_2
+  have hcurL1_1 : (step (run k1 r1)).current = Instruction.loadImm (sb + 2) 1 := by
+    have := current_of_segment 1 seg2_1 (by simp) (step (run k1 r1)) l0pc1 l0prog1
+    simpa using this
+  have hcurL1_2 : (step (run k1 r2)).current = Instruction.loadImm (sb + 2) 1 := by
+    have := current_of_segment 1 seg2_2 (by simp) (step (run k1 r2)) l0pc2 l0prog2
+    simpa using this
+  obtain ⟨l1regs1, l1pc1, l1mem1, l1prog1, l1fr1⟩ :=
+    step_loadImm (step (run k1 r1)) (sb + 2) 1 hcurL1_1
+  obtain ⟨l1regs2, l1pc2, l1mem2, l1prog2, l1fr2⟩ :=
+    step_loadImm (step (run k1 r2)) (sb + 2) 1 hcurL1_2
+  have hsL1 : run (k1 + 2) r1 = step (step (run k1 r1)) := by
+    rw [show k1 + 2 = k1 + 1 + 1 from rfl, run_succ_right, run_succ_right]
+  have hsL2 : run (k1 + 2) r2 = step (step (run k1 r2)) := by
+    rw [show k1 + 2 = k1 + 1 + 1 from rfl, run_succ_right, run_succ_right]
+  have hsLpc1 : (step (step (run k1 r1))).pc = r1.pc + codeLenE n + 2 := by
+    rw [l1pc1, l0pc1, pc1a, compileExpr_length]
+  have hsLpc2 : (step (step (run k1 r2))).pc = r2.pc + codeLenE n + 2 := by
+    rw [l1pc2, l0pc2, pc1b, compileExpr_length]
+  have hsLprog1 : (step (step (run k1 r1))).program = r1.program := by
+    rw [l1prog1, l0prog1, prog1a]
+  have hsLprog2 : (step (step (run k1 r2))).program = r2.program := by
+    rw [l1prog2, l0prog2, prog1b]
+  have hsLmem1 : (step (step (run k1 r1))).mem = r1.mem := by rw [l1mem1, l0mem1, mem1a]
+  have hsLmem2 : (step (step (run k1 r2))).mem = r2.mem := by rw [l1mem2, l0mem2, mem1b]
+  have hsLsb0_1 : (step (step (run k1 r1))).regs sb = 0 := by rw [l1fr1 sb (by omega), l0regs1]
+  have hsLsb0_2 : (step (step (run k1 r2))).regs sb = 0 := by rw [l1fr2 sb (by omega), l0regs2]
+  have hsLb1_1 : (step (step (run k1 r1))).regs (sb + 1) = n.eval r1.mem := by
+    rw [l1fr1 (sb + 1) (by omega), l0fr1 (sb + 1) (by omega), rd1a]
+  have hsLb1_2 : (step (step (run k1 r2))).regs (sb + 1) = n.eval r2.mem := by
+    rw [l1fr2 (sb + 1) (by omega), l0fr2 (sb + 1) (by omega), rd1b]
+  have hsLfr1 : ∀ x, x < sb → (step (step (run k1 r1))).regs x = r1.regs x := by
+    intro x hx; rw [l1fr1 x (by omega), l0fr1 x (by omega), fr1a x (by omega) (by omega)]
+  have hsLfr2 : ∀ x, x < sb → (step (step (run k1 r2))).regs x = r2.regs x := by
+    intro x hx; rw [l1fr2 x (by omega), l0fr2 x (by omega), fr1b x (by omega) (by omega)]
+  have hsegL1 : SegmentAt (step (step (run k1 r1))).program (r1.pc + codeLenE n + 2)
+      ([Instruction.branchIfLt sb (sb + 1) (r1.pc + codeLenE n + 4),
+        Instruction.jump (r1.pc + codeLenE n + codeLenP body + 6)] ++
+       compile body (r1.pc + codeLenE n + 4) (sb + 3) ++
+       [Instruction.add sb sb (sb + 2), Instruction.jump (r1.pc + codeLenE n + 2)]) := by
+    rw [hsLprog1]
+    have hb := hseg1.append_right
+    simp only [List.length_append, List.length_cons, List.length_nil, compileExpr_length] at hb
+    rw [show r1.pc + codeLenE n + 2 = r1.pc + (codeLenE n + 2) from by omega]; exact hb
+  have hsegL2 : SegmentAt (step (step (run k1 r2))).program (r2.pc + codeLenE n + 2)
+      ([Instruction.branchIfLt sb (sb + 1) (r2.pc + codeLenE n + 4),
+        Instruction.jump (r2.pc + codeLenE n + codeLenP body + 6)] ++
+       compile body (r2.pc + codeLenE n + 4) (sb + 3) ++
+       [Instruction.add sb sb (sb + 2), Instruction.jump (r2.pc + codeLenE n + 2)]) := by
+    rw [hsLprog2]
+    have hb := hseg2.append_right
+    simp only [List.length_append, List.length_cons, List.length_nil, compileExpr_length] at hb
+    rw [show r2.pc + codeLenE n + 2 = r2.pc + (codeLenE n + 2) from by omega]; exact hb
+  obtain ⟨kL, Lpc1, Lpc2, Lmem1, Lmem2, Lfr1, Lfr2, Lprog1, Lprog2, Ldyn⟩ :=
+    forN_loop_tworun body sb (r1.pc + codeLenE n) (r2.pc + codeLenE n) (n.eval r1.mem)
+      (ihbody (sb + 3)) (n.eval r1.mem) (step (step (run k1 r1))) (step (step (run k1 r2)))
+      (by rw [hsLmem1, hsLmem2, hmem]) hsegL1 hsegL2 hsLpc1 hsLpc2 hsLb1_1
+      (by rw [hsLb1_2, hmem]) l1regs1 l1regs2
+      (by rw [hsLsb0_1]; omega) (by rw [hsLsb0_2]; omega)
+  have hrunTot1 : run (k1 + 2 + kL) r1 = run kL (step (step (run k1 r1))) := by
+    rw [run_add, hsL1]
+  have hrunTot2 : run (k1 + 2 + kL) r2 = run kL (step (step (run k1 r2))) := by
+    rw [run_add, hsL2]
+  refine ⟨k1 + 2 + kL, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  · rw [hrunTot1, Lpc1]; simp only [codeLenP]; omega
+  · rw [hrunTot2, Lpc2]; simp only [codeLenP]; omega
+  · rw [hrunTot1, Lmem1, hsLmem1]
+    change loopEval body (n.eval (bankAsStore r1.mem)) (bankAsStore r1.mem) =
+      (Program.forN n body).eval (bankAsStore r1.mem)
+    rw [eval_forN]
+  · rw [hrunTot2, Lmem2, hmem, hsLmem2]
+    change loopEval body (n.eval (bankAsStore r2.mem)) (bankAsStore r2.mem) =
+      (Program.forN n body).eval (bankAsStore r2.mem)
+    rw [eval_forN]
+  · intro x hx; rw [hrunTot1, Lfr1 x hx, hsLfr1 x hx]
+  · intro x hx; rw [hrunTot2, Lfr2 x hx, hsLfr2 x hx]
+  · rw [hrunTot1, Lprog1, hsLprog1]
+  · rw [hrunTot2, Lprog2, hsLprog2]
+  · intro j hj
+    rcases Nat.lt_or_ge j k1 with hj1 | hj1
+    · exact dyn1 j hj1
+    rcases Nat.lt_or_ge j (k1 + 2) with hj2 | hj2
+    · rcases Nat.lt_or_ge j (k1 + 1) with hj3 | hj3
+      · have hjeq : j = k1 := by omega
+        subst hjeq
+        refine ⟨by rw [mem1a, mem1b, hmem], ?_⟩
+        simp only [hcurL0_1]; exact hcurL0_2
+      · have hjeq : j = k1 + 1 := by omega
+        subst hjeq
+        rw [show run (k1 + 1) r1 = step (run k1 r1) from run_succ_right k1 r1,
+          show run (k1 + 1) r2 = step (run k1 r2) from run_succ_right k1 r2]
+        refine ⟨by rw [l0mem1, l0mem2, mem1a, mem1b, hmem], ?_⟩
+        simp only [hcurL1_1]; exact hcurL1_2
+    · obtain ⟨i, hieq⟩ : ∃ i, j = k1 + 2 + i := ⟨j - (k1 + 2), by omega⟩
+      rw [hieq, run_add (k1 + 2) i r1, hsL1, run_add (k1 + 2) i r2, hsL2]
+      exact Ldyn i (by omega)
+
+lemma compile_exec_lookup_tworun (pairs : List (ℕ × ℕ)) (kReg vReg : ℕ) :
+    CompileExecTwoRunContract (.lookup pairs kReg vReg) := by
+  intro sb r1 r2 hmem hseg1 hseg2
+  simp only [compile] at hseg1 hseg2
+  have seg3_1 : SegmentAt r1.program r1.pc
+      [Instruction.loadImm sb kReg, Instruction.load (sb + 1) sb,
+       Instruction.loadImm (sb + 2) 0] := hseg1.append_left.append_left
+  have seg3_2 : SegmentAt r2.program r2.pc
+      [Instruction.loadImm sb kReg, Instruction.load (sb + 1) sb,
+       Instruction.loadImm (sb + 2) 0] := hseg2.append_left.append_left
+  have hc0_1 : r1.current = Instruction.loadImm sb kReg := by
+    have := current_of_segment 0 seg3_1 (by simp) r1 rfl rfl; simpa using this
+  have hc0_2 : r2.current = Instruction.loadImm sb kReg := by
+    have := current_of_segment 0 seg3_2 (by simp) r2 rfl rfl; simpa using this
+  obtain ⟨p0regs1, p0pc1, p0mem1, p0prog1, p0fr1⟩ := step_loadImm r1 sb kReg hc0_1
+  obtain ⟨p0regs2, p0pc2, p0mem2, p0prog2, p0fr2⟩ := step_loadImm r2 sb kReg hc0_2
+  have hc1_1 : (step r1).current = Instruction.load (sb + 1) sb := by
+    have := current_of_segment 1 seg3_1 (by simp) (step r1) p0pc1 p0prog1; simpa using this
+  have hc1_2 : (step r2).current = Instruction.load (sb + 1) sb := by
+    have := current_of_segment 1 seg3_2 (by simp) (step r2) p0pc2 p0prog2; simpa using this
+  obtain ⟨p1regs1, p1pc1, p1mem1, p1prog1, p1fr1⟩ := step_load (step r1) (sb + 1) sb hc1_1
+  obtain ⟨p1regs2, p1pc2, p1mem2, p1prog2, p1fr2⟩ := step_load (step r2) (sb + 1) sb hc1_2
+  have hp2pc1 : (step (step r1)).pc = r1.pc + 2 := by rw [p1pc1, p0pc1]
+  have hp2pc2 : (step (step r2)).pc = r2.pc + 2 := by rw [p1pc2, p0pc2]
+  have hp2prog1 : (step (step r1)).program = r1.program := by rw [p1prog1, p0prog1]
+  have hp2prog2 : (step (step r2)).program = r2.program := by rw [p1prog2, p0prog2]
+  have hc2_1 : (step (step r1)).current = Instruction.loadImm (sb + 2) 0 := by
+    have := current_of_segment 2 seg3_1 (by simp) (step (step r1)) hp2pc1 hp2prog1
+    simpa using this
+  have hc2_2 : (step (step r2)).current = Instruction.loadImm (sb + 2) 0 := by
+    have := current_of_segment 2 seg3_2 (by simp) (step (step r2)) hp2pc2 hp2prog2
+    simpa using this
+  obtain ⟨p2regs1, p2pc1, p2mem1, p2prog1, p2fr1⟩ :=
+    step_loadImm (step (step r1)) (sb + 2) 0 hc2_1
+  obtain ⟨p2regs2, p2pc2, p2mem2, p2prog2, p2fr2⟩ :=
+    step_loadImm (step (step r2)) (sb + 2) 0 hc2_2
+  have hstep3_1 : run 3 r1 = step (step (step r1)) := rfl
+  have hstep3_2 : run 3 r2 = step (step (step r2)) := rfl
+  have hMpc1 : (run 3 r1).pc = r1.pc + 3 := by rw [hstep3_1, p2pc1, p1pc1, p0pc1]
+  have hMpc2 : (run 3 r2).pc = r2.pc + 3 := by rw [hstep3_2, p2pc2, p1pc2, p0pc2]
+  have hMprog1 : (run 3 r1).program = r1.program := by rw [hstep3_1, p2prog1, p1prog1, p0prog1]
+  have hMprog2 : (run 3 r2).program = r2.program := by rw [hstep3_2, p2prog2, p1prog2, p0prog2]
+  have hMmem1 : (run 3 r1).mem = r1.mem := by rw [hstep3_1, p2mem1, p1mem1, p0mem1]
+  have hMmem2 : (run 3 r2).mem = r2.mem := by rw [hstep3_2, p2mem2, p1mem2, p0mem2]
+  have hMkey1 : (run 3 r1).regs (sb + 1) = r1.mem kReg := by
+    rw [hstep3_1, p2fr1 (sb + 1) (by omega), p1regs1, p0mem1, p0regs1]
+  have hMkey2 : (run 3 r2).regs (sb + 1) = r2.mem kReg := by
+    rw [hstep3_2, p2fr2 (sb + 1) (by omega), p1regs2, p0mem2, p0regs2]
+  have hMres0_1 : (run 3 r1).regs (sb + 2) = 0 := by rw [hstep3_1, p2regs1]
+  have hMres0_2 : (run 3 r2).regs (sb + 2) = 0 := by rw [hstep3_2, p2regs2]
+  have hMfr1 : ∀ x, x < sb → (run 3 r1).regs x = r1.regs x := by
+    intro x hx; rw [hstep3_1, p2fr1 x (by omega), p1fr1 x (by omega), p0fr1 x (by omega)]
+  have hMfr2 : ∀ x, x < sb → (run 3 r2).regs x = r2.regs x := by
+    intro x hx; rw [hstep3_2, p2fr2 x (by omega), p1fr2 x (by omega), p0fr2 x (by omega)]
+  have hMkeyeq : (run 3 r1).regs (sb + 1) = (run 3 r2).regs (sb + 1) := by
+    rw [hMkey1, hMkey2, hmem]
+  have segLookup1 : SegmentAt (run 3 r1).program (run 3 r1).pc
+      (compileLookupIters pairs.reverse (sb + 1) (sb + 2) sb (run 3 r1).pc) := by
+    rw [hMprog1, hMpc1]; simpa using hseg1.append_left.append_right
+  have segLookup2 : SegmentAt (run 3 r2).program (run 3 r2).pc
+      (compileLookupIters pairs.reverse (sb + 1) (sb + 2) sb (run 3 r2).pc) := by
+    rw [hMprog2, hMpc2]; simpa using hseg2.append_left.append_right
+  obtain ⟨kI, Ipc1, Ipc2, Imem1, Imem2, Ires1, Ires2, Ifr1, Ifr2, Iprog1, Iprog2, Idyn⟩ :=
+    compileLookupIters_exec_tworun (sb + 1) (sb + 2) sb (by omega) (by omega) (by omega)
+      pairs.reverse (run 3 r1) (run 3 r2) (by rw [hMmem1, hMmem2, hmem]) hMkeyeq
+      segLookup1 segLookup2
+  have segLast1 : SegmentAt (run kI (run 3 r1)).program (run kI (run 3 r1)).pc
+      [Instruction.loadImm sb vReg, Instruction.store (sb + 2) sb] := by
+    rw [Iprog1, hMprog1, Ipc1, hMpc1]
+    have hb := hseg1.append_right
+    simp only [List.length_append, List.length_cons, List.length_nil,
+      compileLookupIters_length] at hb
+    rw [show r1.pc + 3 + 5 * pairs.reverse.length
+      = r1.pc + (3 + 5 * pairs.reverse.length) from by omega]
+    exact hb
+  have segLast2 : SegmentAt (run kI (run 3 r2)).program (run kI (run 3 r2)).pc
+      [Instruction.loadImm sb vReg, Instruction.store (sb + 2) sb] := by
+    rw [Iprog2, hMprog2, Ipc2, hMpc2]
+    have hb := hseg2.append_right
+    simp only [List.length_append, List.length_cons, List.length_nil,
+      compileLookupIters_length] at hb
+    rw [show r2.pc + 3 + 5 * pairs.reverse.length
+      = r2.pc + (3 + 5 * pairs.reverse.length) from by omega]
+    exact hb
+  have hcL0_1 : (run kI (run 3 r1)).current = Instruction.loadImm sb vReg := by
+    have := current_of_segment 0 segLast1 (by simp) (run kI (run 3 r1)) rfl rfl
+    simpa using this
+  have hcL0_2 : (run kI (run 3 r2)).current = Instruction.loadImm sb vReg := by
+    have := current_of_segment 0 segLast2 (by simp) (run kI (run 3 r2)) rfl rfl
+    simpa using this
+  obtain ⟨L0regs1, L0pc1, L0mem1, L0prog1, L0fr1⟩ :=
+    step_loadImm (run kI (run 3 r1)) sb vReg hcL0_1
+  obtain ⟨L0regs2, L0pc2, L0mem2, L0prog2, L0fr2⟩ :=
+    step_loadImm (run kI (run 3 r2)) sb vReg hcL0_2
+  have hcL1_1 : (step (run kI (run 3 r1))).current = Instruction.store (sb + 2) sb := by
+    have := current_of_segment 1 segLast1 (by simp) (step (run kI (run 3 r1))) L0pc1 L0prog1
+    simpa using this
+  have hcL1_2 : (step (run kI (run 3 r2))).current = Instruction.store (sb + 2) sb := by
+    have := current_of_segment 1 segLast2 (by simp) (step (run kI (run 3 r2))) L0pc2 L0prog2
+    simpa using this
+  obtain ⟨L1mem1, L1pc1, L1regs1, L1prog1⟩ :=
+    step_store (step (run kI (run 3 r1))) (sb + 2) sb hcL1_1
+  obtain ⟨L1mem2, L1pc2, L1regs2, L1prog2⟩ :=
+    step_store (step (run kI (run 3 r2))) (sb + 2) sb hcL1_2
+  have hrunTot1 : run (3 + kI + 2) r1 = step (step (run kI (run 3 r1))) := by
+    rw [show 3 + kI + 2 = 3 + kI + 1 + 1 from by omega, run_succ_right, run_succ_right, run_add]
+  have hrunTot2 : run (3 + kI + 2) r2 = step (step (run kI (run 3 r2))) := by
+    rw [show 3 + kI + 2 = 3 + kI + 1 + 1 from by omega, run_succ_right, run_succ_right, run_add]
+  refine ⟨3 + kI + 2, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  · rw [hrunTot1, L1pc1, L0pc1, Ipc1, hMpc1, List.length_reverse]; simp only [codeLenP]; omega
+  · rw [hrunTot2, L1pc2, L0pc2, Ipc2, hMpc2, List.length_reverse]; simp only [codeLenP]; omega
+  · rw [hrunTot1, L1mem1, L0regs1, L0fr1 (sb + 2) (by omega), Ires1, hMkey1, hMres0_1,
+      lookupFold_reverse, L0mem1, Imem1, hMmem1, bankWrite_eq_writeReg]
+    change writeReg (bankAsStore r1.mem) vReg (findVal pairs (bankAsStore r1.mem kReg)) =
+      (Program.lookup pairs kReg vReg).eval (bankAsStore r1.mem)
+    rw [eval_lookup]
+  · rw [hrunTot2, L1mem2, L0regs2, L0fr2 (sb + 2) (by omega), Ires2, hMkey2, hMres0_2,
+      lookupFold_reverse, L0mem2, Imem2, hMmem2, bankWrite_eq_writeReg]
+    change writeReg (bankAsStore r2.mem) vReg (findVal pairs (bankAsStore r2.mem kReg)) =
+      (Program.lookup pairs kReg vReg).eval (bankAsStore r2.mem)
+    rw [eval_lookup]
+  · intro x hx
+    rw [hrunTot1, L1regs1, L0fr1 x (by omega), Ifr1 x (by omega) (by omega), hMfr1 x hx]
+  · intro x hx
+    rw [hrunTot2, L1regs2, L0fr2 x (by omega), Ifr2 x (by omega) (by omega), hMfr2 x hx]
+  · rw [hrunTot1, L1prog1, L0prog1, Iprog1, hMprog1]
+  · rw [hrunTot2, L1prog2, L0prog2, Iprog2, hMprog2]
+  · intro j hj
+    rcases Nat.lt_or_ge j 3 with hj0 | hj0
+    · interval_cases j
+      · simp only [run_zero]
+        refine ⟨hmem, ?_⟩; simp only [hc0_1]; exact hc0_2
+      · rw [show run 1 r1 = step r1 from rfl, show run 1 r2 = step r2 from rfl]
+        refine ⟨by rw [p0mem1, p0mem2, hmem], ?_⟩
+        simp only [hc1_1]
+        exact ⟨hc1_2, by rw [p0regs1, p0regs2]⟩
+      · rw [show run 2 r1 = step (step r1) from rfl, show run 2 r2 = step (step r2) from rfl]
+        refine ⟨by rw [p1mem1, p1mem2, p0mem1, p0mem2, hmem], ?_⟩
+        simp only [hc2_1]; exact hc2_2
+    rcases Nat.lt_or_ge j (3 + kI) with hj1 | hj1
+    · obtain ⟨i, hieq⟩ : ∃ i, j = 3 + i := ⟨j - 3, by omega⟩
+      rw [hieq, run_add 3 i r1, run_add 3 i r2]
+      exact Idyn i (by omega)
+    rcases Nat.lt_or_ge j (3 + kI + 1) with hj2 | hj2
+    · have hjeq : j = 3 + kI := by omega
+      subst hjeq
+      rw [run_add 3 kI r1, run_add 3 kI r2]
+      refine ⟨by rw [Imem1, Imem2, hMmem1, hMmem2, hmem], ?_⟩
+      simp only [hcL0_1]; exact hcL0_2
+    · have hjeq : j = 3 + (kI + 1) := by omega
+      subst hjeq
+      rw [run_add 3 (kI + 1) r1, run_add 3 (kI + 1) r2,
+        show run (kI + 1) (run 3 r1) = step (run kI (run 3 r1)) from
+          run_succ_right kI (run 3 r1),
+        show run (kI + 1) (run 3 r2) = step (run kI (run 3 r2)) from
+          run_succ_right kI (run 3 r2)]
+      refine ⟨by rw [L0mem1, L0mem2, Imem1, Imem2, hMmem1, hMmem2, hmem], ?_⟩
+      simp only [hcL1_1]
+      exact ⟨hcL1_2, by rw [L0regs1, L0regs2],
+        by rw [L0fr1 (sb + 2) (by omega), L0fr2 (sb + 2) (by omega), Ires1, Ires2, hMkey1,
+          hMkey2, hMres0_1, hMres0_2, hmem]⟩
+
+lemma compile_exec_ifNZ_tworun (e : Expr) (t f : Program)
+    (iht : CompileExecTwoRunContract t) (ihf : CompileExecTwoRunContract f) :
+    CompileExecTwoRunContract (.ifNZ e t f) := by
+  intro sb r1 r2 hmem hseg1 hseg2
+  simp only [compile] at hseg1 hseg2
+  simp only [List.append_assoc] at hseg1 hseg2
+  obtain ⟨k1, pc1a, pc1b, rd1a, rd1b, mem1a, mem1b, fr1a, fr1b, prog1a, prog1b, dyn1⟩ :=
+    compileExpr_exec_tworun e sb (sb + 1) (by omega) r1 r2 hmem hseg1.append_left
+      hseg2.append_left
+  have segBr1 : SegmentAt (run k1 r1).program (run k1 r1).pc
+      [Instruction.branchIfNZ sb (r1.pc + codeLenE e + codeLenP f + 2)] := by
+    rw [prog1a, pc1a]; exact hseg1.append_right.append_left
+  have segBr2 : SegmentAt (run k1 r2).program (run k1 r2).pc
+      [Instruction.branchIfNZ sb (r2.pc + codeLenE e + codeLenP f + 2)] := by
+    rw [prog1b, pc1b]; exact hseg2.append_right.append_left
+  have hcurBr1 : (run k1 r1).current =
+      Instruction.branchIfNZ sb (r1.pc + codeLenE e + codeLenP f + 2) := by
+    have := current_of_segment 0 segBr1 (by simp) (run k1 r1) rfl rfl; simpa using this
+  have hcurBr2 : (run k1 r2).current =
+      Instruction.branchIfNZ sb (r2.pc + codeLenE e + codeLenP f + 2) := by
+    have := current_of_segment 0 segBr2 (by simp) (run k1 r2) rfl rfl; simpa using this
+  obtain ⟨brPc1, brMem1, brRegs1, brProg1⟩ := step_branchIfNZ (run k1 r1) sb _ hcurBr1
+  obtain ⟨brPc2, brMem2, brRegs2, brProg2⟩ := step_branchIfNZ (run k1 r2) sb _ hcurBr2
+  have hbrpc1 : (run k1 r1).pc = r1.pc + codeLenE e := by rw [pc1a, compileExpr_length]
+  have hbrpc2 : (run k1 r2).pc = r2.pc + codeLenE e := by rw [pc1b, compileExpr_length]
+  have hprogbr1 : (step (run k1 r1)).program = r1.program := by rw [brProg1, prog1a]
+  have hprogbr2 : (step (run k1 r2)).program = r2.program := by rw [brProg2, prog1b]
+  have hmembr1 : (step (run k1 r1)).mem = r1.mem := by rw [brMem1, mem1a]
+  have hmembr2 : (step (run k1 r2)).mem = r2.mem := by rw [brMem2, mem1b]
+  have hrd2 : e.eval r1.mem = e.eval r2.mem := by rw [hmem]
+  by_cases hc : e.eval r1.mem = 0
+  · have hbrpc0_1 : (step (run k1 r1)).pc = r1.pc + codeLenE e + 1 := by
+      rw [brPc1, rd1a, hbrpc1]; simp [hc]
+    have hbrpc0_2 : (step (run k1 r2)).pc = r2.pc + codeLenE e + 1 := by
+      rw [brPc2, rd1b, hbrpc2]; simp [hc, ← hrd2]
+    have segF1 : SegmentAt (step (run k1 r1)).program (step (run k1 r1)).pc
+        (compile f (step (run k1 r1)).pc (sb + 1)) := by
+      rw [hprogbr1, hbrpc0_1]
+      simpa [compileExpr_length] using hseg1.append_right.append_right.append_left
+    have segF2 : SegmentAt (step (run k1 r2)).program (step (run k1 r2)).pc
+        (compile f (step (run k1 r2)).pc (sb + 1)) := by
+      rw [hprogbr2, hbrpc0_2]
+      simpa [compileExpr_length] using hseg2.append_right.append_right.append_left
+    obtain ⟨kf, fpc1, fpc2, fmem1, fmem2, ffr1, ffr2, fprog1, fprog2, fdyn⟩ :=
+      ihf (sb + 1) (step (run k1 r1)) (step (run k1 r2))
+        (by rw [hmembr1, hmembr2, hmem]) segF1 segF2
+    have segJ1 : SegmentAt (run kf (step (run k1 r1))).program (run kf (step (run k1 r1))).pc
+        [Instruction.jump (r1.pc + codeLenE e + codeLenP f + codeLenP t + 2)] := by
+      rw [fprog1, hprogbr1, fpc1, hbrpc0_1]
+      simpa [compileExpr_length, compile_length] using
+        hseg1.append_right.append_right.append_right.append_left
+    have segJ2 : SegmentAt (run kf (step (run k1 r2))).program (run kf (step (run k1 r2))).pc
+        [Instruction.jump (r2.pc + codeLenE e + codeLenP f + codeLenP t + 2)] := by
+      rw [fprog2, hprogbr2, fpc2, hbrpc0_2]
+      simpa [compileExpr_length, compile_length] using
+        hseg2.append_right.append_right.append_right.append_left
+    have hcurJ1 : (run kf (step (run k1 r1))).current =
+        Instruction.jump (r1.pc + codeLenE e + codeLenP f + codeLenP t + 2) := by
+      have := current_of_segment 0 segJ1 (by simp) (run kf (step (run k1 r1))) rfl rfl
+      simpa using this
+    have hcurJ2 : (run kf (step (run k1 r2))).current =
+        Instruction.jump (r2.pc + codeLenE e + codeLenP f + codeLenP t + 2) := by
+      have := current_of_segment 0 segJ2 (by simp) (run kf (step (run k1 r2))) rfl rfl
+      simpa using this
+    obtain ⟨jPc1, jMem1, jRegs1, jProg1⟩ := step_jump (run kf (step (run k1 r1))) _ hcurJ1
+    obtain ⟨jPc2, jMem2, jRegs2, jProg2⟩ := step_jump (run kf (step (run k1 r2))) _ hcurJ2
+    have hrunElse1 : run (k1 + kf + 2) r1 = step (run kf (step (run k1 r1))) := by
+      rw [show k1 + kf + 2 = (k1 + 1) + kf + 1 from by omega, run_succ_right, run_add,
+        run_succ_right]
+    have hrunElse2 : run (k1 + kf + 2) r2 = step (run kf (step (run k1 r2))) := by
+      rw [show k1 + kf + 2 = (k1 + 1) + kf + 1 from by omega, run_succ_right, run_add,
+        run_succ_right]
+    refine ⟨k1 + kf + 2, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+    · rw [hrunElse1, jPc1]; simp only [codeLenP]; omega
+    · rw [hrunElse2, jPc2]; simp only [codeLenP]; omega
+    · rw [hrunElse1, jMem1, fmem1, hmembr1]
+      change f.eval (bankAsStore r1.mem) = (Program.ifNZ e t f).eval (bankAsStore r1.mem)
+      rw [eval_ifNZ]
+      simp [hc]
+    · rw [hrunElse2, jMem2, fmem2, hmembr2]
+      change f.eval (bankAsStore r2.mem) = (Program.ifNZ e t f).eval (bankAsStore r2.mem)
+      rw [eval_ifNZ]
+      simp [hc, ← hrd2]
+    · intro x hx
+      rw [hrunElse1, jRegs1, ffr1 x (by omega), brRegs1]; exact fr1a x (by omega) (by omega)
+    · intro x hx
+      rw [hrunElse2, jRegs2, ffr2 x (by omega), brRegs2]; exact fr1b x (by omega) (by omega)
+    · rw [hrunElse1, jProg1, fprog1, hprogbr1]
+    · rw [hrunElse2, jProg2, fprog2, hprogbr2]
+    · intro j hj
+      rcases Nat.lt_or_ge j k1 with hj1 | hj1
+      · exact dyn1 j hj1
+      rcases Nat.lt_or_ge j (k1 + 1) with hj2 | hj2
+      · have hjeq : j = k1 := by omega
+        subst hjeq
+        refine ⟨by rw [mem1a, mem1b, hmem], ?_⟩
+        simp only [hcurBr1]
+        exact ⟨⟨r2.pc + codeLenE e + codeLenP f + 2, hcurBr2⟩, by rw [rd1a, rd1b, hmem]⟩
+      rcases Nat.lt_or_ge j (k1 + 1 + kf) with hj3 | hj3
+      · obtain ⟨i, hieq⟩ : ∃ i, j = k1 + 1 + i := ⟨j - (k1 + 1), by omega⟩
+        rw [hieq, run_add (k1 + 1) i r1, run_succ_right k1 r1,
+          run_add (k1 + 1) i r2, run_succ_right k1 r2]
+        exact fdyn i (by omega)
+      · have hjeq : j = k1 + 1 + kf := by omega
+        subst hjeq
+        rw [run_add (k1 + 1) kf r1, run_succ_right k1 r1,
+          run_add (k1 + 1) kf r2, run_succ_right k1 r2]
+        refine ⟨by rw [fmem1, fmem2, hmembr1, hmembr2, hmem], ?_⟩
+        simp only [hcurJ1]
+        exact ⟨r2.pc + codeLenE e + codeLenP f + codeLenP t + 2, hcurJ2⟩
+  · have hbrpc1_1 : (step (run k1 r1)).pc = r1.pc + codeLenE e + codeLenP f + 2 := by
+      rw [brPc1, rd1a]; simp [hc]
+    have hbrpc1_2 : (step (run k1 r2)).pc = r2.pc + codeLenE e + codeLenP f + 2 := by
+      rw [brPc2, rd1b]; simp [hc, ← hrd2]
+    have segT1 : SegmentAt (step (run k1 r1)).program (step (run k1 r1)).pc
+        (compile t (step (run k1 r1)).pc (sb + 1)) := by
+      have h := hseg1.append_right.append_right.append_right.append_right
+      rw [compileExpr_length, compile_length] at h
+      simp only [List.length_cons, List.length_nil] at h
+      rw [show r1.pc + codeLenE e + 1 + codeLenP f + 1
+        = r1.pc + codeLenE e + codeLenP f + 2 from by omega] at h
+      rw [hprogbr1, hbrpc1_1]; exact h
+    have segT2 : SegmentAt (step (run k1 r2)).program (step (run k1 r2)).pc
+        (compile t (step (run k1 r2)).pc (sb + 1)) := by
+      have h := hseg2.append_right.append_right.append_right.append_right
+      rw [compileExpr_length, compile_length] at h
+      simp only [List.length_cons, List.length_nil] at h
+      rw [show r2.pc + codeLenE e + 1 + codeLenP f + 1
+        = r2.pc + codeLenE e + codeLenP f + 2 from by omega] at h
+      rw [hprogbr2, hbrpc1_2]; exact h
+    obtain ⟨kt, tpc1, tpc2, tmem1, tmem2, tfr1, tfr2, tprog1, tprog2, tdyn⟩ :=
+      iht (sb + 1) (step (run k1 r1)) (step (run k1 r2))
+        (by rw [hmembr1, hmembr2, hmem]) segT1 segT2
+    have hrunThen1 : run (k1 + kt + 1) r1 = run kt (step (run k1 r1)) := by
+      rw [show k1 + kt + 1 = (k1 + 1) + kt from by omega, run_add, run_succ_right]
+    have hrunThen2 : run (k1 + kt + 1) r2 = run kt (step (run k1 r2)) := by
+      rw [show k1 + kt + 1 = (k1 + 1) + kt from by omega, run_add, run_succ_right]
+    refine ⟨k1 + kt + 1, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+    · rw [hrunThen1, tpc1, hbrpc1_1]; simp only [codeLenP]; omega
+    · rw [hrunThen2, tpc2, hbrpc1_2]; simp only [codeLenP]; omega
+    · rw [hrunThen1, tmem1, hmembr1]
+      change t.eval (bankAsStore r1.mem) = (Program.ifNZ e t f).eval (bankAsStore r1.mem)
+      rw [eval_ifNZ]
+      simp [hc]
+    · rw [hrunThen2, tmem2, hmembr2]
+      change t.eval (bankAsStore r2.mem) = (Program.ifNZ e t f).eval (bankAsStore r2.mem)
+      rw [eval_ifNZ]
+      simp [hc, ← hrd2]
+    · intro x hx; rw [hrunThen1, tfr1 x (by omega), brRegs1]
+      exact fr1a x (by omega) (by omega)
+    · intro x hx; rw [hrunThen2, tfr2 x (by omega), brRegs2]
+      exact fr1b x (by omega) (by omega)
+    · rw [hrunThen1, tprog1, hprogbr1]
+    · rw [hrunThen2, tprog2, hprogbr2]
+    · intro j hj
+      rcases Nat.lt_or_ge j k1 with hj1 | hj1
+      · exact dyn1 j hj1
+      rcases Nat.lt_or_ge j (k1 + 1) with hj2 | hj2
+      · have hjeq : j = k1 := by omega
+        subst hjeq
+        refine ⟨by rw [mem1a, mem1b, hmem], ?_⟩
+        simp only [hcurBr1]
+        exact ⟨⟨r2.pc + codeLenE e + codeLenP f + 2, hcurBr2⟩, by rw [rd1a, rd1b, hmem]⟩
+      · obtain ⟨i, hieq⟩ : ∃ i, j = k1 + 1 + i := ⟨j - (k1 + 1), by omega⟩
+        rw [hieq, run_add (k1 + 1) i r1, run_succ_right k1 r1,
+          run_add (k1 + 1) i r2, run_succ_right k1 r2]
+        exact tdyn i (by omega)
+
+
 /-- The two-run companion to `compile_exec` itself, obtained by
     structural induction on `p`. `.seq` delegates entirely to `seq_exec_tworun` (applying the
     induction hypotheses at the outer `sb`); `.forN`/`.scanList`/`.lookup` delegate their loop
@@ -1288,234 +1862,14 @@ lemma compile_exec_tworun : ∀ (p : Program) (sb : ℕ) (r1 r2 : RAM), r1.mem =
         fun x _ => rfl, fun x _ => rfl, rfl, rfl,
         fun j hj => absurd hj (Nat.not_lt_zero j)⟩
   | assign r e =>
-      intro sb r1 r2 hmem hseg1 hseg2
-      simp only [compile] at hseg1 hseg2
-      obtain ⟨k1, pc1a, pc1b, rd1a, rd1b, mem1a, mem1b, fr1a, fr1b, prog1a, prog1b, dyn1⟩ :=
-        compileExpr_exec_tworun e sb (sb + 1) (by omega) r1 r2 hmem hseg1.append_left
-          hseg2.append_left
-      have segtail1 : SegmentAt (run k1 r1).program (run k1 r1).pc
-          [Instruction.loadImm (sb + 1) r, Instruction.store sb (sb + 1)] := by
-        rw [prog1a, pc1a]; exact hseg1.append_right
-      have segtail2 : SegmentAt (run k1 r2).program (run k1 r2).pc
-          [Instruction.loadImm (sb + 1) r, Instruction.store sb (sb + 1)] := by
-        rw [prog1b, pc1b]; exact hseg2.append_right
-      obtain ⟨pc1, pc2, mem1, mem2, fr1, fr2, prog1, prog2, dyn⟩ :=
-        loadImm_store_exec_tworun sb (sb + 1) (sb + 1) sb r (by omega)
-          (run k1 r1) (run k1 r2) (by rw [mem1a, mem1b, hmem]) (Or.inl rfl)
-          (Or.inr (by rw [rd1a, rd1b, hmem])) segtail1 segtail2
-      have hrun1 : run (k1 + 2) r1 = run 2 (run k1 r1) := run_add k1 2 r1
-      have hrun2 : run (k1 + 2) r2 = run 2 (run k1 r2) := run_add k1 2 r2
-      refine ⟨k1 + 2, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-      · rw [hrun1, pc1, pc1a, compileExpr_length]; simp only [codeLenP]; omega
-      · rw [hrun2, pc2, pc1b, compileExpr_length]; simp only [codeLenP]; omega
-      · rw [hrun1, mem1]
-        simp only [↓reduceIte, Nat.ne_add_one, mem1a, rd1a]
-        change writeReg (bankAsStore r1.mem) r (e.eval (bankAsStore r1.mem)) =
-          (Program.assign r e).eval (bankAsStore r1.mem)
-        rw [eval_assign]
-      · rw [hrun2, mem2]
-        simp only [↓reduceIte, Nat.ne_add_one, mem1b, rd1b]
-        change writeReg (bankAsStore r2.mem) r (e.eval (bankAsStore r2.mem)) =
-          (Program.assign r e).eval (bankAsStore r2.mem)
-        rw [eval_assign]
-      · intro x hx; rw [hrun1, fr1 x hx]; exact fr1a x (by omega) (by omega)
-      · intro x hx; rw [hrun2, fr2 x hx]; exact fr1b x (by omega) (by omega)
-      · rw [hrun1, prog1, prog1a]
-      · rw [hrun2, prog2, prog1b]
-      · intro j hj
-        rcases Nat.lt_or_ge j k1 with hj1 | hj1
-        · exact dyn1 j hj1
-        · obtain ⟨i, hi⟩ : ∃ i, j = k1 + i := ⟨j - k1, by omega⟩
-          rw [hi, run_add, run_add]
-          exact dyn i (by omega)
+      exact compile_exec_assign_tworun r e
   | assignInd eA eV =>
-      intro sb r1 r2 hmem hseg1 hseg2
-      simp only [compile] at hseg1 hseg2
-      rw [List.append_assoc] at hseg1 hseg2
-      obtain ⟨k1, pc1a, pc1b, rdA1, rdA2, mem1a, mem1b, fr1a, fr1b, prog1a, prog1b, dyn1⟩ :=
-        compileExpr_exec_tworun eA sb (sb + 2) (by omega) r1 r2 hmem hseg1.append_left
-          hseg2.append_left
-      have segB1 : SegmentAt (run k1 r1).program (run k1 r1).pc
-          (compileExpr eV (sb + 1) (sb + 2)) := by
-        rw [prog1a, pc1a]; exact hseg1.append_right.append_left
-      have segB2 : SegmentAt (run k1 r2).program (run k1 r2).pc
-          (compileExpr eV (sb + 1) (sb + 2)) := by
-        rw [prog1b, pc1b]; exact hseg2.append_right.append_left
-      obtain ⟨k2, pc2a, pc2b, rdV1, rdV2, mem2a, mem2b, fr2a, fr2b, prog2a, prog2b, dyn2⟩ :=
-        compileExpr_exec_tworun eV (sb + 1) (sb + 2) (by omega) (run k1 r1) (run k1 r2)
-          (by rw [mem1a, mem1b, hmem]) segB1 segB2
-      have segS1 : SegmentAt (run k2 (run k1 r1)).program (run k2 (run k1 r1)).pc
-          [Instruction.store (sb + 1) sb] := by
-        rw [prog2a, prog1a, pc2a, pc1a]; exact hseg1.append_right.append_right
-      have segS2 : SegmentAt (run k2 (run k1 r2)).program (run k2 (run k1 r2)).pc
-          [Instruction.store (sb + 1) sb] := by
-        rw [prog2b, prog1b, pc2b, pc1b]; exact hseg2.append_right.append_right
-      have hcurS1 : (run k2 (run k1 r1)).current = Instruction.store (sb + 1) sb := by
-        have := current_of_segment 0 segS1 (by simp) (run k2 (run k1 r1)) rfl rfl; simpa using this
-      have hcurS2 : (run k2 (run k1 r2)).current = Instruction.store (sb + 1) sb := by
-        have := current_of_segment 0 segS2 (by simp) (run k2 (run k1 r2)) rfl rfl; simpa using this
-      obtain ⟨sMem1, sPc1, sRegs1, sProg1⟩ :=
-        step_store (run k2 (run k1 r1)) (sb + 1) sb hcurS1
-      obtain ⟨sMem2, sPc2, sRegs2, sProg2⟩ :=
-        step_store (run k2 (run k1 r2)) (sb + 1) sb hcurS2
-      have hrun1 : run (k1 + k2 + 1) r1 = step (run k2 (run k1 r1)) := by
-        rw [show k1 + k2 + 1 = k1 + (k2 + 1) from by omega, run_add, run_succ_right]
-      have hrun2 : run (k1 + k2 + 1) r2 = step (run k2 (run k1 r2)) := by
-        rw [show k1 + k2 + 1 = k1 + (k2 + 1) from by omega, run_add, run_succ_right]
-      refine ⟨k1 + k2 + 1, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-      · rw [hrun1, sPc1, pc2a, pc1a, compileExpr_length, compileExpr_length]
-        simp only [codeLenP]; omega
-      · rw [hrun2, sPc2, pc2b, pc1b, compileExpr_length, compileExpr_length]
-        simp only [codeLenP]; omega
-      · rw [hrun1, sMem1, fr2a sb (by omega) (by omega), rdA1, rdV1, mem2a, mem1a,
-          bankWrite_eq_writeReg]
-        change writeReg (bankAsStore r1.mem) (eA.eval (bankAsStore r1.mem))
-          (eV.eval (bankAsStore r1.mem)) =
-          (Program.assignInd eA eV).eval (bankAsStore r1.mem)
-        rw [eval_assignInd]
-      · rw [hrun2, sMem2, fr2b sb (by omega) (by omega), rdA2, rdV2, mem2b, mem1b,
-          bankWrite_eq_writeReg]
-        change writeReg (bankAsStore r2.mem) (eA.eval (bankAsStore r2.mem))
-          (eV.eval (bankAsStore r2.mem)) =
-          (Program.assignInd eA eV).eval (bankAsStore r2.mem)
-        rw [eval_assignInd]
-      · intro x hx; rw [hrun1, sRegs1, fr2a x (by omega) (by omega)]
-        exact fr1a x (by omega) (by omega)
-      · intro x hx; rw [hrun2, sRegs2, fr2b x (by omega) (by omega)]
-        exact fr1b x (by omega) (by omega)
-      · rw [hrun1, sProg1, prog2a, prog1a]
-      · rw [hrun2, sProg2, prog2b, prog1b]
-      · intro j hj
-        rcases Nat.lt_or_ge j k1 with hj1 | hj1
-        · exact dyn1 j hj1
-        rcases Nat.lt_or_ge j (k1 + k2) with hj2 | hj2
-        · obtain ⟨i, hieq⟩ : ∃ i, j = k1 + i := ⟨j - k1, by omega⟩
-          rw [hieq, run_add k1 i r1, run_add k1 i r2]
-          exact dyn2 i (by omega)
-        · have hjeq : j = k1 + k2 := by omega
-          subst hjeq
-          rw [run_add, run_add]
-          refine ⟨by rw [mem2a, mem2b, mem1a, mem1b, hmem], ?_⟩
-          simp only [hcurS1]
-          exact ⟨hcurS2, by rw [fr2a sb (by omega) (by omega), fr2b sb (by omega) (by omega),
-              rdA1, rdA2, hmem],
-            by rw [rdV1, rdV2, mem1a, mem1b, hmem]⟩
+      exact compile_exec_assignInd_tworun eA eV
   | seq p1 p2 ih1 ih2 =>
       intro sb r1 r2 hmem hseg1 hseg2
       exact seq_exec_tworun p1 p2 sb (ih1 sb) (ih2 sb) r1 r2 hmem hseg1 hseg2
   | forN n body ihbody =>
-      intro sb r1 r2 hmem hseg1 hseg2
-      simp only [compile] at hseg1 hseg2
-      obtain ⟨k1, pc1a, pc1b, rd1a, rd1b, mem1a, mem1b, fr1a, fr1b, prog1a, prog1b, dyn1⟩ :=
-        compileExpr_exec_tworun n (sb + 1) (sb + 3) (by omega) r1 r2 hmem
-          hseg1.append_left.append_left hseg2.append_left.append_left
-      have seg2_1 : SegmentAt (run k1 r1).program (run k1 r1).pc
-          [Instruction.loadImm sb 0, Instruction.loadImm (sb + 2) 1] := by
-        rw [prog1a, pc1a]; exact hseg1.append_left.append_right
-      have seg2_2 : SegmentAt (run k1 r2).program (run k1 r2).pc
-          [Instruction.loadImm sb 0, Instruction.loadImm (sb + 2) 1] := by
-        rw [prog1b, pc1b]; exact hseg2.append_left.append_right
-      have hcurL0_1 : (run k1 r1).current = Instruction.loadImm sb 0 := by
-        have := current_of_segment 0 seg2_1 (by simp) (run k1 r1) rfl rfl; simpa using this
-      have hcurL0_2 : (run k1 r2).current = Instruction.loadImm sb 0 := by
-        have := current_of_segment 0 seg2_2 (by simp) (run k1 r2) rfl rfl; simpa using this
-      obtain ⟨l0regs1, l0pc1, l0mem1, l0prog1, l0fr1⟩ := step_loadImm (run k1 r1) sb 0 hcurL0_1
-      obtain ⟨l0regs2, l0pc2, l0mem2, l0prog2, l0fr2⟩ := step_loadImm (run k1 r2) sb 0 hcurL0_2
-      have hcurL1_1 : (step (run k1 r1)).current = Instruction.loadImm (sb + 2) 1 := by
-        have := current_of_segment 1 seg2_1 (by simp) (step (run k1 r1)) l0pc1 l0prog1
-        simpa using this
-      have hcurL1_2 : (step (run k1 r2)).current = Instruction.loadImm (sb + 2) 1 := by
-        have := current_of_segment 1 seg2_2 (by simp) (step (run k1 r2)) l0pc2 l0prog2
-        simpa using this
-      obtain ⟨l1regs1, l1pc1, l1mem1, l1prog1, l1fr1⟩ :=
-        step_loadImm (step (run k1 r1)) (sb + 2) 1 hcurL1_1
-      obtain ⟨l1regs2, l1pc2, l1mem2, l1prog2, l1fr2⟩ :=
-        step_loadImm (step (run k1 r2)) (sb + 2) 1 hcurL1_2
-      have hsL1 : run (k1 + 2) r1 = step (step (run k1 r1)) := by
-        rw [show k1 + 2 = k1 + 1 + 1 from rfl, run_succ_right, run_succ_right]
-      have hsL2 : run (k1 + 2) r2 = step (step (run k1 r2)) := by
-        rw [show k1 + 2 = k1 + 1 + 1 from rfl, run_succ_right, run_succ_right]
-      have hsLpc1 : (step (step (run k1 r1))).pc = r1.pc + codeLenE n + 2 := by
-        rw [l1pc1, l0pc1, pc1a, compileExpr_length]
-      have hsLpc2 : (step (step (run k1 r2))).pc = r2.pc + codeLenE n + 2 := by
-        rw [l1pc2, l0pc2, pc1b, compileExpr_length]
-      have hsLprog1 : (step (step (run k1 r1))).program = r1.program := by
-        rw [l1prog1, l0prog1, prog1a]
-      have hsLprog2 : (step (step (run k1 r2))).program = r2.program := by
-        rw [l1prog2, l0prog2, prog1b]
-      have hsLmem1 : (step (step (run k1 r1))).mem = r1.mem := by rw [l1mem1, l0mem1, mem1a]
-      have hsLmem2 : (step (step (run k1 r2))).mem = r2.mem := by rw [l1mem2, l0mem2, mem1b]
-      have hsLsb0_1 : (step (step (run k1 r1))).regs sb = 0 := by rw [l1fr1 sb (by omega), l0regs1]
-      have hsLsb0_2 : (step (step (run k1 r2))).regs sb = 0 := by rw [l1fr2 sb (by omega), l0regs2]
-      have hsLb1_1 : (step (step (run k1 r1))).regs (sb + 1) = n.eval r1.mem := by
-        rw [l1fr1 (sb + 1) (by omega), l0fr1 (sb + 1) (by omega), rd1a]
-      have hsLb1_2 : (step (step (run k1 r2))).regs (sb + 1) = n.eval r2.mem := by
-        rw [l1fr2 (sb + 1) (by omega), l0fr2 (sb + 1) (by omega), rd1b]
-      have hsLfr1 : ∀ x, x < sb → (step (step (run k1 r1))).regs x = r1.regs x := by
-        intro x hx; rw [l1fr1 x (by omega), l0fr1 x (by omega), fr1a x (by omega) (by omega)]
-      have hsLfr2 : ∀ x, x < sb → (step (step (run k1 r2))).regs x = r2.regs x := by
-        intro x hx; rw [l1fr2 x (by omega), l0fr2 x (by omega), fr1b x (by omega) (by omega)]
-      have hsegL1 : SegmentAt (step (step (run k1 r1))).program (r1.pc + codeLenE n + 2)
-          ([Instruction.branchIfLt sb (sb + 1) (r1.pc + codeLenE n + 4),
-            Instruction.jump (r1.pc + codeLenE n + codeLenP body + 6)] ++
-           compile body (r1.pc + codeLenE n + 4) (sb + 3) ++
-           [Instruction.add sb sb (sb + 2), Instruction.jump (r1.pc + codeLenE n + 2)]) := by
-        rw [hsLprog1]
-        have hb := hseg1.append_right
-        simp only [List.length_append, List.length_cons, List.length_nil, compileExpr_length] at hb
-        rw [show r1.pc + codeLenE n + 2 = r1.pc + (codeLenE n + 2) from by omega]; exact hb
-      have hsegL2 : SegmentAt (step (step (run k1 r2))).program (r2.pc + codeLenE n + 2)
-          ([Instruction.branchIfLt sb (sb + 1) (r2.pc + codeLenE n + 4),
-            Instruction.jump (r2.pc + codeLenE n + codeLenP body + 6)] ++
-           compile body (r2.pc + codeLenE n + 4) (sb + 3) ++
-           [Instruction.add sb sb (sb + 2), Instruction.jump (r2.pc + codeLenE n + 2)]) := by
-        rw [hsLprog2]
-        have hb := hseg2.append_right
-        simp only [List.length_append, List.length_cons, List.length_nil, compileExpr_length] at hb
-        rw [show r2.pc + codeLenE n + 2 = r2.pc + (codeLenE n + 2) from by omega]; exact hb
-      obtain ⟨kL, Lpc1, Lpc2, Lmem1, Lmem2, Lfr1, Lfr2, Lprog1, Lprog2, Ldyn⟩ :=
-        forN_loop_tworun body sb (r1.pc + codeLenE n) (r2.pc + codeLenE n) (n.eval r1.mem)
-          (ihbody (sb + 3)) (n.eval r1.mem) (step (step (run k1 r1))) (step (step (run k1 r2)))
-          (by rw [hsLmem1, hsLmem2, hmem]) hsegL1 hsegL2 hsLpc1 hsLpc2 hsLb1_1
-          (by rw [hsLb1_2, hmem]) l1regs1 l1regs2
-          (by rw [hsLsb0_1]; omega) (by rw [hsLsb0_2]; omega)
-      have hrunTot1 : run (k1 + 2 + kL) r1 = run kL (step (step (run k1 r1))) := by
-        rw [run_add, hsL1]
-      have hrunTot2 : run (k1 + 2 + kL) r2 = run kL (step (step (run k1 r2))) := by
-        rw [run_add, hsL2]
-      refine ⟨k1 + 2 + kL, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-      · rw [hrunTot1, Lpc1]; simp only [codeLenP]; omega
-      · rw [hrunTot2, Lpc2]; simp only [codeLenP]; omega
-      · rw [hrunTot1, Lmem1, hsLmem1]
-        change loopEval body (n.eval (bankAsStore r1.mem)) (bankAsStore r1.mem) =
-          (Program.forN n body).eval (bankAsStore r1.mem)
-        rw [eval_forN]
-      · rw [hrunTot2, Lmem2, hmem, hsLmem2]
-        change loopEval body (n.eval (bankAsStore r2.mem)) (bankAsStore r2.mem) =
-          (Program.forN n body).eval (bankAsStore r2.mem)
-        rw [eval_forN]
-      · intro x hx; rw [hrunTot1, Lfr1 x hx, hsLfr1 x hx]
-      · intro x hx; rw [hrunTot2, Lfr2 x hx, hsLfr2 x hx]
-      · rw [hrunTot1, Lprog1, hsLprog1]
-      · rw [hrunTot2, Lprog2, hsLprog2]
-      · intro j hj
-        rcases Nat.lt_or_ge j k1 with hj1 | hj1
-        · exact dyn1 j hj1
-        rcases Nat.lt_or_ge j (k1 + 2) with hj2 | hj2
-        · rcases Nat.lt_or_ge j (k1 + 1) with hj3 | hj3
-          · have hjeq : j = k1 := by omega
-            subst hjeq
-            refine ⟨by rw [mem1a, mem1b, hmem], ?_⟩
-            simp only [hcurL0_1]; exact hcurL0_2
-          · have hjeq : j = k1 + 1 := by omega
-            subst hjeq
-            rw [show run (k1 + 1) r1 = step (run k1 r1) from run_succ_right k1 r1,
-              show run (k1 + 1) r2 = step (run k1 r2) from run_succ_right k1 r2]
-            refine ⟨by rw [l0mem1, l0mem2, mem1a, mem1b, hmem], ?_⟩
-            simp only [hcurL1_1]; exact hcurL1_2
-        · obtain ⟨i, hieq⟩ : ∃ i, j = k1 + 2 + i := ⟨j - (k1 + 2), by omega⟩
-          rw [hieq, run_add (k1 + 2) i r1, hsL1, run_add (k1 + 2) i r2, hsL2]
-          exact Ldyn i (by omega)
+      exact compile_exec_forN_tworun n body ihbody
   | scanList xs r body ihbody =>
       intro sb r1 r2 hmem hseg1 hseg2
       simp only [compile] at hseg1 hseg2
@@ -1534,330 +1888,8 @@ lemma compile_exec_tworun : ∀ (p : Program) (sb : ℕ) (r1 r2 : RAM), r1.mem =
           rw [eval_scanList],
         fr1, fr2, prog1, prog2, dyn⟩
   | lookup pairs kReg vReg =>
-      intro sb r1 r2 hmem hseg1 hseg2
-      simp only [compile] at hseg1 hseg2
-      have seg3_1 : SegmentAt r1.program r1.pc
-          [Instruction.loadImm sb kReg, Instruction.load (sb + 1) sb,
-           Instruction.loadImm (sb + 2) 0] := hseg1.append_left.append_left
-      have seg3_2 : SegmentAt r2.program r2.pc
-          [Instruction.loadImm sb kReg, Instruction.load (sb + 1) sb,
-           Instruction.loadImm (sb + 2) 0] := hseg2.append_left.append_left
-      have hc0_1 : r1.current = Instruction.loadImm sb kReg := by
-        have := current_of_segment 0 seg3_1 (by simp) r1 rfl rfl; simpa using this
-      have hc0_2 : r2.current = Instruction.loadImm sb kReg := by
-        have := current_of_segment 0 seg3_2 (by simp) r2 rfl rfl; simpa using this
-      obtain ⟨p0regs1, p0pc1, p0mem1, p0prog1, p0fr1⟩ := step_loadImm r1 sb kReg hc0_1
-      obtain ⟨p0regs2, p0pc2, p0mem2, p0prog2, p0fr2⟩ := step_loadImm r2 sb kReg hc0_2
-      have hc1_1 : (step r1).current = Instruction.load (sb + 1) sb := by
-        have := current_of_segment 1 seg3_1 (by simp) (step r1) p0pc1 p0prog1; simpa using this
-      have hc1_2 : (step r2).current = Instruction.load (sb + 1) sb := by
-        have := current_of_segment 1 seg3_2 (by simp) (step r2) p0pc2 p0prog2; simpa using this
-      obtain ⟨p1regs1, p1pc1, p1mem1, p1prog1, p1fr1⟩ := step_load (step r1) (sb + 1) sb hc1_1
-      obtain ⟨p1regs2, p1pc2, p1mem2, p1prog2, p1fr2⟩ := step_load (step r2) (sb + 1) sb hc1_2
-      have hp2pc1 : (step (step r1)).pc = r1.pc + 2 := by rw [p1pc1, p0pc1]
-      have hp2pc2 : (step (step r2)).pc = r2.pc + 2 := by rw [p1pc2, p0pc2]
-      have hp2prog1 : (step (step r1)).program = r1.program := by rw [p1prog1, p0prog1]
-      have hp2prog2 : (step (step r2)).program = r2.program := by rw [p1prog2, p0prog2]
-      have hc2_1 : (step (step r1)).current = Instruction.loadImm (sb + 2) 0 := by
-        have := current_of_segment 2 seg3_1 (by simp) (step (step r1)) hp2pc1 hp2prog1
-        simpa using this
-      have hc2_2 : (step (step r2)).current = Instruction.loadImm (sb + 2) 0 := by
-        have := current_of_segment 2 seg3_2 (by simp) (step (step r2)) hp2pc2 hp2prog2
-        simpa using this
-      obtain ⟨p2regs1, p2pc1, p2mem1, p2prog1, p2fr1⟩ :=
-        step_loadImm (step (step r1)) (sb + 2) 0 hc2_1
-      obtain ⟨p2regs2, p2pc2, p2mem2, p2prog2, p2fr2⟩ :=
-        step_loadImm (step (step r2)) (sb + 2) 0 hc2_2
-      have hstep3_1 : run 3 r1 = step (step (step r1)) := rfl
-      have hstep3_2 : run 3 r2 = step (step (step r2)) := rfl
-      have hMpc1 : (run 3 r1).pc = r1.pc + 3 := by rw [hstep3_1, p2pc1, p1pc1, p0pc1]
-      have hMpc2 : (run 3 r2).pc = r2.pc + 3 := by rw [hstep3_2, p2pc2, p1pc2, p0pc2]
-      have hMprog1 : (run 3 r1).program = r1.program := by rw [hstep3_1, p2prog1, p1prog1, p0prog1]
-      have hMprog2 : (run 3 r2).program = r2.program := by rw [hstep3_2, p2prog2, p1prog2, p0prog2]
-      have hMmem1 : (run 3 r1).mem = r1.mem := by rw [hstep3_1, p2mem1, p1mem1, p0mem1]
-      have hMmem2 : (run 3 r2).mem = r2.mem := by rw [hstep3_2, p2mem2, p1mem2, p0mem2]
-      have hMkey1 : (run 3 r1).regs (sb + 1) = r1.mem kReg := by
-        rw [hstep3_1, p2fr1 (sb + 1) (by omega), p1regs1, p0mem1, p0regs1]
-      have hMkey2 : (run 3 r2).regs (sb + 1) = r2.mem kReg := by
-        rw [hstep3_2, p2fr2 (sb + 1) (by omega), p1regs2, p0mem2, p0regs2]
-      have hMres0_1 : (run 3 r1).regs (sb + 2) = 0 := by rw [hstep3_1, p2regs1]
-      have hMres0_2 : (run 3 r2).regs (sb + 2) = 0 := by rw [hstep3_2, p2regs2]
-      have hMfr1 : ∀ x, x < sb → (run 3 r1).regs x = r1.regs x := by
-        intro x hx; rw [hstep3_1, p2fr1 x (by omega), p1fr1 x (by omega), p0fr1 x (by omega)]
-      have hMfr2 : ∀ x, x < sb → (run 3 r2).regs x = r2.regs x := by
-        intro x hx; rw [hstep3_2, p2fr2 x (by omega), p1fr2 x (by omega), p0fr2 x (by omega)]
-      have hMkeyeq : (run 3 r1).regs (sb + 1) = (run 3 r2).regs (sb + 1) := by
-        rw [hMkey1, hMkey2, hmem]
-      have segLookup1 : SegmentAt (run 3 r1).program (run 3 r1).pc
-          (compileLookupIters pairs.reverse (sb + 1) (sb + 2) sb (run 3 r1).pc) := by
-        rw [hMprog1, hMpc1]; simpa using hseg1.append_left.append_right
-      have segLookup2 : SegmentAt (run 3 r2).program (run 3 r2).pc
-          (compileLookupIters pairs.reverse (sb + 1) (sb + 2) sb (run 3 r2).pc) := by
-        rw [hMprog2, hMpc2]; simpa using hseg2.append_left.append_right
-      obtain ⟨kI, Ipc1, Ipc2, Imem1, Imem2, Ires1, Ires2, Ifr1, Ifr2, Iprog1, Iprog2, Idyn⟩ :=
-        compileLookupIters_exec_tworun (sb + 1) (sb + 2) sb (by omega) (by omega) (by omega)
-          pairs.reverse (run 3 r1) (run 3 r2) (by rw [hMmem1, hMmem2, hmem]) hMkeyeq
-          segLookup1 segLookup2
-      have segLast1 : SegmentAt (run kI (run 3 r1)).program (run kI (run 3 r1)).pc
-          [Instruction.loadImm sb vReg, Instruction.store (sb + 2) sb] := by
-        rw [Iprog1, hMprog1, Ipc1, hMpc1]
-        have hb := hseg1.append_right
-        simp only [List.length_append, List.length_cons, List.length_nil,
-          compileLookupIters_length] at hb
-        rw [show r1.pc + 3 + 5 * pairs.reverse.length
-          = r1.pc + (3 + 5 * pairs.reverse.length) from by omega]
-        exact hb
-      have segLast2 : SegmentAt (run kI (run 3 r2)).program (run kI (run 3 r2)).pc
-          [Instruction.loadImm sb vReg, Instruction.store (sb + 2) sb] := by
-        rw [Iprog2, hMprog2, Ipc2, hMpc2]
-        have hb := hseg2.append_right
-        simp only [List.length_append, List.length_cons, List.length_nil,
-          compileLookupIters_length] at hb
-        rw [show r2.pc + 3 + 5 * pairs.reverse.length
-          = r2.pc + (3 + 5 * pairs.reverse.length) from by omega]
-        exact hb
-      have hcL0_1 : (run kI (run 3 r1)).current = Instruction.loadImm sb vReg := by
-        have := current_of_segment 0 segLast1 (by simp) (run kI (run 3 r1)) rfl rfl
-        simpa using this
-      have hcL0_2 : (run kI (run 3 r2)).current = Instruction.loadImm sb vReg := by
-        have := current_of_segment 0 segLast2 (by simp) (run kI (run 3 r2)) rfl rfl
-        simpa using this
-      obtain ⟨L0regs1, L0pc1, L0mem1, L0prog1, L0fr1⟩ :=
-        step_loadImm (run kI (run 3 r1)) sb vReg hcL0_1
-      obtain ⟨L0regs2, L0pc2, L0mem2, L0prog2, L0fr2⟩ :=
-        step_loadImm (run kI (run 3 r2)) sb vReg hcL0_2
-      have hcL1_1 : (step (run kI (run 3 r1))).current = Instruction.store (sb + 2) sb := by
-        have := current_of_segment 1 segLast1 (by simp) (step (run kI (run 3 r1))) L0pc1 L0prog1
-        simpa using this
-      have hcL1_2 : (step (run kI (run 3 r2))).current = Instruction.store (sb + 2) sb := by
-        have := current_of_segment 1 segLast2 (by simp) (step (run kI (run 3 r2))) L0pc2 L0prog2
-        simpa using this
-      obtain ⟨L1mem1, L1pc1, L1regs1, L1prog1⟩ :=
-        step_store (step (run kI (run 3 r1))) (sb + 2) sb hcL1_1
-      obtain ⟨L1mem2, L1pc2, L1regs2, L1prog2⟩ :=
-        step_store (step (run kI (run 3 r2))) (sb + 2) sb hcL1_2
-      have hrunTot1 : run (3 + kI + 2) r1 = step (step (run kI (run 3 r1))) := by
-        rw [show 3 + kI + 2 = 3 + kI + 1 + 1 from by omega, run_succ_right, run_succ_right, run_add]
-      have hrunTot2 : run (3 + kI + 2) r2 = step (step (run kI (run 3 r2))) := by
-        rw [show 3 + kI + 2 = 3 + kI + 1 + 1 from by omega, run_succ_right, run_succ_right, run_add]
-      refine ⟨3 + kI + 2, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-      · rw [hrunTot1, L1pc1, L0pc1, Ipc1, hMpc1, List.length_reverse]; simp only [codeLenP]; omega
-      · rw [hrunTot2, L1pc2, L0pc2, Ipc2, hMpc2, List.length_reverse]; simp only [codeLenP]; omega
-      · rw [hrunTot1, L1mem1, L0regs1, L0fr1 (sb + 2) (by omega), Ires1, hMkey1, hMres0_1,
-          lookupFold_reverse, L0mem1, Imem1, hMmem1, bankWrite_eq_writeReg]
-        change writeReg (bankAsStore r1.mem) vReg (findVal pairs (bankAsStore r1.mem kReg)) =
-          (Program.lookup pairs kReg vReg).eval (bankAsStore r1.mem)
-        rw [eval_lookup]
-      · rw [hrunTot2, L1mem2, L0regs2, L0fr2 (sb + 2) (by omega), Ires2, hMkey2, hMres0_2,
-          lookupFold_reverse, L0mem2, Imem2, hMmem2, bankWrite_eq_writeReg]
-        change writeReg (bankAsStore r2.mem) vReg (findVal pairs (bankAsStore r2.mem kReg)) =
-          (Program.lookup pairs kReg vReg).eval (bankAsStore r2.mem)
-        rw [eval_lookup]
-      · intro x hx
-        rw [hrunTot1, L1regs1, L0fr1 x (by omega), Ifr1 x (by omega) (by omega), hMfr1 x hx]
-      · intro x hx
-        rw [hrunTot2, L1regs2, L0fr2 x (by omega), Ifr2 x (by omega) (by omega), hMfr2 x hx]
-      · rw [hrunTot1, L1prog1, L0prog1, Iprog1, hMprog1]
-      · rw [hrunTot2, L1prog2, L0prog2, Iprog2, hMprog2]
-      · intro j hj
-        rcases Nat.lt_or_ge j 3 with hj0 | hj0
-        · interval_cases j
-          · simp only [run_zero]
-            refine ⟨hmem, ?_⟩; simp only [hc0_1]; exact hc0_2
-          · rw [show run 1 r1 = step r1 from rfl, show run 1 r2 = step r2 from rfl]
-            refine ⟨by rw [p0mem1, p0mem2, hmem], ?_⟩
-            simp only [hc1_1]
-            exact ⟨hc1_2, by rw [p0regs1, p0regs2]⟩
-          · rw [show run 2 r1 = step (step r1) from rfl, show run 2 r2 = step (step r2) from rfl]
-            refine ⟨by rw [p1mem1, p1mem2, p0mem1, p0mem2, hmem], ?_⟩
-            simp only [hc2_1]; exact hc2_2
-        rcases Nat.lt_or_ge j (3 + kI) with hj1 | hj1
-        · obtain ⟨i, hieq⟩ : ∃ i, j = 3 + i := ⟨j - 3, by omega⟩
-          rw [hieq, run_add 3 i r1, run_add 3 i r2]
-          exact Idyn i (by omega)
-        rcases Nat.lt_or_ge j (3 + kI + 1) with hj2 | hj2
-        · have hjeq : j = 3 + kI := by omega
-          subst hjeq
-          rw [run_add 3 kI r1, run_add 3 kI r2]
-          refine ⟨by rw [Imem1, Imem2, hMmem1, hMmem2, hmem], ?_⟩
-          simp only [hcL0_1]; exact hcL0_2
-        · have hjeq : j = 3 + (kI + 1) := by omega
-          subst hjeq
-          rw [run_add 3 (kI + 1) r1, run_add 3 (kI + 1) r2,
-            show run (kI + 1) (run 3 r1) = step (run kI (run 3 r1)) from
-              run_succ_right kI (run 3 r1),
-            show run (kI + 1) (run 3 r2) = step (run kI (run 3 r2)) from
-              run_succ_right kI (run 3 r2)]
-          refine ⟨by rw [L0mem1, L0mem2, Imem1, Imem2, hMmem1, hMmem2, hmem], ?_⟩
-          simp only [hcL1_1]
-          exact ⟨hcL1_2, by rw [L0regs1, L0regs2],
-            by rw [L0fr1 (sb + 2) (by omega), L0fr2 (sb + 2) (by omega), Ires1, Ires2, hMkey1,
-              hMkey2, hMres0_1, hMres0_2, hmem]⟩
-
+      exact compile_exec_lookup_tworun pairs kReg vReg
   | ifNZ e t f iht ihf =>
-      intro sb r1 r2 hmem hseg1 hseg2
-      simp only [compile] at hseg1 hseg2
-      simp only [List.append_assoc] at hseg1 hseg2
-      obtain ⟨k1, pc1a, pc1b, rd1a, rd1b, mem1a, mem1b, fr1a, fr1b, prog1a, prog1b, dyn1⟩ :=
-        compileExpr_exec_tworun e sb (sb + 1) (by omega) r1 r2 hmem hseg1.append_left
-          hseg2.append_left
-      have segBr1 : SegmentAt (run k1 r1).program (run k1 r1).pc
-          [Instruction.branchIfNZ sb (r1.pc + codeLenE e + codeLenP f + 2)] := by
-        rw [prog1a, pc1a]; exact hseg1.append_right.append_left
-      have segBr2 : SegmentAt (run k1 r2).program (run k1 r2).pc
-          [Instruction.branchIfNZ sb (r2.pc + codeLenE e + codeLenP f + 2)] := by
-        rw [prog1b, pc1b]; exact hseg2.append_right.append_left
-      have hcurBr1 : (run k1 r1).current =
-          Instruction.branchIfNZ sb (r1.pc + codeLenE e + codeLenP f + 2) := by
-        have := current_of_segment 0 segBr1 (by simp) (run k1 r1) rfl rfl; simpa using this
-      have hcurBr2 : (run k1 r2).current =
-          Instruction.branchIfNZ sb (r2.pc + codeLenE e + codeLenP f + 2) := by
-        have := current_of_segment 0 segBr2 (by simp) (run k1 r2) rfl rfl; simpa using this
-      obtain ⟨brPc1, brMem1, brRegs1, brProg1⟩ := step_branchIfNZ (run k1 r1) sb _ hcurBr1
-      obtain ⟨brPc2, brMem2, brRegs2, brProg2⟩ := step_branchIfNZ (run k1 r2) sb _ hcurBr2
-      have hbrpc1 : (run k1 r1).pc = r1.pc + codeLenE e := by rw [pc1a, compileExpr_length]
-      have hbrpc2 : (run k1 r2).pc = r2.pc + codeLenE e := by rw [pc1b, compileExpr_length]
-      have hprogbr1 : (step (run k1 r1)).program = r1.program := by rw [brProg1, prog1a]
-      have hprogbr2 : (step (run k1 r2)).program = r2.program := by rw [brProg2, prog1b]
-      have hmembr1 : (step (run k1 r1)).mem = r1.mem := by rw [brMem1, mem1a]
-      have hmembr2 : (step (run k1 r2)).mem = r2.mem := by rw [brMem2, mem1b]
-      have hrd2 : e.eval r1.mem = e.eval r2.mem := by rw [hmem]
-      by_cases hc : e.eval r1.mem = 0
-      · have hbrpc0_1 : (step (run k1 r1)).pc = r1.pc + codeLenE e + 1 := by
-          rw [brPc1, rd1a, hbrpc1]; simp [hc]
-        have hbrpc0_2 : (step (run k1 r2)).pc = r2.pc + codeLenE e + 1 := by
-          rw [brPc2, rd1b, hbrpc2]; simp [hc, ← hrd2]
-        have segF1 : SegmentAt (step (run k1 r1)).program (step (run k1 r1)).pc
-            (compile f (step (run k1 r1)).pc (sb + 1)) := by
-          rw [hprogbr1, hbrpc0_1]
-          simpa [compileExpr_length] using hseg1.append_right.append_right.append_left
-        have segF2 : SegmentAt (step (run k1 r2)).program (step (run k1 r2)).pc
-            (compile f (step (run k1 r2)).pc (sb + 1)) := by
-          rw [hprogbr2, hbrpc0_2]
-          simpa [compileExpr_length] using hseg2.append_right.append_right.append_left
-        obtain ⟨kf, fpc1, fpc2, fmem1, fmem2, ffr1, ffr2, fprog1, fprog2, fdyn⟩ :=
-          ihf (sb + 1) (step (run k1 r1)) (step (run k1 r2))
-            (by rw [hmembr1, hmembr2, hmem]) segF1 segF2
-        have segJ1 : SegmentAt (run kf (step (run k1 r1))).program (run kf (step (run k1 r1))).pc
-            [Instruction.jump (r1.pc + codeLenE e + codeLenP f + codeLenP t + 2)] := by
-          rw [fprog1, hprogbr1, fpc1, hbrpc0_1]
-          simpa [compileExpr_length, compile_length] using
-            hseg1.append_right.append_right.append_right.append_left
-        have segJ2 : SegmentAt (run kf (step (run k1 r2))).program (run kf (step (run k1 r2))).pc
-            [Instruction.jump (r2.pc + codeLenE e + codeLenP f + codeLenP t + 2)] := by
-          rw [fprog2, hprogbr2, fpc2, hbrpc0_2]
-          simpa [compileExpr_length, compile_length] using
-            hseg2.append_right.append_right.append_right.append_left
-        have hcurJ1 : (run kf (step (run k1 r1))).current =
-            Instruction.jump (r1.pc + codeLenE e + codeLenP f + codeLenP t + 2) := by
-          have := current_of_segment 0 segJ1 (by simp) (run kf (step (run k1 r1))) rfl rfl
-          simpa using this
-        have hcurJ2 : (run kf (step (run k1 r2))).current =
-            Instruction.jump (r2.pc + codeLenE e + codeLenP f + codeLenP t + 2) := by
-          have := current_of_segment 0 segJ2 (by simp) (run kf (step (run k1 r2))) rfl rfl
-          simpa using this
-        obtain ⟨jPc1, jMem1, jRegs1, jProg1⟩ := step_jump (run kf (step (run k1 r1))) _ hcurJ1
-        obtain ⟨jPc2, jMem2, jRegs2, jProg2⟩ := step_jump (run kf (step (run k1 r2))) _ hcurJ2
-        have hrunElse1 : run (k1 + kf + 2) r1 = step (run kf (step (run k1 r1))) := by
-          rw [show k1 + kf + 2 = (k1 + 1) + kf + 1 from by omega, run_succ_right, run_add,
-            run_succ_right]
-        have hrunElse2 : run (k1 + kf + 2) r2 = step (run kf (step (run k1 r2))) := by
-          rw [show k1 + kf + 2 = (k1 + 1) + kf + 1 from by omega, run_succ_right, run_add,
-            run_succ_right]
-        refine ⟨k1 + kf + 2, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-        · rw [hrunElse1, jPc1]; simp only [codeLenP]; omega
-        · rw [hrunElse2, jPc2]; simp only [codeLenP]; omega
-        · rw [hrunElse1, jMem1, fmem1, hmembr1]
-          change f.eval (bankAsStore r1.mem) = (Program.ifNZ e t f).eval (bankAsStore r1.mem)
-          rw [eval_ifNZ]
-          simp [hc]
-        · rw [hrunElse2, jMem2, fmem2, hmembr2]
-          change f.eval (bankAsStore r2.mem) = (Program.ifNZ e t f).eval (bankAsStore r2.mem)
-          rw [eval_ifNZ]
-          simp [hc, ← hrd2]
-        · intro x hx
-          rw [hrunElse1, jRegs1, ffr1 x (by omega), brRegs1]; exact fr1a x (by omega) (by omega)
-        · intro x hx
-          rw [hrunElse2, jRegs2, ffr2 x (by omega), brRegs2]; exact fr1b x (by omega) (by omega)
-        · rw [hrunElse1, jProg1, fprog1, hprogbr1]
-        · rw [hrunElse2, jProg2, fprog2, hprogbr2]
-        · intro j hj
-          rcases Nat.lt_or_ge j k1 with hj1 | hj1
-          · exact dyn1 j hj1
-          rcases Nat.lt_or_ge j (k1 + 1) with hj2 | hj2
-          · have hjeq : j = k1 := by omega
-            subst hjeq
-            refine ⟨by rw [mem1a, mem1b, hmem], ?_⟩
-            simp only [hcurBr1]
-            exact ⟨⟨r2.pc + codeLenE e + codeLenP f + 2, hcurBr2⟩, by rw [rd1a, rd1b, hmem]⟩
-          rcases Nat.lt_or_ge j (k1 + 1 + kf) with hj3 | hj3
-          · obtain ⟨i, hieq⟩ : ∃ i, j = k1 + 1 + i := ⟨j - (k1 + 1), by omega⟩
-            rw [hieq, run_add (k1 + 1) i r1, run_succ_right k1 r1,
-              run_add (k1 + 1) i r2, run_succ_right k1 r2]
-            exact fdyn i (by omega)
-          · have hjeq : j = k1 + 1 + kf := by omega
-            subst hjeq
-            rw [run_add (k1 + 1) kf r1, run_succ_right k1 r1,
-              run_add (k1 + 1) kf r2, run_succ_right k1 r2]
-            refine ⟨by rw [fmem1, fmem2, hmembr1, hmembr2, hmem], ?_⟩
-            simp only [hcurJ1]
-            exact ⟨r2.pc + codeLenE e + codeLenP f + codeLenP t + 2, hcurJ2⟩
-      · have hbrpc1_1 : (step (run k1 r1)).pc = r1.pc + codeLenE e + codeLenP f + 2 := by
-          rw [brPc1, rd1a]; simp [hc]
-        have hbrpc1_2 : (step (run k1 r2)).pc = r2.pc + codeLenE e + codeLenP f + 2 := by
-          rw [brPc2, rd1b]; simp [hc, ← hrd2]
-        have segT1 : SegmentAt (step (run k1 r1)).program (step (run k1 r1)).pc
-            (compile t (step (run k1 r1)).pc (sb + 1)) := by
-          have h := hseg1.append_right.append_right.append_right.append_right
-          rw [compileExpr_length, compile_length] at h
-          simp only [List.length_cons, List.length_nil] at h
-          rw [show r1.pc + codeLenE e + 1 + codeLenP f + 1
-            = r1.pc + codeLenE e + codeLenP f + 2 from by omega] at h
-          rw [hprogbr1, hbrpc1_1]; exact h
-        have segT2 : SegmentAt (step (run k1 r2)).program (step (run k1 r2)).pc
-            (compile t (step (run k1 r2)).pc (sb + 1)) := by
-          have h := hseg2.append_right.append_right.append_right.append_right
-          rw [compileExpr_length, compile_length] at h
-          simp only [List.length_cons, List.length_nil] at h
-          rw [show r2.pc + codeLenE e + 1 + codeLenP f + 1
-            = r2.pc + codeLenE e + codeLenP f + 2 from by omega] at h
-          rw [hprogbr2, hbrpc1_2]; exact h
-        obtain ⟨kt, tpc1, tpc2, tmem1, tmem2, tfr1, tfr2, tprog1, tprog2, tdyn⟩ :=
-          iht (sb + 1) (step (run k1 r1)) (step (run k1 r2))
-            (by rw [hmembr1, hmembr2, hmem]) segT1 segT2
-        have hrunThen1 : run (k1 + kt + 1) r1 = run kt (step (run k1 r1)) := by
-          rw [show k1 + kt + 1 = (k1 + 1) + kt from by omega, run_add, run_succ_right]
-        have hrunThen2 : run (k1 + kt + 1) r2 = run kt (step (run k1 r2)) := by
-          rw [show k1 + kt + 1 = (k1 + 1) + kt from by omega, run_add, run_succ_right]
-        refine ⟨k1 + kt + 1, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-        · rw [hrunThen1, tpc1, hbrpc1_1]; simp only [codeLenP]; omega
-        · rw [hrunThen2, tpc2, hbrpc1_2]; simp only [codeLenP]; omega
-        · rw [hrunThen1, tmem1, hmembr1]
-          change t.eval (bankAsStore r1.mem) = (Program.ifNZ e t f).eval (bankAsStore r1.mem)
-          rw [eval_ifNZ]
-          simp [hc]
-        · rw [hrunThen2, tmem2, hmembr2]
-          change t.eval (bankAsStore r2.mem) = (Program.ifNZ e t f).eval (bankAsStore r2.mem)
-          rw [eval_ifNZ]
-          simp [hc, ← hrd2]
-        · intro x hx; rw [hrunThen1, tfr1 x (by omega), brRegs1]
-          exact fr1a x (by omega) (by omega)
-        · intro x hx; rw [hrunThen2, tfr2 x (by omega), brRegs2]
-          exact fr1b x (by omega) (by omega)
-        · rw [hrunThen1, tprog1, hprogbr1]
-        · rw [hrunThen2, tprog2, hprogbr2]
-        · intro j hj
-          rcases Nat.lt_or_ge j k1 with hj1 | hj1
-          · exact dyn1 j hj1
-          rcases Nat.lt_or_ge j (k1 + 1) with hj2 | hj2
-          · have hjeq : j = k1 := by omega
-            subst hjeq
-            refine ⟨by rw [mem1a, mem1b, hmem], ?_⟩
-            simp only [hcurBr1]
-            exact ⟨⟨r2.pc + codeLenE e + codeLenP f + 2, hcurBr2⟩, by rw [rd1a, rd1b, hmem]⟩
-          · obtain ⟨i, hieq⟩ : ∃ i, j = k1 + 1 + i := ⟨j - (k1 + 1), by omega⟩
-            rw [hieq, run_add (k1 + 1) i r1, run_succ_right k1 r1,
-              run_add (k1 + 1) i r2, run_succ_right k1 r2]
-            exact tdyn i (by omega)
+      exact compile_exec_ifNZ_tworun e t f iht ihf
 
 end NPComplete.RAMToTM
