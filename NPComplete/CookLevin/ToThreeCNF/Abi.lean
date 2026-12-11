@@ -20,7 +20,7 @@ open NPComplete.RAMToTM
   (BitsFrom bitsFrom_append bitsFrom_writeReg bitsFrom_of_eq_on BitsAt bitsAt_of_frame finalizeOutputProg FinalizeRegsOk ctlCell ctlCell_eval)
 open NPComplete.BoundedWhile
   (Program Store Expr eval_assign eval_seq writeReg writeReg_diff writeReg_same cost_seq
-    cost_ifNZ cost_forN eval_ifNZ eval_forN loopEval loopEval_succ
+    cost_ifNZ cost_forN eval_ifNZ eval_forN loopEval loopEval_succ loopEval_succ_snoc
     loopCost loopCost_le_of_body_le)
 open NPComplete.BitEncoding (Bits encodeNat encodeList encodeNat_length)
 
@@ -258,8 +258,8 @@ lemma splitTail_loopEval_add_right (body : Program) (n k : ℕ) (σ : Store) :
   induction k generalizing σ with
   | zero => simp
   | succ k ih =>
-      rw [show n + k.succ = (n + k) + 1 by omega, loopEval_succ_right_local,
-        ih, ← loopEval_succ_right_local]
+      rw [show n + k.succ = (n + k) + 1 by omega, loopEval_succ_snoc,
+        ih, ← loopEval_succ_snoc]
 
 lemma splitTailEmitProg_pad_after_zero
     (curJ tmpJ cursorReg polReg varReg doneReg remainingReg pol2Reg var2Reg pol3Reg var3Reg

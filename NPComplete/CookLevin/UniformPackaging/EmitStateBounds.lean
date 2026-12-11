@@ -43,7 +43,7 @@ lemma decode_unary_loop_cursor_ge
   induction k generalizing σ with
   | zero => simp
   | succ k ih =>
-      rw [uniform_loopEval_succ_right]
+      rw [loopEval_succ_snoc]
       have hs := decodeUnaryStep_cursor_ge cursorReg countReg doneReg
         (loopEval (decodeUnaryStep cursorReg countReg doneReg) k σ) hcc hcd
       have hi := ih σ

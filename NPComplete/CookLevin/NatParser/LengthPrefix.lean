@@ -17,7 +17,7 @@ namespace NPComplete.CookLevin
 open NPComplete.RAMToTM
 open NPComplete.BoundedWhile
   (Program Store Expr cost_forN loopCost loopCost_le_of_body_le
-    eval_seq eval_assign eval_ifNZ eval_forN loopEval loopEval_succ cost_seq cost_assign
+    eval_seq eval_assign eval_ifNZ eval_forN loopEval loopEval_succ loopEval_succ_snoc cost_seq cost_assign
     writeReg writeReg_same writeReg_diff)
 open NPComplete.BitEncoding
   (Bits encodeNat encodeList encodeList_length_ge encodeNat_length)
@@ -220,20 +220,13 @@ lemma clauseStatsProgram_frame
     simp [Program.Avoids, clauseStatsProgram]
   exact hAvoids.eval_frame σ ⟨hrf, hrn⟩
 
-lemma loopEval_succ_right_local (body : Program) (k : ℕ) (σ : Store) :
-    loopEval body (k + 1) σ = body.eval (loopEval body k σ) := by
-  induction k generalizing σ with
-  | zero => simp
-  | succ k ih =>
-      rw [loopEval_succ, ih (body.eval σ), loopEval_succ]
-
 lemma loopEval_add_right_local (body : Program) (a b : ℕ) (σ : Store) :
     loopEval body (a + b) σ = loopEval body b (loopEval body a σ) := by
   induction b generalizing σ with
   | zero => simp
   | succ b ih =>
       rw [show a + (b + 1) = (a + b) + 1 by omega,
-        loopEval_succ_right_local, ih, loopEval_succ_right_local]
+        loopEval_succ_snoc, ih, loopEval_succ_snoc]
 
 lemma decodeClauseStep_loop_zero_local
     (cursorReg polReg varReg doneReg remainingReg maxReg bound k : ℕ) (σ : Store)

@@ -36,6 +36,9 @@ def imply3 (a b c d : ℕ) : Clause :=
 
 def atLeastOne (vs : List ℕ) : Clause := ⟨vs.map Literal.pos⟩
 
+lemma atLeastOne_length (vs : List ℕ) : (atLeastOne vs).lits.length = vs.length := by
+  simp [atLeastOne]
+
 def implyPos (a b : ℕ) : Clause :=
   ⟨[Literal.neg a, Literal.pos b]⟩
 

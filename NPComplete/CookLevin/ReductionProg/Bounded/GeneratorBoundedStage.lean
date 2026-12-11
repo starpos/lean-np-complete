@@ -393,7 +393,7 @@ lemma descAcceptClauses_width_le'
       = 2 + 2 * (descHaltStates d (natInitSymbol d.blankIdx outIdx 0)).length := by
     have hcl : [atLeastOne ((descHaltStates d (natInitSymbol d.blankIdx outIdx 0)).map
         fun qi => (denseLayout n W m).state T qi)].length = 1 := rfl
-    rw [hcl, rowTableWidth_singleton, atLeastOne_lits_length, List.length_map]
+    rw [hcl, rowTableWidth_singleton, atLeastOne_length, List.length_map]
   omega
 
 /-! ## Stage 1: `uniquenessStageProgParam`

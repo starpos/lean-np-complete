@@ -356,11 +356,6 @@ Its width is bounded by the largest constructor width or by the list length
 required for a one-of-many constraint. Combining these bounds gives the nested
 maximum below rather than a sum of the per-family maxima. -/
 
-/-- `(atLeastOne vs) :: atMostOne vs` reproduces `vs` once and then pairs it
-with itself, so its width is exactly `vs.length`. -/
-lemma atLeastOne_lits_length (vs : List ℕ) : (atLeastOne vs).lits.length = vs.length := by
-  simp [atLeastOne]
-
 /-- Range certificate for `descUniquenessClauses`'s width: every `exactlyOne`
 call is over an index list of length `d.numStates`, `W` or `d.numLetters`. -/
 lemma descUniquenessClauses_width_le (v : ExecVarLayout) (d : TableauDescriptor) (W T : ℕ)
@@ -459,7 +454,7 @@ lemma descAcceptClauses_width_le (v : ExecVarLayout) (d : TableauDescriptor)
     have hlen : (atLeastOne ((descHaltStates d (natInitSymbol d.blankIdx outIdx 0)).map
         fun qi => v.state T qi)).lits.length
         = (descHaltStates d (natInitSymbol d.blankIdx outIdx 0)).length := by
-      rw [atLeastOne_lits_length, List.length_map]
+      rw [atLeastOne_length, List.length_map]
     omega
 
 /-- Range certificate for `descBoundedPrefixInitClauses`'s width: the state
@@ -484,7 +479,7 @@ lemma descBoundedPrefixInitClauses_width_le (v : ExecVarLayout) (d : TableauDesc
       · split
         · have : (atLeastOne ((d.blankIdx :: allowedIdx).map fun a => v.cell 0 p a)).lits.length
               = (d.blankIdx :: allowedIdx).length := by
-            rw [atLeastOne_lits_length, List.length_map]
+            rw [atLeastOne_length, List.length_map]
           simp only [List.length_cons] at this
           omega
         · simp [unitPos]

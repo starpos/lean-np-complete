@@ -322,7 +322,7 @@ lemma uniform_split_tail_emit_prog_at_reachable_raw_of_window
             (splitTailEmitStepProgAt uctCurJ uctTmpJ uctCursorReg uctPolReg uctVarReg
               uctDoneReg uctRemainingReg uctPol2Reg uctVar2Reg uctPol3Reg uctVar3Reg
               uctCarryPolReg uctCarryValReg uctPosPolReg uctFreshReg uctSavedBoundReg).eval τ := by
-        rw [uniform_loopEval_succ_right, hτ]
+        rw [loopEval_succ_snoc, hτ]
       rcases hstate with hrel' | hdone'
       · obtain ⟨τ', base'', carry'', ls'', pref'', addr'', hstep, hstate'⟩ :=
           uniform_split_tail_emit_step_raw_bounds_of_rel_window N inputEnd baseLimit base' carry'

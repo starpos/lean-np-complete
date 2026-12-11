@@ -45,7 +45,7 @@ lemma storeValuesLe_uniformRelocateProg_tight_frame_upto (bits : Bits) (r : ℕ)
   | succ t ih =>
       intro ht
       have hi := ih (by omega)
-      rw [uniform_loopEval_succ_right]
+      rw [loopEval_succ_snoc]
       have hInv := relocateStep_invariant (bitInputStore bits)
         (loopEval relocateStep t (uniformRelocateSetup.eval (bitInputStore bits)))
         bits.length (uniformAddrNat bits.length) t (uniformAddrNat_ge_gap bits.length)

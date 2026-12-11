@@ -648,7 +648,7 @@ lemma splitTailEmitProgAt_tmp_bound_of_rel
               (n + 1) σ =
             (splitTailEmitStepProgAt curJ tmpJ cursorReg polReg varReg doneReg remainingReg
               pol2Reg var2Reg pol3Reg var3Reg carryPolReg carryValReg posPolReg freshReg boundReg).eval τ := by
-        rw [uniform_loopEval_succ_right, hτ]
+        rw [loopEval_succ_snoc, hτ]
       rcases hstate with ⟨hrel', hbound', hbase', htmp', hbτ⟩ | ⟨hdone', hbase', htmp'⟩
       · obtain ⟨τ', base'', carry'', ls'', pref'', addr'', hτ', hstate'⟩ :=
           splitTailEmitProgAt_tmp_bound_of_rel_step K M curJ tmpJ start cursorReg polReg varReg

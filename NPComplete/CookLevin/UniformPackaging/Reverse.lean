@@ -21,13 +21,6 @@ open NPComplete.BitCostRAM
 open NPComplete.BitEncoding (Bits encodeNat encodeList encodeNat_length)
 open Polynomial
 
-lemma uniform_loopEval_succ_right (body : Program) (k : ℕ) (σ : Store) :
-    loopEval body (k + 1) σ = body.eval (loopEval body k σ) := by
-  induction k generalizing σ with
-  | zero => simp
-  | succ k ih =>
-      rw [loopEval_succ, ih (body.eval σ), loopEval_succ]
-
 lemma scanFree_uniformSatToThreeCNFProg : ScanFree uniformSatToThreeCNFProg := by
   unfold uniformSatToThreeCNFProg
   refine ⟨scanFree_uniformRelocateProg, ?_⟩

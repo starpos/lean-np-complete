@@ -45,9 +45,6 @@ lemma atLeastOne_getD (vs : List ℕ) (k : ℕ) (hk : k < vs.length) :
     List.getElem?_eq_getElem hk, Option.map_some]
   rfl
 
-lemma atLeastOne_length (vs : List ℕ) : (atLeastOne vs).lits.length = vs.length := by
-  unfold atLeastOne; simp
-
 /-- Every literal is positive, so every tag cell the routine writes is `0`. -/
 lemma atLeastOne_tag (vs : List ℕ) (k : ℕ) (hk : k < vs.length) :
     litTag ((atLeastOne vs).lits.getD k default) = false := by

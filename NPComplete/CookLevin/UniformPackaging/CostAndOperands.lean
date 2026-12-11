@@ -40,7 +40,7 @@ lemma loopEval_storeValuesLe_of_programBoundedIn
   | zero => intro _; simpa using hσ
   | succ m ih =>
       intro hm
-      rw [uniform_loopEval_succ_right]
+      rw [loopEval_succ_snoc]
       exact program_eval_storeValuesLe (loopEval p m σ) p hB1 (ih (by omega))
         (hp m (by omega)) hsf
 

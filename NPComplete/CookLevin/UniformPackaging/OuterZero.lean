@@ -157,7 +157,7 @@ lemma relocate_loop_frame_ge (σ τ0 : Store) (N C n : ℕ)
         have hInv' : RelocateInvariant σ (relocateStep.eval (loopEval relocateStep t τ0))
             N C (t + 1) :=
           relocateStep_invariant σ (loopEval relocateStep t τ0) N C t hgap htN ih'.1
-        rw [uniform_loopEval_succ_right]
+        rw [loopEval_succ_snoc]
         refine ⟨hInv', ?_⟩
         have hstep := relocateStep_frame_ge (loopEval relocateStep t τ0) N C n t hgap hn
           htN ih'.1.1 (by simpa [relocateSrcJ] using ih'.1.2.1)

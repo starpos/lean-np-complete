@@ -206,7 +206,7 @@ lemma decodeClauseStepAt_cursor_le
   induction k with
   | zero => simp
   | succ k ih =>
-      rw [uniform_loopEval_succ_right]
+      rw [loopEval_succ_snoc]
       have hs := decodeClauseStepAt_one_cursor_le cursorReg polReg varReg doneReg remainingReg
         maxReg boundReg
         (loopEval (decodeClauseStepAt cursorReg polReg varReg doneReg remainingReg maxReg boundReg)
@@ -296,7 +296,7 @@ lemma storeValuesLe_decodeClauseStepAt_loop_of_bounds
           k σ) hprev
         ⟨by omega, by omega, by omega, by omega, by omega, by omega, by omega⟩
         ⟨hcp, hcv, hcd, hvd, hbc, hbp, hbv, hbd⟩ hbudget
-      rw [uniform_loopEval_succ_right]
+      rw [loopEval_succ_snoc]
       exact program_eval_storeValuesLe _ _ hB1 hprev hstep
         (scanFree_decodeClauseStepAt cursorReg polReg varReg doneReg remainingReg maxReg boundReg)
 

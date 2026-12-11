@@ -181,7 +181,7 @@ lemma programBoundedIn_emit_zero_loop_body_of_bounds
         have hstep := programBoundedIn_emitBitProg_const_bounds B M curJ
           (τ (M + curJ)) 0 τ him.1 hwall hcurJ hwall0 him.2.2
           rfl (by omega) hq1
-        rw [uniform_loopEval_succ_right]
+        rw [loopEval_succ_snoc]
         refine ⟨hstep.2.1, ?_, ?_⟩
         · rw [hstep.2.2]
           split <;> omega
