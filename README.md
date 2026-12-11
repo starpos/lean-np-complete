@@ -9,14 +9,14 @@ and TM2.
 
 ### 1.1 Requirements and building
 
-The Lake package name is `np-complete` (version `0.8.0`). It is built with Lean `v4.36.0` and
+The Lake package name is `np-complete` (version `0.9.0`). It is built with Lean `v4.36.0` and
 depends only on Mathlib `v4.36.0` (`lakefile.toml`).
 
 Install [elan](https://github.com/leanprover/elan), Lean's toolchain manager; the `lean-toolchain`
 file selects the required Lean version. Then:
 
 ```sh
-git clone --branch v0.8.0 https://github.com/starpos/lean-np-complete.git
+git clone --branch v0.9.0 https://github.com/starpos/lean-np-complete.git
 cd lean-np-complete
 lake exe cache get
 lake build
@@ -35,20 +35,20 @@ checks.
 ### 1.2 Using the library from another package
 
 Add it to the `lakefile.toml` of your package. The Lake package name is `np-complete`. Pin `rev` to
-a release tag (here `v0.8.0`) for reproducible builds:
+a release tag (here `v0.9.0`) for reproducible builds:
 
 ```toml
 [[require]]
 name = "np-complete"
 git = "https://github.com/starpos/lean-np-complete.git"
-rev = "v0.8.0"
+rev = "v0.9.0"
 ```
 
 The equivalent `lakefile.lean` entry is:
 
 ```lean
 require «np-complete» from git
-  "https://github.com/starpos/lean-np-complete.git" @ "v0.8.0"
+  "https://github.com/starpos/lean-np-complete.git" @ "v0.9.0"
 ```
 
 Then run `lake update np-complete` and `import NPComplete` in your modules. Running `lake exe cache
@@ -295,20 +295,23 @@ resource and store obligations:
 - `RAMToTM.readUnaryProgAtL` reads unary data with initialized counters, and
   `SAT.decodeLiteralValueProgramAtL` reads an encoded literal's value; both take the registers as
   roles of a `RegLayout`. `RAMToTM.decodeUnaryProgAt` remains a lower-level construction API.
-- `RAMToTM.readUnaryProgAtExprL` is `readUnaryProgAtL` with the scan bound given as an `Expr`
-  evaluated after the counter and the done flag are cleared, for bounds that are not a single
-  register.
+- `RAMToTM.readUnaryProgAtExprL` is like `readUnaryProgAtL`, but takes the scan bound as an
+  `Expr` instead of a register role. The expression is evaluated once, after the counter and the
+  done flag are cleared, so to read `encodeNat n` its correctness lemma requires the bound to be at
+  least `n + 1` in every store that agrees with the entry store except at those two registers.
 - `RAMToTM.writeUnaryProgAtL` writes a unary encoding at a cursor, with correctness, frame and
   resource bounds stated over the roles of a `RegLayout`.
 - `RAMToTM.periodicCounterProgL` advances a counter and a bounded phase, with correctness, frame
   and resource contracts stated over roles.
 - `RAMToTM.forwardCopyProgL` moves an input region to a higher, non-overlapping destination while
   preserving the source, providing workspace for a verifier or producer.
-- `RAMToTM.forwardCopyLoopL` is the copy loop of `forwardCopyProgL` on its own, for callers whose
-  two cursor cells are already initialised: the iteration count is an `Expr`, the destination is
-  the value of the destination cursor, and the contract (copied cells, final cursors, a two-sided
-  frame, `WritesIn` and `ProgramBoundedIn` without a hypothesis on the stored bits) is stated under
-  `ForwardCopyLoopLayout`.
+- `RAMToTM.forwardCopyLoopL` runs the copy loop without setting up its two cursor cells: it takes
+  the source and destination addresses from those cells at entry and evaluates the iteration-count
+  `Expr` once, before copying. Under `ForwardCopyLoopLayout` it copies the entry values of the
+  source cells, advances both cursors, and writes only to the destination range and the cursor
+  cells. Unlike `forwardCopyProgL`, the ranges may overlap when the destination starts at or below
+  the source, and then the overlapped source cells are not preserved. Its `ProgramBoundedIn` lemma
+  needs bounds on the count expression and the addresses, but no hypothesis on the stored bits.
 - `RAMToTM.SameOff`, `BX` and `Comp` express frame, bounded Boolean-expression and computation
   contracts. `forCnt` / `CntStep` support indexed loops, and `accAll` / `AccStep` support
   conjunction scans; their lemmas establish correctness and boundedness under their hypotheses.
@@ -616,6 +619,7 @@ with `rev`.
 | `v0.6.0` | `v4.35.0` | `v4.35.0` |
 | `v0.7.0` | `v4.36.0` | `v4.36.0` |
 | `v0.8.0` | `v4.36.0` | `v4.36.0` |
+| `v0.9.0` | `v4.36.0` | `v4.36.0` |
 
 Version 0.4.0 adds construction entry points and moves some declarations to namespaces matching
 their subjects. Their former internal names remain as aliases, but internal names are outside the
@@ -655,6 +659,16 @@ natural-number tables, tuple tables, and variable-length row tables were removed
 emitters on `emitListProg` and its contracts. The internal
 `CookLevin.scanFree_emitNatProg` was removed in favor of the construction lemma
 `RAMToTM.scanFree_emitNatProg`, which states the same fact.
+
+Version 0.9.0 adds construction declarations without changing the toolchain: the encoded-length
+lower bounds `SAT.encodeThreeCNF_numVars_succ_le`, `SAT.encodeThreeCNF_clauseCount_succ_le`, and
+`SAT.encodeThreeCNF_length_ge`; `RAMToTM.readUnaryProgAtExprL` and its contracts; and
+`RAMToTM.forwardCopyLoopL`, its contracts, and the layout predicate
+`RAMToTM.ForwardCopyLoopLayout`. Section 5 describes both program constructors. No existing tagged
+declaration was removed, demoted, or changed. The internal lemmas
+`RAMToTM.encodeThreeCNF_numVars_succ_le`, `RAMToTM.encodeThreeCNF_clauseCount_succ_le`, and
+`RAMToTM.encodeThreeCNF_length_ge` were removed; replace the prefix `RAMToTM.` with `SAT.` to use
+the construction lemmas with the same statements.
 
 **Meaning of stable definitions.** For stable recursive definitions, including mutually recursive
 ones, rely on the named `@[stable_api]` equation lemmas. Generated equations and the form exposed
