@@ -495,6 +495,19 @@ lemma forN_increment_jump_exec_tworun (sb target1 target2 : ℕ) (s1 s2 : RAM)
       refine ⟨by rw [m1, m2, hmem], ?_⟩
       simp only [hj1]; exact ⟨target2, hj2⟩
 
+lemma branchIfLt_step_tworun (a b t1 t2 : ℕ) (s1 s2 : RAM) (hmem : s1.mem = s2.mem)
+    (ha : s1.regs a = s2.regs a) (hb : s1.regs b = s2.regs b)
+    (hc1 : s1.current = .branchIfLt a b t1) (hc2 : s2.current = .branchIfLt a b t2) :
+    (step s1).pc = (if s1.regs a < s1.regs b then t1 else s1.pc + 1) ∧
+    (step s2).pc = (if s2.regs a < s2.regs b then t2 else s2.pc + 1) ∧
+    (step s1).mem = s1.mem ∧ (step s2).mem = s2.mem ∧
+    (step s1).regs = s1.regs ∧ (step s2).regs = s2.regs ∧
+    (step s1).program = s1.program ∧ (step s2).program = s2.program ∧ DynOpAgree s1 s2 := by
+  obtain ⟨pc1, mem1, regs1, prog1⟩ := step_branchIfLt s1 a b t1 hc1
+  obtain ⟨pc2, mem2, regs2, prog2⟩ := step_branchIfLt s2 a b t2 hc2
+  exact ⟨pc1, pc2, mem1, mem2, regs1, regs2, prog1, prog2, hmem,
+    by simp only [hc1]; exact ⟨⟨t2, hc2⟩, ha, hb⟩⟩
+
 /-- One iteration of the compiled `.forN` loop body (branch check, body,
     counter increment, loop back), threaded through two runs that agree on `.mem` and on the
     counter register `sb` at entry but may otherwise disagree on `.regs`. The counter/bound/
@@ -546,8 +559,9 @@ lemma forN_loop_iter_tworun (body : Program) (sb p1 p2 bound : ℕ)
   have hcur0_2 : s2.current = Instruction.branchIfLt sb (sb + 1) (p2 + 4) := by
     rw [current_eq_getD, hpc2]
     simpa using segment_getD hseg2.append_left.append_left (show (0:ℕ) < 2 from by omega)
-  obtain ⟨brPc1, brMem1, brRegs1, brProg1⟩ := step_branchIfLt s1 sb (sb + 1) _ hcur0_1
-  obtain ⟨brPc2, brMem2, brRegs2, brProg2⟩ := step_branchIfLt s2 sb (sb + 1) _ hcur0_2
+  obtain ⟨brPc1, brPc2, brMem1, brMem2, brRegs1, brRegs2, brProg1, brProg2, brDyn⟩ :=
+    branchIfLt_step_tworun sb (sb + 1) (p1 + 4) (p2 + 4) s1 s2 hmem hsb
+      (by rw [hbound1, hbound2]) hcur0_1 hcur0_2
   have hbrpc1 : (step s1).pc = p1 + 4 := by rw [brPc1, hbound1]; simp [hlt1]
   have hbrpc2 : (step s2).pc = p2 + 4 := by rw [brPc2, hbound2]; simp [hlt2]
   have segBody1 : SegmentAt (step s1).program (step s1).pc (compile body (step s1).pc (sb + 3)) := by
@@ -620,37 +634,23 @@ lemma forN_loop_iter_tworun (body : Program) (sb p1 p2 bound : ℕ)
     rw [show kb + 3 = kb + 1 + 1 + 1 from by omega, run_succ_right, run_succ_right, run_succ]
   have hkb3_2 : run (kb + 3) s2 = step (step (run kb (step s2))) := by
     rw [show kb + 3 = kb + 1 + 1 + 1 from by omega, run_succ_right, run_succ_right, run_succ]
-  refine ⟨kb + 3, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  · rw [hkb3_1]; exact hs2pc1
-  · rw [hkb3_2]; exact hs2pc2
-  · rw [hkb3_1]; exact hs2mem1
-  · rw [hkb3_2]; exact hs2mem2
-  · rw [hkb3_1]; exact hs2sb1
-  · rw [hkb3_2]; exact hs2sb2
-  · rw [hkb3_1]; exact hs2b1_1
-  · rw [hkb3_2]; exact hs2b1_2
-  · rw [hkb3_1]; exact hs2b2_1
-  · rw [hkb3_2]; exact hs2b2_2
-  · rw [hkb3_1]; exact hs2fr1
-  · rw [hkb3_2]; exact hs2fr2
-  · rw [hkb3_1]; exact hs2prog1
-  · rw [hkb3_2]; exact hs2prog2
-  · intro j hj
-    rcases Nat.lt_or_ge j 1 with hj0 | hj0
-    · have : j = 0 := by omega
-      subst this
-      simp only [run_zero]
-      refine ⟨hmem, ?_⟩
-      simp only [hcur0_1]
-      exact ⟨⟨p2 + 4, hcur0_2⟩, hsb, by rw [hbound1, hbound2]⟩
-    rcases Nat.lt_or_ge j (1 + kb) with hj1 | hj1
-    · obtain ⟨i, hieq⟩ : ∃ i, j = 1 + i := ⟨j - 1, by omega⟩
-      rw [hieq, hrunmid1 i, hrunmid2 i]
-      exact bdyn i (by omega)
-    obtain ⟨i, hieq⟩ : ∃ i, j = 1 + kb + i := ⟨j - (1 + kb), by omega⟩
-    rw [hieq, show 1 + kb + i = 1 + (kb + i) from by omega, run_add, run_add,
-      run_add, run_add]
-    exact dyn i (by omega)
+  refine ⟨kb + 3, ?_⟩
+  rw [hkb3_1, hkb3_2]
+  refine ⟨hs2pc1, hs2pc2, hs2mem1, hs2mem2, hs2sb1, hs2sb2, hs2b1_1, hs2b1_2,
+    hs2b2_1, hs2b2_2, hs2fr1, hs2fr2, hs2prog1, hs2prog2, ?_⟩
+  intro j hj
+  rcases Nat.lt_or_ge j 1 with hj0 | hj0
+  · have : j = 0 := by omega
+    subst this
+    simpa only [run_zero] using brDyn
+  rcases Nat.lt_or_ge j (1 + kb) with hj1 | hj1
+  · obtain ⟨i, hieq⟩ : ∃ i, j = 1 + i := ⟨j - 1, by omega⟩
+    rw [hieq, hrunmid1 i, hrunmid2 i]
+    exact bdyn i (by omega)
+  obtain ⟨i, hieq⟩ : ∃ i, j = 1 + kb + i := ⟨j - (1 + kb), by omega⟩
+  rw [hieq, show 1 + kb + i = 1 + (kb + i) from by omega, run_add, run_add,
+    run_add, run_add]
+  exact dyn i (by omega)
 
 /-- A two-run companion to `forN_loop`. The compiled `.forN` loop reaches
     the same step count and the same per-step `DynOpAgree` trace from two runs that start with
@@ -703,8 +703,9 @@ lemma forN_loop_tworun (body : Program) (sb p1 p2 bound : ℕ)
     have hcur0_2 : s2.current = Instruction.branchIfLt sb (sb + 1) (p2 + 4) := by
       rw [current_eq_getD, hpc2]
       simpa using segment_getD hseg2.append_left.append_left (show (0:ℕ) < 2 from by omega)
-    obtain ⟨brPc1, brMem1, brRegs1, brProg1⟩ := step_branchIfLt s1 sb (sb + 1) _ hcur0_1
-    obtain ⟨brPc2, brMem2, brRegs2, brProg2⟩ := step_branchIfLt s2 sb (sb + 1) _ hcur0_2
+    obtain ⟨brPc1, brPc2, brMem1, brMem2, brRegs1, brRegs2, brProg1, brProg2, brDyn⟩ :=
+      branchIfLt_step_tworun sb (sb + 1) (p1 + 4) (p2 + 4) s1 s2 hmem
+        (by rw [hisb1, hisb2]) (by rw [hbound1, hbound2]) hcur0_1 hcur0_2
     have hbrpc1 : (step s1).pc = p1 + 3 := by rw [brPc1, hisb1, hbound1]; simp [hpc1]
     have hbrpc2 : (step s2).pc = p2 + 3 := by rw [brPc2, hisb2, hbound2]; simp [hpc2]
     have hcurJ1 : (step s1).current = Instruction.jump (p1 + codeLenP body + 6) := by
@@ -730,10 +731,7 @@ lemma forN_loop_tworun (body : Program) (sb p1 p2 bound : ℕ)
     · rw [show run 2 s2 = step (step s2) from rfl, jProg2, brProg2]
     · intro j hj
       interval_cases j
-      · simp only [run_zero]
-        refine ⟨hmem, ?_⟩
-        simp only [hcur0_1]
-        exact ⟨⟨p2 + 4, hcur0_2⟩, by rw [hisb1, hisb2], by rw [hbound1, hbound2]⟩
+      · simpa only [run_zero] using brDyn
       · rw [show run 1 s1 = step s1 from rfl, show run 1 s2 = step s2 from rfl]
         refine ⟨by rw [brMem1, brMem2, hmem], ?_⟩
         simp only [hcurJ1]
