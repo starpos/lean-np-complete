@@ -24,6 +24,31 @@ open NPComplete.BitEncoding (encodeNat encodeList encodeNat_length)
 
 variable {Γ Λ : Type*}
 
+lemma padded_suffix_cell_assignment (τ : Literal.Assignment) (base B : ℕ) (w : List Bool)
+    (hwassign : ∀ i, i < w.length →
+      τ (cellVar 0 (base + i) (letterIdx (some (w.getI i)))) = true)
+    (hwblank : ∀ i, w.length ≤ i → i < B →
+      τ (cellVar 0 (base + i) (letterIdx (none : Option Bool))) = true) :
+    ∀ i, i < B → τ (cellVar 0 (base + i)
+      (letterIdx (((w.map some) ++ List.replicate (B - w.length) none).getI i))) = true := by
+  intro i hi
+  by_cases hwi : i < w.length
+  · have hget : ((w.map some) ++ List.replicate (B - w.length) none).getI i = some (w.getI i) := by
+      rw [List.getI_append _ _ _ (by simpa using hwi)]
+      exact getI_map_some w i hwi
+    simpa [hget] using hwassign i hwi
+  · have hget : ((w.map some) ++ List.replicate (B - w.length) none).getI i = none := by
+      have hprefix : (w.map some).length ≤ i := by simp; omega
+      rw [List.getI_append_right _ _ _ hprefix]
+      have hoff : i - (w.map some).length = i - w.length := by simp
+      rw [hoff]
+      have hrep : i - w.length < (List.replicate (B - w.length) (none : Option Bool)).length := by
+        simp only [List.length_replicate]
+        omega
+      rw [List.getI_eq_getElem _ hrep]
+      simp
+    simpa [hget] using hwblank i (by omega) hi
+
 /-- Shared certificate extraction for tight and explicitly supplied windows. -/
 lemma bounded_sat_implies_certificate_core
     (tm : TM0ComputableAux Bool) (x : List Bool)
@@ -105,31 +130,8 @@ lemma bounded_sat_implies_certificate_core
     omega
   have hfullFree : ∀ i, i < certificateBound →
       τ (cellVar 0 (T + pref.length + i)
-        (letterIdx (fullSuffix.getI i))) = true := by
-    intro i hi
-    by_cases hwi : i < w.length
-    · have hassign := hwassign i hwi
-      have hget : fullSuffix.getI i = some (w.getI i) := by
-        rw [show fullSuffix = w.map some ++
-          List.replicate (certificateBound - w.length) none by rfl]
-        rw [List.getI_append _ _ _ (by simpa using hwi)]
-        exact getI_map_some w i hwi
-      simpa [hget] using hassign
-    · have hblank := hwblank i (by omega) hi
-      have hget : fullSuffix.getI i = none := by
-        rw [show fullSuffix = w.map some ++
-          List.replicate (certificateBound - w.length) none by rfl]
-        have hprefix : (w.map some).length ≤ i := by simp; omega
-        rw [List.getI_append_right _ _ _ hprefix]
-        have hoff : i - (w.map some).length = i - w.length := by simp
-        rw [hoff]
-        have hrep : i - w.length < (List.replicate
-            (certificateBound - w.length) (none : Option Bool)).length := by
-          simp only [List.length_replicate]
-          omega
-        rw [List.getI_eq_getElem _ hrep]
-        simp
-      simpa [hget] using hblank
+        (letterIdx (fullSuffix.getI i))) = true :=
+    padded_suffix_cell_assignment τ (T + pref.length) certificateBound w hwassign hwblank
   have hτFull : ∀ c ∈
       (tableauWithInit (pref ++ fullSuffix) output T W
         (exactInitial fullSuffix)).clauses, c.Satisfied τ := by
