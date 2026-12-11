@@ -1518,16 +1518,19 @@ lemma compile_exec_forN_tworun (n : Expr) (body : Program)
       rw [hieq, run_add (k1 + 2) i r1, hsL1, run_add (k1 + 2) i r2, hsL2]
       exact Ldyn i (by omega)
 
-lemma compile_exec_lookup_tworun (pairs : List (ℕ × ℕ)) (kReg vReg : ℕ) :
-    CompileExecTwoRunContract (.lookup pairs kReg vReg) := by
-  intro sb r1 r2 hmem hseg1 hseg2
-  simp only [compile] at hseg1 hseg2
-  have seg3_1 : SegmentAt r1.program r1.pc
-      [Instruction.loadImm sb kReg, Instruction.load (sb + 1) sb,
-       Instruction.loadImm (sb + 2) 0] := hseg1.append_left.append_left
-  have seg3_2 : SegmentAt r2.program r2.pc
-      [Instruction.loadImm sb kReg, Instruction.load (sb + 1) sb,
-       Instruction.loadImm (sb + 2) 0] := hseg2.append_left.append_left
+lemma lookup_init_exec_tworun (sb kReg : ℕ) (r1 r2 : RAM) (hmem : r1.mem = r2.mem)
+    (seg3_1 : SegmentAt r1.program r1.pc
+      [.loadImm sb kReg, .load (sb + 1) sb, .loadImm (sb + 2) 0])
+    (seg3_2 : SegmentAt r2.program r2.pc
+      [.loadImm sb kReg, .load (sb + 1) sb, .loadImm (sb + 2) 0]) :
+    (run 3 r1).pc = r1.pc + 3 ∧ (run 3 r2).pc = r2.pc + 3 ∧
+    (run 3 r1).program = r1.program ∧ (run 3 r2).program = r2.program ∧
+    (run 3 r1).mem = r1.mem ∧ (run 3 r2).mem = r2.mem ∧
+    (run 3 r1).regs (sb + 1) = r1.mem kReg ∧ (run 3 r2).regs (sb + 1) = r2.mem kReg ∧
+    (run 3 r1).regs (sb + 2) = 0 ∧ (run 3 r2).regs (sb + 2) = 0 ∧
+    (∀ x, x < sb → (run 3 r1).regs x = r1.regs x) ∧
+    (∀ x, x < sb → (run 3 r2).regs x = r2.regs x) ∧
+    ∀ j < 3, DynOpAgree (run j r1) (run j r2) := by
   have hc0_1 : r1.current = Instruction.loadImm sb kReg := by
     have := current_of_segment 0 seg3_1 (by simp) r1 rfl rfl; simpa using this
   have hc0_2 : r2.current = Instruction.loadImm sb kReg := by
@@ -1572,6 +1575,33 @@ lemma compile_exec_lookup_tworun (pairs : List (ℕ × ℕ)) (kReg vReg : ℕ) :
     intro x hx; rw [hstep3_1, p2fr1 x (by omega), p1fr1 x (by omega), p0fr1 x (by omega)]
   have hMfr2 : ∀ x, x < sb → (run 3 r2).regs x = r2.regs x := by
     intro x hx; rw [hstep3_2, p2fr2 x (by omega), p1fr2 x (by omega), p0fr2 x (by omega)]
+  refine ⟨hMpc1, hMpc2, hMprog1, hMprog2, hMmem1, hMmem2, hMkey1, hMkey2,
+    hMres0_1, hMres0_2, hMfr1, hMfr2, ?_⟩
+  intro j hj
+  interval_cases j
+  · simp only [run_zero]
+    refine ⟨hmem, ?_⟩; simp only [hc0_1]; exact hc0_2
+  · rw [show run 1 r1 = step r1 from rfl, show run 1 r2 = step r2 from rfl]
+    refine ⟨by rw [p0mem1, p0mem2, hmem], ?_⟩
+    simp only [hc1_1]
+    exact ⟨hc1_2, by rw [p0regs1, p0regs2]⟩
+  · rw [show run 2 r1 = step (step r1) from rfl, show run 2 r2 = step (step r2) from rfl]
+    refine ⟨by rw [p1mem1, p1mem2, p0mem1, p0mem2, hmem], ?_⟩
+    simp only [hc2_1]; exact hc2_2
+
+lemma compile_exec_lookup_tworun (pairs : List (ℕ × ℕ)) (kReg vReg : ℕ) :
+    CompileExecTwoRunContract (.lookup pairs kReg vReg) := by
+  intro sb r1 r2 hmem hseg1 hseg2
+  simp only [compile] at hseg1 hseg2
+  have seg3_1 : SegmentAt r1.program r1.pc
+      [Instruction.loadImm sb kReg, Instruction.load (sb + 1) sb,
+       Instruction.loadImm (sb + 2) 0] := hseg1.append_left.append_left
+  have seg3_2 : SegmentAt r2.program r2.pc
+      [Instruction.loadImm sb kReg, Instruction.load (sb + 1) sb,
+       Instruction.loadImm (sb + 2) 0] := hseg2.append_left.append_left
+  obtain ⟨hMpc1, hMpc2, hMprog1, hMprog2, hMmem1, hMmem2, hMkey1, hMkey2,
+    hMres0_1, hMres0_2, hMfr1, hMfr2, dynInit⟩ :=
+    lookup_init_exec_tworun sb kReg r1 r2 hmem seg3_1 seg3_2
   have hMkeyeq : (run 3 r1).regs (sb + 1) = (run 3 r2).regs (sb + 1) := by
     rw [hMkey1, hMkey2, hmem]
   have segLookup1 : SegmentAt (run 3 r1).program (run 3 r1).pc
@@ -1602,83 +1632,46 @@ lemma compile_exec_lookup_tworun (pairs : List (ℕ × ℕ)) (kReg vReg : ℕ) :
     rw [show r2.pc + 3 + 5 * pairs.reverse.length
       = r2.pc + (3 + 5 * pairs.reverse.length) from by omega]
     exact hb
-  have hcL0_1 : (run kI (run 3 r1)).current = Instruction.loadImm sb vReg := by
-    have := current_of_segment 0 segLast1 (by simp) (run kI (run 3 r1)) rfl rfl
-    simpa using this
-  have hcL0_2 : (run kI (run 3 r2)).current = Instruction.loadImm sb vReg := by
-    have := current_of_segment 0 segLast2 (by simp) (run kI (run 3 r2)) rfl rfl
-    simpa using this
-  obtain ⟨L0regs1, L0pc1, L0mem1, L0prog1, L0fr1⟩ :=
-    step_loadImm (run kI (run 3 r1)) sb vReg hcL0_1
-  obtain ⟨L0regs2, L0pc2, L0mem2, L0prog2, L0fr2⟩ :=
-    step_loadImm (run kI (run 3 r2)) sb vReg hcL0_2
-  have hcL1_1 : (step (run kI (run 3 r1))).current = Instruction.store (sb + 2) sb := by
-    have := current_of_segment 1 segLast1 (by simp) (step (run kI (run 3 r1))) L0pc1 L0prog1
-    simpa using this
-  have hcL1_2 : (step (run kI (run 3 r2))).current = Instruction.store (sb + 2) sb := by
-    have := current_of_segment 1 segLast2 (by simp) (step (run kI (run 3 r2))) L0pc2 L0prog2
-    simpa using this
-  obtain ⟨L1mem1, L1pc1, L1regs1, L1prog1⟩ :=
-    step_store (step (run kI (run 3 r1))) (sb + 2) sb hcL1_1
-  obtain ⟨L1mem2, L1pc2, L1regs2, L1prog2⟩ :=
-    step_store (step (run kI (run 3 r2))) (sb + 2) sb hcL1_2
-  have hrunTot1 : run (3 + kI + 2) r1 = step (step (run kI (run 3 r1))) := by
-    rw [show 3 + kI + 2 = 3 + kI + 1 + 1 from by omega, run_succ_right, run_succ_right, run_add]
-  have hrunTot2 : run (3 + kI + 2) r2 = step (step (run kI (run 3 r2))) := by
-    rw [show 3 + kI + 2 = 3 + kI + 1 + 1 from by omega, run_succ_right, run_succ_right, run_add]
+  obtain ⟨pc1, pc2, mem1, mem2, fr1, fr2, prog1, prog2, dynLast⟩ :=
+    loadImm_store_exec_tworun sb sb sb (sb + 2) vReg (by omega)
+      (run kI (run 3 r1)) (run kI (run 3 r2))
+      (by rw [Imem1, Imem2, hMmem1, hMmem2, hmem]) (Or.inl rfl)
+      (Or.inr (by rw [Ires1, Ires2, hMkey1, hMkey2, hMres0_1, hMres0_2, hmem]))
+      segLast1 segLast2
+  have hrunTot1 : run (3 + kI + 2) r1 = run 2 (run kI (run 3 r1)) := by
+    rw [run_add, run_add]
+  have hrunTot2 : run (3 + kI + 2) r2 = run 2 (run kI (run 3 r2)) := by
+    rw [run_add, run_add]
   refine ⟨3 + kI + 2, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  · rw [hrunTot1, L1pc1, L0pc1, Ipc1, hMpc1, List.length_reverse]; simp only [codeLenP]; omega
-  · rw [hrunTot2, L1pc2, L0pc2, Ipc2, hMpc2, List.length_reverse]; simp only [codeLenP]; omega
-  · rw [hrunTot1, L1mem1, L0regs1, L0fr1 (sb + 2) (by omega), Ires1, hMkey1, hMres0_1,
-      lookupFold_reverse, L0mem1, Imem1, hMmem1, bankWrite_eq_writeReg]
+  · rw [hrunTot1, pc1, Ipc1, hMpc1, List.length_reverse]; simp only [codeLenP]; omega
+  · rw [hrunTot2, pc2, Ipc2, hMpc2, List.length_reverse]; simp only [codeLenP]; omega
+  · rw [hrunTot1, mem1]
+    simp only [↓reduceIte, show sb + 2 ≠ sb from by omega, Ires1, hMkey1, hMres0_1,
+      lookupFold_reverse, Imem1, hMmem1]
     change writeReg (bankAsStore r1.mem) vReg (findVal pairs (bankAsStore r1.mem kReg)) =
       (Program.lookup pairs kReg vReg).eval (bankAsStore r1.mem)
     rw [eval_lookup]
-  · rw [hrunTot2, L1mem2, L0regs2, L0fr2 (sb + 2) (by omega), Ires2, hMkey2, hMres0_2,
-      lookupFold_reverse, L0mem2, Imem2, hMmem2, bankWrite_eq_writeReg]
+  · rw [hrunTot2, mem2]
+    simp only [↓reduceIte, show sb + 2 ≠ sb from by omega, Ires2, hMkey2, hMres0_2,
+      lookupFold_reverse, Imem2, hMmem2]
     change writeReg (bankAsStore r2.mem) vReg (findVal pairs (bankAsStore r2.mem kReg)) =
       (Program.lookup pairs kReg vReg).eval (bankAsStore r2.mem)
     rw [eval_lookup]
-  · intro x hx
-    rw [hrunTot1, L1regs1, L0fr1 x (by omega), Ifr1 x (by omega) (by omega), hMfr1 x hx]
-  · intro x hx
-    rw [hrunTot2, L1regs2, L0fr2 x (by omega), Ifr2 x (by omega) (by omega), hMfr2 x hx]
-  · rw [hrunTot1, L1prog1, L0prog1, Iprog1, hMprog1]
-  · rw [hrunTot2, L1prog2, L0prog2, Iprog2, hMprog2]
+  · intro x hx; rw [hrunTot1, fr1 x hx, Ifr1 x (by omega) (by omega), hMfr1 x hx]
+  · intro x hx; rw [hrunTot2, fr2 x hx, Ifr2 x (by omega) (by omega), hMfr2 x hx]
+  · rw [hrunTot1, prog1, Iprog1, hMprog1]
+  · rw [hrunTot2, prog2, Iprog2, hMprog2]
   · intro j hj
     rcases Nat.lt_or_ge j 3 with hj0 | hj0
-    · interval_cases j
-      · simp only [run_zero]
-        refine ⟨hmem, ?_⟩; simp only [hc0_1]; exact hc0_2
-      · rw [show run 1 r1 = step r1 from rfl, show run 1 r2 = step r2 from rfl]
-        refine ⟨by rw [p0mem1, p0mem2, hmem], ?_⟩
-        simp only [hc1_1]
-        exact ⟨hc1_2, by rw [p0regs1, p0regs2]⟩
-      · rw [show run 2 r1 = step (step r1) from rfl, show run 2 r2 = step (step r2) from rfl]
-        refine ⟨by rw [p1mem1, p1mem2, p0mem1, p0mem2, hmem], ?_⟩
-        simp only [hc2_1]; exact hc2_2
+    · exact dynInit j hj0
     rcases Nat.lt_or_ge j (3 + kI) with hj1 | hj1
     · obtain ⟨i, hieq⟩ : ∃ i, j = 3 + i := ⟨j - 3, by omega⟩
       rw [hieq, run_add 3 i r1, run_add 3 i r2]
       exact Idyn i (by omega)
-    rcases Nat.lt_or_ge j (3 + kI + 1) with hj2 | hj2
-    · have hjeq : j = 3 + kI := by omega
-      subst hjeq
-      rw [run_add 3 kI r1, run_add 3 kI r2]
-      refine ⟨by rw [Imem1, Imem2, hMmem1, hMmem2, hmem], ?_⟩
-      simp only [hcL0_1]; exact hcL0_2
-    · have hjeq : j = 3 + (kI + 1) := by omega
-      subst hjeq
-      rw [run_add 3 (kI + 1) r1, run_add 3 (kI + 1) r2,
-        show run (kI + 1) (run 3 r1) = step (run kI (run 3 r1)) from
-          run_succ_right kI (run 3 r1),
-        show run (kI + 1) (run 3 r2) = step (run kI (run 3 r2)) from
-          run_succ_right kI (run 3 r2)]
-      refine ⟨by rw [L0mem1, L0mem2, Imem1, Imem2, hMmem1, hMmem2, hmem], ?_⟩
-      simp only [hcL1_1]
-      exact ⟨hcL1_2, by rw [L0regs1, L0regs2],
-        by rw [L0fr1 (sb + 2) (by omega), L0fr2 (sb + 2) (by omega), Ires1, Ires2, hMkey1,
-          hMkey2, hMres0_1, hMres0_2, hmem]⟩
+    · obtain ⟨i, hieq⟩ : ∃ i, j = 3 + kI + i := ⟨j - (3 + kI), by omega⟩
+      rw [hieq, show 3 + kI + i = 3 + (kI + i) from by omega, run_add, run_add,
+        run_add, run_add]
+      exact dynLast i (by omega)
 
 lemma compile_exec_ifNZ_tworun (e : Expr) (t f : Program)
     (iht : CompileExecTwoRunContract t) (ihf : CompileExecTwoRunContract f) :
