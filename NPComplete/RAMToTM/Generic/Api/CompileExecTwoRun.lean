@@ -1673,10 +1673,83 @@ lemma compile_exec_lookup_tworun (pairs : List (ℕ × ℕ)) (kReg vReg : ℕ) :
         run_add, run_add]
       exact dynLast i (by omega)
 
+lemma compile_branch_join_exec_tworun (p : Program) (sb end1 end2 : ℕ) (needsJump : Bool)
+    (ih : CompileExecTwoRunContract p) (s1 s2 : RAM) (hm : s1.mem = s2.mem)
+    (hend1 : needsJump = false → s1.pc + codeLenP p = end1)
+    (hend2 : needsJump = false → s2.pc + codeLenP p = end2)
+    (seg1 : SegmentAt s1.program s1.pc (compile p s1.pc sb ++ if needsJump then [.jump end1] else []))
+    (seg2 : SegmentAt s2.program s2.pc (compile p s2.pc sb ++ if needsJump then [.jump end2] else [])) :
+    ∃ k, (run k s1).pc = end1 ∧ (run k s2).pc = end2 ∧
+      (run k s1).mem = p.eval s1.mem ∧ (run k s2).mem = p.eval s2.mem ∧
+      (∀ x, x < sb → (run k s1).regs x = s1.regs x) ∧
+      (∀ x, x < sb → (run k s2).regs x = s2.regs x) ∧
+      (run k s1).program = s1.program ∧ (run k s2).program = s2.program ∧
+      ∀ j < k, DynOpAgree (run j s1) (run j s2) := by
+  obtain ⟨k, pc1, pc2, mem1, mem2, fr1, fr2, prog1, prog2, dyn⟩ :=
+    ih sb s1 s2 hm seg1.append_left seg2.append_left
+  cases needsJump with
+  | false =>
+    exact ⟨k, pc1.trans (hend1 rfl), pc2.trans (hend2 rfl), mem1, mem2,
+      fr1, fr2, prog1, prog2, dyn⟩
+  | true =>
+    have js1 : SegmentAt (run k s1).program (run k s1).pc [Instruction.jump end1] := by
+      rw [prog1, pc1]; simpa [compile_length] using seg1.append_right
+    have js2 : SegmentAt (run k s2).program (run k s2).pc [Instruction.jump end2] := by
+      rw [prog2, pc2]; simpa [compile_length] using seg2.append_right
+    have hc1 : (run k s1).current = Instruction.jump end1 := by
+      have := current_of_segment 0 js1 (by simp) (run k s1) rfl rfl; simpa using this
+    have hc2 : (run k s2).current = Instruction.jump end2 := by
+      have := current_of_segment 0 js2 (by simp) (run k s2) rfl rfl; simpa using this
+    obtain ⟨jp1, jm1, jr1, jg1⟩ := step_jump (run k s1) end1 hc1
+    obtain ⟨jp2, jm2, jr2, jg2⟩ := step_jump (run k s2) end2 hc2
+    have hr1 : run (k + 1) s1 = step (run k s1) := run_succ_right k s1
+    have hr2 : run (k + 1) s2 = step (run k s2) := run_succ_right k s2
+    refine ⟨k + 1, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+    · rw [hr1, jp1]
+    · rw [hr2, jp2]
+    · rw [hr1, jm1, mem1]
+    · rw [hr2, jm2, mem2]
+    · intro x hx; rw [hr1, jr1, fr1 x hx]
+    · intro x hx; rw [hr2, jr2, fr2 x hx]
+    · rw [hr1, jg1, prog1]
+    · rw [hr2, jg2, prog2]
+    · intro j hj
+      rcases Nat.lt_or_ge j k with hj0 | hj0
+      · exact dyn j hj0
+      · have : j = k := by omega
+        subst j
+        refine ⟨by rw [mem1, mem2, hm], ?_⟩
+        simp only [hc1]; exact ⟨end2, hc2⟩
+
+lemma compile_ifNZ_selected_segment (e : Expr) (t f : Program) (pc sb : ℕ)
+    (program : List Instruction) (needsJump : Bool)
+    (hseg : SegmentAt program pc (compile (.ifNZ e t f) pc sb)) :
+    SegmentAt program (pc + codeLenE e + if needsJump then 1 else codeLenP f + 2)
+      (compile (if needsJump then f else t)
+        (pc + codeLenE e + if needsJump then 1 else codeLenP f + 2) (sb + 1) ++
+        if needsJump then [.jump (pc + codeLenE e + codeLenP f + codeLenP t + 2)] else []) := by
+  simp only [compile, List.append_assoc] at hseg
+  cases needsJump with
+  | false =>
+    simp only [Bool.false_eq_true, ↓reduceIte, List.append_nil]
+    have h := hseg.append_right.append_right.append_right.append_right
+    rw [compileExpr_length, compile_length] at h
+    simp only [List.length_cons, List.length_nil] at h
+    rw [show pc + codeLenE e + 1 + codeLenP f + 1 =
+      pc + codeLenE e + (codeLenP f + 2) from by omega] at h
+    exact h
+  | true =>
+    simp only [↓reduceIte]
+    have h := hseg.append_right.append_right
+    rw [← List.append_assoc] at h
+    simpa [compileExpr_length] using h.append_left
+
 lemma compile_exec_ifNZ_tworun (e : Expr) (t f : Program)
     (iht : CompileExecTwoRunContract t) (ihf : CompileExecTwoRunContract f) :
     CompileExecTwoRunContract (.ifNZ e t f) := by
   intro sb r1 r2 hmem hseg1 hseg2
+  have whole1 := hseg1
+  have whole2 := hseg2
   simp only [compile] at hseg1 hseg2
   simp only [List.append_assoc] at hseg1 hseg2
   obtain ⟨k1, pc1a, pc1b, rd1a, rd1b, mem1a, mem1b, fr1a, fr1b, prog1a, prog1b, dyn1⟩ :=
@@ -1698,159 +1771,85 @@ lemma compile_exec_ifNZ_tworun (e : Expr) (t f : Program)
   obtain ⟨brPc2, brMem2, brRegs2, brProg2⟩ := step_branchIfNZ (run k1 r2) sb _ hcurBr2
   have hbrpc1 : (run k1 r1).pc = r1.pc + codeLenE e := by rw [pc1a, compileExpr_length]
   have hbrpc2 : (run k1 r2).pc = r2.pc + codeLenE e := by rw [pc1b, compileExpr_length]
-  have hprogbr1 : (step (run k1 r1)).program = r1.program := by rw [brProg1, prog1a]
-  have hprogbr2 : (step (run k1 r2)).program = r2.program := by rw [brProg2, prog1b]
   have hmembr1 : (step (run k1 r1)).mem = r1.mem := by rw [brMem1, mem1a]
   have hmembr2 : (step (run k1 r2)).mem = r2.mem := by rw [brMem2, mem1b]
   have hrd2 : e.eval r1.mem = e.eval r2.mem := by rw [hmem]
-  by_cases hc : e.eval r1.mem = 0
-  · have hbrpc0_1 : (step (run k1 r1)).pc = r1.pc + codeLenE e + 1 := by
-      rw [brPc1, rd1a, hbrpc1]; simp [hc]
-    have hbrpc0_2 : (step (run k1 r2)).pc = r2.pc + codeLenE e + 1 := by
-      rw [brPc2, rd1b, hbrpc2]; simp [hc, ← hrd2]
-    have segF1 : SegmentAt (step (run k1 r1)).program (step (run k1 r1)).pc
-        (compile f (step (run k1 r1)).pc (sb + 1)) := by
-      rw [hprogbr1, hbrpc0_1]
-      simpa [compileExpr_length] using hseg1.append_right.append_right.append_left
-    have segF2 : SegmentAt (step (run k1 r2)).program (step (run k1 r2)).pc
-        (compile f (step (run k1 r2)).pc (sb + 1)) := by
-      rw [hprogbr2, hbrpc0_2]
-      simpa [compileExpr_length] using hseg2.append_right.append_right.append_left
-    obtain ⟨kf, fpc1, fpc2, fmem1, fmem2, ffr1, ffr2, fprog1, fprog2, fdyn⟩ :=
-      ihf (sb + 1) (step (run k1 r1)) (step (run k1 r2))
-        (by rw [hmembr1, hmembr2, hmem]) segF1 segF2
-    have segJ1 : SegmentAt (run kf (step (run k1 r1))).program (run kf (step (run k1 r1))).pc
-        [Instruction.jump (r1.pc + codeLenE e + codeLenP f + codeLenP t + 2)] := by
-      rw [fprog1, hprogbr1, fpc1, hbrpc0_1]
-      simpa [compileExpr_length, compile_length] using
-        hseg1.append_right.append_right.append_right.append_left
-    have segJ2 : SegmentAt (run kf (step (run k1 r2))).program (run kf (step (run k1 r2))).pc
-        [Instruction.jump (r2.pc + codeLenE e + codeLenP f + codeLenP t + 2)] := by
-      rw [fprog2, hprogbr2, fpc2, hbrpc0_2]
-      simpa [compileExpr_length, compile_length] using
-        hseg2.append_right.append_right.append_right.append_left
-    have hcurJ1 : (run kf (step (run k1 r1))).current =
-        Instruction.jump (r1.pc + codeLenE e + codeLenP f + codeLenP t + 2) := by
-      have := current_of_segment 0 segJ1 (by simp) (run kf (step (run k1 r1))) rfl rfl
-      simpa using this
-    have hcurJ2 : (run kf (step (run k1 r2))).current =
-        Instruction.jump (r2.pc + codeLenE e + codeLenP f + codeLenP t + 2) := by
-      have := current_of_segment 0 segJ2 (by simp) (run kf (step (run k1 r2))) rfl rfl
-      simpa using this
-    obtain ⟨jPc1, jMem1, jRegs1, jProg1⟩ := step_jump (run kf (step (run k1 r1))) _ hcurJ1
-    obtain ⟨jPc2, jMem2, jRegs2, jProg2⟩ := step_jump (run kf (step (run k1 r2))) _ hcurJ2
-    have hrunElse1 : run (k1 + kf + 2) r1 = step (run kf (step (run k1 r1))) := by
-      rw [show k1 + kf + 2 = (k1 + 1) + kf + 1 from by omega, run_succ_right, run_add,
-        run_succ_right]
-    have hrunElse2 : run (k1 + kf + 2) r2 = step (run kf (step (run k1 r2))) := by
-      rw [show k1 + kf + 2 = (k1 + 1) + kf + 1 from by omega, run_succ_right, run_add,
-        run_succ_right]
-    refine ⟨k1 + kf + 2, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-    · rw [hrunElse1, jPc1]; simp only [codeLenP]; omega
-    · rw [hrunElse2, jPc2]; simp only [codeLenP]; omega
-    · rw [hrunElse1, jMem1, fmem1, hmembr1]
-      change f.eval (bankAsStore r1.mem) = (Program.ifNZ e t f).eval (bankAsStore r1.mem)
-      rw [eval_ifNZ]
-      simp [hc]
-    · rw [hrunElse2, jMem2, fmem2, hmembr2]
-      change f.eval (bankAsStore r2.mem) = (Program.ifNZ e t f).eval (bankAsStore r2.mem)
-      rw [eval_ifNZ]
-      simp [hc, ← hrd2]
-    · intro x hx
-      rw [hrunElse1, jRegs1, ffr1 x (by omega), brRegs1]; exact fr1a x (by omega) (by omega)
-    · intro x hx
-      rw [hrunElse2, jRegs2, ffr2 x (by omega), brRegs2]; exact fr1b x (by omega) (by omega)
-    · rw [hrunElse1, jProg1, fprog1, hprogbr1]
-    · rw [hrunElse2, jProg2, fprog2, hprogbr2]
-    · intro j hj
-      rcases Nat.lt_or_ge j k1 with hj1 | hj1
-      · exact dyn1 j hj1
-      rcases Nat.lt_or_ge j (k1 + 1) with hj2 | hj2
-      · have hjeq : j = k1 := by omega
-        subst hjeq
-        refine ⟨by rw [mem1a, mem1b, hmem], ?_⟩
-        simp only [hcurBr1]
-        exact ⟨⟨r2.pc + codeLenE e + codeLenP f + 2, hcurBr2⟩, by rw [rd1a, rd1b, hmem]⟩
-      rcases Nat.lt_or_ge j (k1 + 1 + kf) with hj3 | hj3
-      · obtain ⟨i, hieq⟩ : ∃ i, j = k1 + 1 + i := ⟨j - (k1 + 1), by omega⟩
-        rw [hieq, run_add (k1 + 1) i r1, run_succ_right k1 r1,
-          run_add (k1 + 1) i r2, run_succ_right k1 r2]
-        exact fdyn i (by omega)
-      · have hjeq : j = k1 + 1 + kf := by omega
-        subst hjeq
-        rw [run_add (k1 + 1) kf r1, run_succ_right k1 r1,
-          run_add (k1 + 1) kf r2, run_succ_right k1 r2]
-        refine ⟨by rw [fmem1, fmem2, hmembr1, hmembr2, hmem], ?_⟩
-        simp only [hcurJ1]
-        exact ⟨r2.pc + codeLenE e + codeLenP f + codeLenP t + 2, hcurJ2⟩
-  · have hbrpc1_1 : (step (run k1 r1)).pc = r1.pc + codeLenE e + codeLenP f + 2 := by
-      rw [brPc1, rd1a]; simp [hc]
-    have hbrpc1_2 : (step (run k1 r2)).pc = r2.pc + codeLenE e + codeLenP f + 2 := by
-      rw [brPc2, rd1b]; simp [hc, ← hrd2]
-    have segT1 : SegmentAt (step (run k1 r1)).program (step (run k1 r1)).pc
-        (compile t (step (run k1 r1)).pc (sb + 1)) := by
-      have h := hseg1.append_right.append_right.append_right.append_right
-      rw [compileExpr_length, compile_length] at h
-      simp only [List.length_cons, List.length_nil] at h
-      rw [show r1.pc + codeLenE e + 1 + codeLenP f + 1
-        = r1.pc + codeLenE e + codeLenP f + 2 from by omega] at h
-      rw [hprogbr1, hbrpc1_1]; exact h
-    have segT2 : SegmentAt (step (run k1 r2)).program (step (run k1 r2)).pc
-        (compile t (step (run k1 r2)).pc (sb + 1)) := by
-      have h := hseg2.append_right.append_right.append_right.append_right
-      rw [compileExpr_length, compile_length] at h
-      simp only [List.length_cons, List.length_nil] at h
-      rw [show r2.pc + codeLenE e + 1 + codeLenP f + 1
-        = r2.pc + codeLenE e + codeLenP f + 2 from by omega] at h
-      rw [hprogbr2, hbrpc1_2]; exact h
-    obtain ⟨kt, tpc1, tpc2, tmem1, tmem2, tfr1, tfr2, tprog1, tprog2, tdyn⟩ :=
-      iht (sb + 1) (step (run k1 r1)) (step (run k1 r2))
-        (by rw [hmembr1, hmembr2, hmem]) segT1 segT2
-    have hrunThen1 : run (k1 + kt + 1) r1 = run kt (step (run k1 r1)) := by
-      rw [show k1 + kt + 1 = (k1 + 1) + kt from by omega, run_add, run_succ_right]
-    have hrunThen2 : run (k1 + kt + 1) r2 = run kt (step (run k1 r2)) := by
-      rw [show k1 + kt + 1 = (k1 + 1) + kt from by omega, run_add, run_succ_right]
-    refine ⟨k1 + kt + 1, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-    · rw [hrunThen1, tpc1, hbrpc1_1]; simp only [codeLenP]; omega
-    · rw [hrunThen2, tpc2, hbrpc1_2]; simp only [codeLenP]; omega
-    · rw [hrunThen1, tmem1, hmembr1]
-      change t.eval (bankAsStore r1.mem) = (Program.ifNZ e t f).eval (bankAsStore r1.mem)
-      rw [eval_ifNZ]
-      simp [hc]
-    · rw [hrunThen2, tmem2, hmembr2]
-      change t.eval (bankAsStore r2.mem) = (Program.ifNZ e t f).eval (bankAsStore r2.mem)
-      rw [eval_ifNZ]
-      simp [hc, ← hrd2]
-    · intro x hx; rw [hrunThen1, tfr1 x (by omega), brRegs1]
-      exact fr1a x (by omega) (by omega)
-    · intro x hx; rw [hrunThen2, tfr2 x (by omega), brRegs2]
-      exact fr1b x (by omega) (by omega)
-    · rw [hrunThen1, tprog1, hprogbr1]
-    · rw [hrunThen2, tprog2, hprogbr2]
-    · intro j hj
-      rcases Nat.lt_or_ge j k1 with hj1 | hj1
-      · exact dyn1 j hj1
-      rcases Nat.lt_or_ge j (k1 + 1) with hj2 | hj2
-      · have hjeq : j = k1 := by omega
-        subst hjeq
-        refine ⟨by rw [mem1a, mem1b, hmem], ?_⟩
-        simp only [hcurBr1]
-        exact ⟨⟨r2.pc + codeLenE e + codeLenP f + 2, hcurBr2⟩, by rw [rd1a, rd1b, hmem]⟩
-      · obtain ⟨i, hieq⟩ : ∃ i, j = k1 + 1 + i := ⟨j - (k1 + 1), by omega⟩
-        rw [hieq, run_add (k1 + 1) i r1, run_succ_right k1 r1,
-          run_add (k1 + 1) i r2, run_succ_right k1 r2]
-        exact tdyn i (by omega)
+  let chosen : Program := if e.eval r1.mem = 0 then f else t
+  let needsJump : Bool := decide (e.eval r1.mem = 0)
+  let end1 := r1.pc + codeLenE e + codeLenP f + codeLenP t + 2
+  let end2 := r2.pc + codeLenE e + codeLenP f + codeLenP t + 2
+  have ihchosen : CompileExecTwoRunContract chosen := by
+    dsimp [chosen]; split_ifs <;> assumption
+  have hpcSel1 : (step (run k1 r1)).pc =
+      r1.pc + codeLenE e + (if needsJump then 1 else codeLenP f + 2) := by
+    by_cases hc : e.eval r1.mem = 0
+    · simp [needsJump, hc, brPc1, rd1a, hbrpc1]
+    · simp [needsJump, hc, brPc1, rd1a, Nat.add_assoc]
+  have hpcSel2 : (step (run k1 r2)).pc =
+      r2.pc + codeLenE e + (if needsJump then 1 else codeLenP f + 2) := by
+    by_cases hc : e.eval r1.mem = 0
+    · simp [needsJump, hc, brPc2, rd1b, hbrpc2, ← hrd2]
+    · simp [needsJump, hc, brPc2, rd1b, Nat.add_assoc, ← hrd2]
+  have segC1 : SegmentAt (step (run k1 r1)).program (step (run k1 r1)).pc
+      (compile chosen (step (run k1 r1)).pc (sb + 1) ++
+        if needsJump then [Instruction.jump end1] else []) := by
+    rw [brProg1, prog1a, hpcSel1]
+    simpa [chosen, needsJump, end1] using
+      compile_ifNZ_selected_segment e t f r1.pc sb r1.program needsJump whole1
+  have segC2 : SegmentAt (step (run k1 r2)).program (step (run k1 r2)).pc
+      (compile chosen (step (run k1 r2)).pc (sb + 1) ++
+        if needsJump then [Instruction.jump end2] else []) := by
+    rw [brProg2, prog1b, hpcSel2]
+    simpa [chosen, needsJump, end2] using
+      compile_ifNZ_selected_segment e t f r2.pc sb r2.program needsJump whole2
+  have endC1 : needsJump = false → (step (run k1 r1)).pc + codeLenP chosen = end1 := by
+    intro h
+    have hc : e.eval r1.mem ≠ 0 := by simpa [needsJump] using h
+    simp [chosen, needsJump, end1, hc] at hpcSel1 ⊢
+    omega
+  have endC2 : needsJump = false → (step (run k1 r2)).pc + codeLenP chosen = end2 := by
+    intro h
+    have hc : e.eval r1.mem ≠ 0 := by simpa [needsJump] using h
+    simp [chosen, needsJump, end2, hc] at hpcSel2 ⊢
+    omega
+  obtain ⟨k, pc1, pc2, mem1, mem2, fr1, fr2, prog1, prog2, dyn⟩ :=
+    compile_branch_join_exec_tworun chosen (sb + 1) end1 end2 needsJump ihchosen
+      (step (run k1 r1)) (step (run k1 r2)) (by rw [hmembr1, hmembr2, hmem])
+      endC1 endC2 segC1 segC2
+  have hrun1 : run (k1 + 1 + k) r1 = run k (step (run k1 r1)) := by
+    rw [run_add, run_succ_right]
+  have hrun2 : run (k1 + 1 + k) r2 = run k (step (run k1 r2)) := by
+    rw [run_add, run_succ_right]
+  refine ⟨k1 + 1 + k, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  · rw [hrun1, pc1]; simp only [end1, codeLenP]; omega
+  · rw [hrun2, pc2]; simp only [end2, codeLenP]; omega
+  · rw [hrun1, mem1, hmembr1]
+    change chosen.eval (bankAsStore r1.mem) = (Program.ifNZ e t f).eval (bankAsStore r1.mem)
+    by_cases hc : e.eval (bankAsStore r1.mem) = 0 <;> simp [chosen, hc, eval_ifNZ]
+  · rw [hrun2, mem2, hmembr2]
+    change chosen.eval (bankAsStore r2.mem) = (Program.ifNZ e t f).eval (bankAsStore r2.mem)
+    rw [← hmem]
+    by_cases hc : e.eval (bankAsStore r1.mem) = 0 <;> simp [chosen, hc, eval_ifNZ]
+  · intro x hx; rw [hrun1, fr1 x (by omega), brRegs1]; exact fr1a x (by omega) (by omega)
+  · intro x hx; rw [hrun2, fr2 x (by omega), brRegs2]; exact fr1b x (by omega) (by omega)
+  · rw [hrun1, prog1, brProg1, prog1a]
+  · rw [hrun2, prog2, brProg2, prog1b]
+  · intro j hj
+    rcases Nat.lt_or_ge j k1 with hj1 | hj1
+    · exact dyn1 j hj1
+    rcases Nat.lt_or_ge j (k1 + 1) with hj2 | hj2
+    · have hjeq : j = k1 := by omega
+      subst hjeq
+      refine ⟨by rw [mem1a, mem1b, hmem], ?_⟩
+      simp only [hcurBr1]
+      exact ⟨⟨r2.pc + codeLenE e + codeLenP f + 2, hcurBr2⟩, by rw [rd1a, rd1b, hmem]⟩
+    · obtain ⟨i, hieq⟩ : ∃ i, j = k1 + 1 + i := ⟨j - (k1 + 1), by omega⟩
+      rw [hieq, run_add (k1 + 1) i r1, run_succ_right k1 r1,
+        run_add (k1 + 1) i r2, run_succ_right k1 r2]
+      exact dyn i (by omega)
 
-
-/-- The two-run companion to `compile_exec` itself, obtained by
-    structural induction on `p`. `.seq` delegates entirely to `seq_exec_tworun` (applying the
-    induction hypotheses at the outer `sb`); `.forN`/`.scanList`/`.lookup` delegate their loop
-    core to `forN_loop_tworun`/`compileScanList_exec_tworun`/`compileLookupIters_exec_tworun`,
-    doubling only the straight-line prologue/epilogue bookkeeping around each; `.assign`/
-    `.assignInd`/`.ifNZ` double `compile_exec`'s own bookkeeping directly. No cost accounting
-    (`k + 3 ≤ 8 * cost`) is carried, unlike `compile_exec` — this companion is Phase B's transfer
-    vehicle for `DynamicOperandsLe`, not the runtime-cost bound, which the standalone-run witness
-    already supplies for the compiled block being embedded. -/
+/-- Equal memories give synchronized dynamic operands through a compiled program, even when
+    the initial scratch registers and code locations differ. -/
 lemma compile_exec_tworun : ∀ (p : Program) (sb : ℕ) (r1 r2 : RAM), r1.mem = r2.mem →
     SegmentAt r1.program r1.pc (compile p r1.pc sb) →
     SegmentAt r2.program r2.pc (compile p r2.pc sb) →
