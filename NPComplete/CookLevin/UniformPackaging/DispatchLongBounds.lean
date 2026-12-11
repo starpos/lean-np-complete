@@ -906,29 +906,9 @@ lemma uniform_emit_dispatch_long_branch_setup_bound
         uctDoneReg uctRemainingReg uctPol2Reg uctVar2Reg uctPol3Reg uctVar3Reg
         uctCarryPolReg uctCarryValReg uctPosPolReg uctFreshReg uctSavedBoundReg).eval σprep)
       uctSavedBoundReg = N := by
-  have hsetupEq := splitTailEmitLongClauseSetupAt_eq uctCurJ uctTmpJ uctCursorReg uctPolReg
-    uctVarReg uctDoneReg uctRemainingReg uctPol2Reg uctVar2Reg uctPol3Reg uctVar3Reg
-    uctCarryPolReg uctCarryValReg uctPosPolReg uctFreshReg uctSavedBoundReg N σprep hbP
-    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-  rw [hsetupEq]
-  have hlow1 : uctSavedBoundReg < uniformStartNat := by
-    simp only [uctSavedBoundReg, uniformStartNat]
-    omega
-  have hlow2 : uctSavedBoundReg ≠ uctCursorReg ∧ uctSavedBoundReg ≠ uctPol2Reg ∧
-      uctSavedBoundReg ≠ uctVar2Reg ∧ uctSavedBoundReg ≠ uctPol3Reg ∧
-      uctSavedBoundReg ≠ uctVar3Reg ∧ uctSavedBoundReg ≠ uctDoneReg ∧
-      uctSavedBoundReg ≠ uctCarryPolReg ∧ uctSavedBoundReg ≠ uctCarryValReg ∧
-      uctSavedBoundReg ≠ uctPosPolReg ∧ uctSavedBoundReg ≠ uctFreshReg ∧
-      uctSavedBoundReg ≠ uctRemainingReg := by
-    decide
-  rw [splitTailEmitLongClauseSetup_low_frame (uniformMNat N) uctCurJ uctTmpJ
-    uniformStartNat uctCursorReg uctPolReg uctVarReg uctDoneReg uctRemainingReg uctPol2Reg
-    uctVar2Reg uctPol3Reg uctVar3Reg uctCarryPolReg uctCarryValReg uctPosPolReg uctFreshReg
-    N base l1 l2 (l3 :: litRest) pref rest
-    (addr + (l1 :: l2 :: l3 :: litRest).length + 1) σprep hb1 hb2 hroom hcapacity hinput
-    uniform_cur_j_bounds.1 uniform_cur_j_bounds.2 hstart hwriter hpos hfresh hrem hcursor
-    uniform_longClauseRegisterSafety.to_split_tail_safety (r := uctSavedBoundReg) hlow1 hlow2]
-  exact hbP
+  exact uniformEmitIterBody_tmp_bound_of_rel_long_setup_saved_bound N base
+    (addr + (l1 :: l2 :: l3 :: litRest).length + 1) l1 l2 (l3 :: litRest) pref rest σprep
+    hb1 hb2 hroom hcapacity hinput hstart hwriter hpos hfresh hrem hcursor hbP
 
 /-- The terminal zero-arm of the split-tail loop is bounded by the syntax envelope from any
     long-envelope state with a live writer cell. -/
