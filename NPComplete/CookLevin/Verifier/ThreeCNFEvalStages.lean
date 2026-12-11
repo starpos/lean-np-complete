@@ -263,6 +263,89 @@ lemma threeProgPairs_ne (a b : ThreeCNFEvalRole) (h : (a, b) ∈ threeProgPairs)
       ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | hm
     all_goals first | decide | nomatch hm
 
+def initDecodeUnaryPairs {Role : Type} (c k d b w : Role) : List (Role × Role) :=
+  [(c,k), (c,d), (k,d), (b,c), (b,k), (b,d), (c,w), (k,w), (d,w)]
+
+def initDecodeUnaryUsed {Role : Type} (c k d b : Role) : Set Role := {c,k,d,b}
+
+@[stage_impl] lemma initDecodeUnary_resource_stage {Role : Type} (B C W N : ℕ)
+    (reg : Role → ℕ) (c k d b w : Role)
+    (hsep : Separates reg (initDecodeUnaryPairs c k d b w))
+    (hidx : RegsLe reg (initDecodeUnaryUsed c k d b) B)
+    (hbudget : C + N ≤ B) (p : Program) (F : Set ℕ) (Q : Store → Prop)
+    (htail : StageSpec B
+      (fun τ => ValuesLeOn B {reg w, reg b, reg c} τ ∧ τ (reg w) = W ∧
+        τ (reg b) = N ∧ τ (reg c) ≤ C + N ∧ τ (reg k) ≤ 0 + N) p F Q) :
+    StageSpec B
+      (fun τ => ValuesLeOn B {reg w, reg b, reg c} τ ∧ τ (reg w) = W ∧
+        τ (reg b) = N ∧ τ (reg c) ≤ C)
+      ((Program.assign (reg d) (.const 0)).seq ((Program.assign (reg k) (.const 0)).seq
+        ((decodeNatProgramAt (reg c) (reg k) (reg d) (reg b)).seq p)))
+      (({reg d} : Set ℕ) ∪ ({reg k} ∪ ({r | r = reg c ∨ r = reg k ∨ r = reg d} ∪ F))) Q := by
+  have hck := hsep c k (by simp [initDecodeUnaryPairs])
+  have hcd := hsep c d (by simp [initDecodeUnaryPairs])
+  have hkd := hsep k d (by simp [initDecodeUnaryPairs])
+  have hbc := hsep b c (by simp [initDecodeUnaryPairs])
+  have hbk := hsep b k (by simp [initDecodeUnaryPairs])
+  have hbd := hsep b d (by simp [initDecodeUnaryPairs])
+  have hcw := hsep c w (by simp [initDecodeUnaryPairs])
+  have hkw := hsep k w (by simp [initDecodeUnaryPairs])
+  have hdw := hsep d w (by simp [initDecodeUnaryPairs])
+  have hci := hidx c (by simp [initDecodeUnaryUsed])
+  have hki := hidx k (by simp [initDecodeUnaryUsed])
+  have hdi := hidx d (by simp [initDecodeUnaryUsed])
+  have hbi := hidx b (by simp [initDecodeUnaryUsed])
+  have hC1 : ReadsOnly (fun a => a ≠ reg d)
+      (fun τ => τ (reg w) = W ∧ τ (reg b) = N ∧ τ (reg c) ≤ C) := by
+    intro τ τ' he hτ
+    exact ⟨(he (reg w) hdw.symm).trans hτ.1, (he (reg b) hbd).trans hτ.2.1,
+      by have h := he (reg c) hcd; omega⟩
+  have s1 : StageSpec B
+      (fun τ => ValuesLeOn B {reg w, reg b, reg c} τ ∧ τ (reg w) = W ∧ τ (reg b) = N ∧ τ (reg c) ≤ C)
+      (Program.assign (reg d) (.const 0)) {reg d}
+      (fun τ => ValuesLeOn B {reg w, reg b, reg c} τ ∧
+        (τ (reg w) = W ∧ τ (reg b) = N ∧ τ (reg c) ≤ C) ∧ τ (reg d) = 0) :=
+    StageSpec.assign_const_carry (S := {reg w, reg b, reg c}) hdi (by omega) hC1
+  have hC2 : ReadsOnly (fun a => a ≠ reg k)
+      (fun τ => (τ (reg w) = W ∧ τ (reg b) = N ∧ τ (reg c) ≤ C) ∧ τ (reg d) = 0) := by
+    intro τ τ' he hτ
+    exact ⟨⟨(he (reg w) hkw.symm).trans hτ.1.1, (he (reg b) hbk).trans hτ.1.2.1,
+      by have h := he (reg c) hck; omega⟩, (he (reg d) hkd.symm).trans hτ.2⟩
+  have s2 : StageSpec B
+      (fun τ => ValuesLeOn B {reg w, reg b, reg c} τ ∧
+        (τ (reg w) = W ∧ τ (reg b) = N ∧ τ (reg c) ≤ C) ∧ τ (reg d) = 0)
+      (Program.assign (reg k) (.const 0)) {reg k}
+      (fun τ => ValuesLeOn B {reg w, reg b, reg c} τ ∧ τ (reg w) = W ∧
+        τ (reg c) ≤ C ∧ τ (reg b) = N ∧ τ (reg k) = 0) :=
+    (StageSpec.assign_const_carry (S := {reg w, reg b, reg c}) hki (by omega) hC2).weaken
+      (fun _ => id) (fun _ => id) (fun _ h => by
+        obtain ⟨hv, hpins, hk⟩ := h
+        obtain ⟨⟨hw, hb, hc⟩, _⟩ := hpins
+        exact ⟨hv, hw, hc, hb, hk⟩)
+  have hC3 : ReadsOnly (fun a => a ≠ reg c ∧ a ≠ reg k ∧ a ≠ reg d)
+      (fun τ => τ (reg w) = W) := by
+    intro τ τ' he hτ
+    exact (he (reg w) ⟨hcw.symm, hkw.symm, hdw.symm⟩).trans hτ
+  have hdS : reg d ∉ ({reg w, reg b, reg c} : Set ℕ) := by
+    intro h
+    simp only [Set.mem_insert_iff, Set.mem_singleton_iff] at h
+    rcases h with h | h | h
+    · exact hdw h
+    · exact hbd.symm h
+    · exact hcd.symm h
+  have s3 : StageSpec B
+      (fun τ => ValuesLeOn B {reg w, reg b, reg c} τ ∧ τ (reg w) = W ∧
+        τ (reg c) ≤ C ∧ τ (reg b) = N ∧ τ (reg k) = 0)
+      (decodeNatProgramAt (reg c) (reg k) (reg d) (reg b))
+      {r | r = reg c ∨ r = reg k ∨ r = reg d}
+      (fun τ => ValuesLeOn B {reg w, reg b, reg c} τ ∧ τ (reg w) = W ∧
+        τ (reg b) = N ∧ τ (reg c) ≤ C + N ∧ τ (reg k) ≤ 0 + N) :=
+    StageSpec.decodeUnaryAt (cg := C) (k0 := 0) (lrv := N)
+      (c := reg c) (k := reg k) (d := reg d) (lr := reg b)
+      (S := {reg w, reg b, reg c}) hck hcd hkd ⟨hbc, hbk, hbd⟩ ⟨hci, hki, hdi, hbi⟩
+      hC3 hdS (by omega) (by omega)
+  exact StageSpec.seq s1 (StageSpec.seq s2 (StageSpec.seq s3 htail))
+
 def threeClauseLoopPairs : List (ThreeCNFEvalRole × ThreeCNFEvalRole) :=
   threeStepPairs ++ [(.cursor, .cnf), (.bound, .cnf), (.cnf, .wBase)]
 
@@ -361,134 +444,25 @@ def threeClauseLoopUsed : Set ThreeCNFEvalRole := threeStepUsed ∪ {.outer}
                 r = reg .cnf}))))))
       (fun _ => True) := by
   rcases hb with ⟨hwbudget, h3, houterCoarse⟩
-  have hci := hidx .cursor (by simp [threeProgUsed, threeStepUsed])
-  have hdi := hidx .done (by simp [threeProgUsed, threeStepUsed])
-  have hoi := hidx .outer (by simp [threeProgUsed, threeStepUsed])
-  have hbi := hidx .bound (by simp [threeProgUsed, threeStepUsed])
-  have hnvi := hidx .numVarsSkip (by simp [threeProgUsed, threeStepUsed])
-  have hcd := hsep .cursor .done (by decide)
-  have hbc := hsep .bound .cursor (by decide)
-  have hbd := hsep .bound .done (by decide)
-  have hcl := hsep .cursor .numVarsSkip (by decide)
-  have hld := hsep .numVarsSkip .done (by decide)
-  have hco := hsep .cursor .outer (by decide)
-  have hdo := hsep .done .outer (by decide)
-  have how := hsep .outer .wBase (by decide)
-  have hbo := hsep .bound .outer (by decide)
-  have hno := hsep .numVarsSkip .outer (by decide)
-  have hbl := hsep .bound .numVarsSkip (by decide)
-  have hnw := hsep .numVarsSkip .wBase (by decide)
-  have hcw := hsep .cursor .wBase (by decide)
-  have hdw := hsep .done .wBase (by decide)
-  have hC1 : ReadsOnly (fun a => a ≠ (reg .done))
-      (fun ρ => ρ (reg .wBase) = σ (reg .wBase) ∧ ρ (reg .bound) = σ (reg .bound) ∧ ρ (reg .cursor) = σ (reg .cursor)) := by
-    intro τ τ' he hτ
-    exact ⟨(he (reg .wBase) hdw.symm).trans hτ.1, (he (reg .bound) hbd).trans hτ.2.1,
-      (he (reg .cursor) hcd).trans hτ.2.2⟩
-  have s1 : StageSpec B
-      (fun ρ => ValuesLeOn B {(reg .wBase), (reg .bound), (reg .cursor)} ρ ∧
-        (ρ (reg .wBase) = σ (reg .wBase) ∧ ρ (reg .bound) = σ (reg .bound) ∧ ρ (reg .cursor) = σ (reg .cursor)))
-      (Program.assign (reg .done) (.const 0)) {(reg .done)}
-      (fun ρ => ValuesLeOn B {(reg .wBase), (reg .bound), (reg .cursor)} ρ ∧
-        (ρ (reg .wBase) = σ (reg .wBase) ∧ ρ (reg .bound) = σ (reg .bound) ∧ ρ (reg .cursor) = σ (reg .cursor)) ∧
-        ρ (reg .done) = 0) :=
-    StageSpec.assign_const_carry (S := {(reg .wBase), (reg .bound), (reg .cursor)}) hdi (by omega) hC1
-  have hC2 : ReadsOnly (fun a => a ≠ (reg .numVarsSkip))
-      (fun ρ => (ρ (reg .wBase) = σ (reg .wBase) ∧ ρ (reg .bound) = σ (reg .bound) ∧ ρ (reg .cursor) = σ (reg .cursor))
-        ∧ ρ (reg .done) = 0) := by
-    intro τ τ' he hτ
-    exact ⟨⟨(he (reg .wBase) hnw.symm).trans hτ.1.1, (he (reg .bound) hbl).trans hτ.1.2.1,
-      (he (reg .cursor) hcl).trans hτ.1.2.2⟩, (he (reg .done) hld.symm).trans hτ.2⟩
-  have s2 : StageSpec B
-      (fun ρ => ValuesLeOn B {(reg .wBase), (reg .bound), (reg .cursor)} ρ ∧
-        (ρ (reg .wBase) = σ (reg .wBase) ∧ ρ (reg .bound) = σ (reg .bound) ∧ ρ (reg .cursor) = σ (reg .cursor)) ∧
-        ρ (reg .done) = 0)
-      (Program.assign (reg .numVarsSkip) (.const 0)) {(reg .numVarsSkip)}
-      (fun ρ => ValuesLeOn B {(reg .wBase), (reg .bound), (reg .cursor)} ρ ∧ ρ (reg .wBase) = σ (reg .wBase) ∧
-        ρ (reg .cursor) ≤ σ (reg .cursor) ∧ ρ (reg .bound) = σ (reg .bound) ∧ ρ (reg .numVarsSkip) = 0) :=
-    (StageSpec.assign_const_carry (S := {(reg .wBase), (reg .bound), (reg .cursor)}) hnvi (by omega)
-      hC2).weaken (fun _ => id) (fun r => id) (fun ρ hρ => by
-      obtain ⟨hvals, hpins, hout⟩ := hρ
-      obtain ⟨⟨hw, hb, hc⟩, hdone⟩ := hpins
-      exact ⟨hvals, hw, by omega, hb, hout⟩)
-  have hC3 : ReadsOnly (fun a => a ≠ (reg .cursor) ∧ a ≠ (reg .numVarsSkip) ∧ a ≠ (reg .done))
-      (fun ρ => ρ (reg .wBase) = σ (reg .wBase)) := by
-    intro τ τ' he hτ
-    exact (he (reg .wBase) ⟨hcw.symm, hnw.symm, hdw.symm⟩).trans hτ
-  have hdS : (reg .done) ∉ ({(reg .wBase), (reg .bound), (reg .cursor)} : Set ℕ) := by
-    intro h
-    simp only [Set.mem_insert_iff, Set.mem_singleton_iff] at h
-    rcases h with h | h | h
-    · exact hdw h
-    · exact hbd.symm h
-    · exact hcd.symm h
-  have s3 : StageSpec B
-      (fun ρ => ValuesLeOn B {(reg .wBase), (reg .bound), (reg .cursor)} ρ ∧ ρ (reg .wBase) = σ (reg .wBase) ∧
-        ρ (reg .cursor) ≤ σ (reg .cursor) ∧ ρ (reg .bound) = σ (reg .bound) ∧ ρ (reg .numVarsSkip) = 0)
-      (decodeNatProgramAt (reg .cursor) (reg .numVarsSkip) (reg .done) (reg .bound))
-      {r | r = (reg .cursor) ∨ r = (reg .numVarsSkip) ∨ r = (reg .done)}
-      (fun τ => ValuesLeOn B {(reg .wBase), (reg .bound), (reg .cursor)} τ ∧ τ (reg .wBase) = σ (reg .wBase) ∧
-        τ (reg .bound) = σ (reg .bound) ∧ τ (reg .cursor) ≤ σ (reg .cursor) + σ (reg .bound) ∧
-        τ (reg .numVarsSkip) ≤ 0 + σ (reg .bound)) :=
-    StageSpec.decodeUnaryAt (cg := σ (reg .cursor)) (k0 := 0) (lrv := σ (reg .bound))
-      (c := (reg .cursor)) (k := (reg .numVarsSkip)) (d := (reg .done)) (lr := (reg .bound))
-      (S := {(reg .wBase), (reg .bound), (reg .cursor)}) hcl hcd hld
-      ⟨hbc, hbl, hbd⟩ ⟨hci, hnvi, hdi, hbi⟩ hC3 hdS (by omega) (by omega)
-  have hC4 : ReadsOnly (fun a => a ≠ (reg .done))
-      (fun ρ => ρ (reg .wBase) = σ (reg .wBase) ∧ ρ (reg .bound) = σ (reg .bound) ∧
-        ρ (reg .cursor) ≤ σ (reg .cursor) + σ (reg .bound) ∧ ρ (reg .numVarsSkip) ≤ 0 + σ (reg .bound)) := by
-    intro τ τ' he hτ
-    exact ⟨(he (reg .wBase) hdw.symm).trans hτ.1, (he (reg .bound) hbd).trans hτ.2.1,
-      by have h1 := he (reg .cursor) hcd; omega,
-      by have h1 := he (reg .numVarsSkip) hld; omega⟩
-  have s4 : StageSpec B
-      (fun ρ => ValuesLeOn B {(reg .wBase), (reg .bound), (reg .cursor)} ρ ∧ ρ (reg .wBase) = σ (reg .wBase) ∧
-        ρ (reg .bound) = σ (reg .bound) ∧ ρ (reg .cursor) ≤ σ (reg .cursor) + σ (reg .bound) ∧
-        ρ (reg .numVarsSkip) ≤ 0 + σ (reg .bound))
-      (Program.assign (reg .done) (.const 0)) {(reg .done)}
-      (fun ρ => ValuesLeOn B {(reg .wBase), (reg .bound), (reg .cursor)} ρ ∧
-        (ρ (reg .wBase) = σ (reg .wBase) ∧ ρ (reg .bound) = σ (reg .bound) ∧
-          ρ (reg .cursor) ≤ σ (reg .cursor) + σ (reg .bound) ∧ ρ (reg .numVarsSkip) ≤ 0 + σ (reg .bound)) ∧
-        ρ (reg .done) = 0) :=
-    StageSpec.assign_const_carry (S := {(reg .wBase), (reg .bound), (reg .cursor)}) hdi (by omega) hC4
-  have hC5 : ReadsOnly (fun a => a ≠ (reg .outer))
-      (fun ρ => (ρ (reg .wBase) = σ (reg .wBase) ∧ ρ (reg .bound) = σ (reg .bound) ∧
-          ρ (reg .cursor) ≤ σ (reg .cursor) + σ (reg .bound) ∧ ρ (reg .numVarsSkip) ≤ 0 + σ (reg .bound)) ∧
-        ρ (reg .done) = 0) := by
-    intro τ τ' he hτ
-    refine ⟨⟨(he (reg .wBase) how.symm).trans hτ.1.1, (he (reg .bound) hbo).trans hτ.1.2.1,
-      by have h1 := he (reg .cursor) hco; omega,
-      by have h1 := he (reg .numVarsSkip) hno; omega⟩,
-      (he (reg .done) hdo).trans hτ.2⟩
-  have s5 : StageSpec B
-      (fun ρ => ValuesLeOn B {(reg .wBase), (reg .bound), (reg .cursor)} ρ ∧
-        (ρ (reg .wBase) = σ (reg .wBase) ∧ ρ (reg .bound) = σ (reg .bound) ∧
-          ρ (reg .cursor) ≤ σ (reg .cursor) + σ (reg .bound) ∧ ρ (reg .numVarsSkip) ≤ 0 + σ (reg .bound)) ∧
-        ρ (reg .done) = 0)
-      (Program.assign (reg .outer) (.const 0)) {(reg .outer)}
-      (fun ρ => ValuesLeOn B {(reg .wBase), (reg .bound), (reg .cursor)} ρ ∧ ρ (reg .wBase) = σ (reg .wBase) ∧
-        ρ (reg .cursor) ≤ σ (reg .cursor) + σ (reg .bound) ∧ ρ (reg .bound) = σ (reg .bound) ∧ ρ (reg .outer) = 0) :=
-    (StageSpec.assign_const_carry (S := {(reg .wBase), (reg .bound), (reg .cursor)}) hoi (by omega)
-      hC5).weaken (fun _ => id) (fun r => id) (fun ρ hρ => by
-      obtain ⟨hvals, hpins, hout⟩ := hρ
-      obtain ⟨⟨hw, hb, hc, hn⟩, hdone⟩ := hpins
-      exact ⟨hvals, hw, by omega, hb, hout⟩)
-  have hC6 : ReadsOnly (fun a => a ≠ (reg .cursor) ∧ a ≠ (reg .outer) ∧ a ≠ (reg .done))
-      (fun ρ => ρ (reg .wBase) = σ (reg .wBase)) := by
-    intro τ τ' he hτ
-    exact (he (reg .wBase) ⟨hcw.symm, how.symm, hdw.symm⟩).trans hτ
-  have s6 : StageSpec B
-      (fun ρ => ValuesLeOn B {(reg .wBase), (reg .bound), (reg .cursor)} ρ ∧ ρ (reg .wBase) = σ (reg .wBase) ∧
-        ρ (reg .cursor) ≤ σ (reg .cursor) + σ (reg .bound) ∧ ρ (reg .bound) = σ (reg .bound) ∧ ρ (reg .outer) = 0)
-      (decodeNatProgramAt (reg .cursor) (reg .outer) (reg .done) (reg .bound))
-      {r | r = (reg .cursor) ∨ r = (reg .outer) ∨ r = (reg .done)}
-      (fun τ => ValuesLeOn B {(reg .wBase), (reg .bound), (reg .cursor)} τ ∧ τ (reg .wBase) = σ (reg .wBase) ∧
-        τ (reg .bound) = σ (reg .bound) ∧ τ (reg .cursor) ≤ (σ (reg .cursor) + σ (reg .bound)) + σ (reg .bound) ∧
-        τ (reg .outer) ≤ 0 + σ (reg .bound)) :=
-    StageSpec.decodeUnaryAt (cg := σ (reg .cursor) + σ (reg .bound)) (k0 := 0) (lrv := σ (reg .bound))
-      (c := (reg .cursor)) (k := (reg .outer)) (d := (reg .done)) (lr := (reg .bound))
-      (S := {(reg .wBase), (reg .bound), (reg .cursor)}) hco hcd hdo.symm
-      ⟨hbc, hbo, hbd⟩ ⟨hci, hoi, hdi, hbi⟩ hC6 hdS (by omega) (by omega)
+  have hs : Separates reg (threeProgPairs ++ threeProgPairs.map Prod.swap) := by
+    intro a b hab
+    rcases List.mem_append.mp hab with h | h
+    · exact hsep a b h
+    · obtain ⟨⟨x, y⟩, hxy, heq⟩ := List.mem_map.mp h
+      cases heq
+      exact (hsep x y hxy).symm
+  have hsep1 : Separates reg (initDecodeUnaryPairs .cursor .numVarsSkip .done .bound .wBase) :=
+    Separates.of_subset hs (by decide)
+  have hsep2 : Separates reg (initDecodeUnaryPairs .cursor .outer .done .bound .wBase) :=
+    Separates.of_subset hs (by decide)
+  have hi1 : RegsLe reg (initDecodeUnaryUsed .cursor .numVarsSkip .done .bound) B := by
+    apply RegsLe.mono _ hidx
+    intro a ha
+    cases a <;> simp_all [initDecodeUnaryUsed, threeProgUsed, threeStepUsed]
+  have hi2 : RegsLe reg (initDecodeUnaryUsed .cursor .outer .done .bound) B := by
+    apply RegsLe.mono _ hidx
+    intro a ha
+    cases a <;> simp_all [initDecodeUnaryUsed, threeProgUsed, threeStepUsed]
   have hsep' : Separates reg threeClauseLoopPairs := by
     have hsub : threeClauseLoopPairs ⊆ threeProgPairs := by decide
     exact Separates.of_subset hsep hsub
@@ -512,8 +486,13 @@ def threeClauseLoopUsed : Set ThreeCNFEvalRole := threeStepUsed ∪ {.outer}
       ((σ (reg .cursor) + σ (reg .bound)) + σ (reg .bound)) (σ (reg .wBase))
       (σ (reg .bound)) reg hsep' hidx' h3 hwbudget (by omega)).weaken
         (fun _ h => ⟨h.2.1, h.2.2.1, h.2.2.2.1, by omega⟩) (fun _ => id) (fun _ => id)
-  exact StageSpec.seq s1 (StageSpec.seq s2 (StageSpec.seq s3
-    (StageSpec.seq s4 (StageSpec.seq s5 (StageSpec.seq s6 s7)))))
+  have sB := initDecodeUnary_resource_stage B (σ (reg .cursor) + σ (reg .bound))
+    (σ (reg .wBase)) (σ (reg .bound)) reg .cursor .outer .done .bound .wBase
+    hsep2 hi2 (by omega) _ _ _ s7
+  have sA := initDecodeUnary_resource_stage B (σ (reg .cursor)) (σ (reg .wBase)) (σ (reg .bound))
+    reg .cursor .numVarsSkip .done .bound .wBase hsep1 hi1 (by omega) _ _ _
+    (sB.weaken (fun _ h => ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1⟩) (fun _ => id) (fun _ => id))
+  exact sA.weaken (fun _ h => ⟨h.1, h.2.1, h.2.2.1, le_of_eq h.2.2.2⟩) (fun _ => id) (fun _ => id)
 /-- Layout version of the ThreeCNF resource composition core: separation and index bounds
 come wholesale from the layout. -/
 @[stage_impl] lemma decodeThreeCNFEvalProgramAt_resource_stage_layout
