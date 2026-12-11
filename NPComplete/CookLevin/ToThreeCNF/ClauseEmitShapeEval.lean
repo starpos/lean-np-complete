@@ -1099,6 +1099,12 @@ def EmitClauseIterEndpoint
     τ outerReg = outer - 1 ∧ τ lengthReg = 0 ∧ τ doneReg = 0 ∧
     (∀ r, M + tmpJ < r → τ r = σ r)
 
+lemma emitClauseIterTailReserved_not_mem
+    {lengthReg doneReg remainingReg r : ℕ}
+    (hl : r ≠ lengthReg) (hd : r ≠ doneReg) (hr : r ≠ remainingReg) :
+    r ∉ emitClauseIterTailReserved lengthReg doneReg remainingReg := by
+  simp [emitClauseIterTailReserved, hl, hd, hr]
+
 lemma emitClauseEndpoint_reset
     (M curJ tmpJ start cursorReg polReg varReg doneReg lengthReg remainingReg
       pol2Reg var2Reg pol3Reg var3Reg posPolReg negPolReg carryPolReg carryValReg
@@ -1147,37 +1153,25 @@ lemma emitClauseEndpoint_reset
     intro i hi
     exact hframeTail (addr + (encodeList encodeLiteral c).length + i) (by omega)
   have hcursor' : τ cursorReg = addr + (encodeList encodeLiteral c).length := by
-    have hne : cursorReg ∉ emitClauseIterTailReserved lengthReg doneReg remainingReg := by
-      intro hmem
-      simp only [emitClauseIterTailReserved, Set.mem_insert_iff, Set.mem_singleton_iff] at hmem
-      rcases hmem with h | h | h
-      · exact hsafety.ne_of_pair (a := cursorReg) (b := lengthReg) (by simp) h
-      · exact hsafety.ne_of_pair (a := cursorReg) (b := doneReg) (by simp) h
-      · exact hremCursor h.symm
+    have hne : cursorReg ∉ emitClauseIterTailReserved lengthReg doneReg remainingReg :=
+      emitClauseIterTailReserved_not_mem (hsafety.ne_of_pair (by simp))
+        (hsafety.ne_of_pair (by simp)) hremCursor.symm
     calc
       τ cursorReg = τ₀ cursorReg := emitClauseIterTailProg_frame lengthReg doneReg
         remainingReg _ hne
       _ = addr + (encodeList encodeLiteral c).length := hcursor
   have hfresh' : τ freshReg = (clauseToThree base c).2 := by
-    have hne : freshReg ∉ emitClauseIterTailReserved lengthReg doneReg remainingReg := by
-      intro hmem
-      simp only [emitClauseIterTailReserved, Set.mem_insert_iff, Set.mem_singleton_iff] at hmem
-      rcases hmem with h | h | h
-      · exact hsafety.ne_of_pair (a := freshReg) (b := lengthReg) (by simp) h
-      · exact hsafety.ne_of_pair (a := freshReg) (b := doneReg) (by simp) h
-      · exact hremFresh h.symm
+    have hne : freshReg ∉ emitClauseIterTailReserved lengthReg doneReg remainingReg :=
+      emitClauseIterTailReserved_not_mem (hsafety.ne_of_pair (by simp))
+        (hsafety.ne_of_pair (by simp)) hremFresh.symm
     calc
       τ freshReg = τ₀ freshReg := emitClauseIterTailProg_frame lengthReg doneReg
         remainingReg _ hne
       _ = _ := hfresh
   have houter' : τ outerReg = outer - 1 := by
-    have hne : outerReg ∉ emitClauseIterTailReserved lengthReg doneReg remainingReg := by
-      intro hmem
-      simp only [emitClauseIterTailReserved, Set.mem_insert_iff, Set.mem_singleton_iff] at hmem
-      rcases hmem with h | h | h
-      · exact hsafety.ne_of_pair (a := outerReg) (b := lengthReg) (by simp) h
-      · exact hsafety.ne_of_pair (a := outerReg) (b := doneReg) (by simp) h
-      · exact hremOuter h.symm
+    have hne : outerReg ∉ emitClauseIterTailReserved lengthReg doneReg remainingReg :=
+      emitClauseIterTailReserved_not_mem (hsafety.ne_of_pair (by simp))
+        (hsafety.ne_of_pair (by simp)) hremOuter.symm
     calc
       τ outerReg = τ₀ outerReg := emitClauseIterTailProg_frame lengthReg doneReg
         remainingReg _ hne
@@ -1235,13 +1229,8 @@ lemma emitClauseEndpoint_iter_post_with_polarity
       exact hpos
   have hneg' : τ negPolReg = 1 := by
     obtain ⟨_, _, _, _, _, hremNeg⟩ := hlong.remaining_alias_facts
-    have hne : negPolReg ∉ emitClauseIterTailReserved lengthReg doneReg remainingReg := by
-      intro hmem
-      simp only [emitClauseIterTailReserved, Set.mem_insert_iff, Set.mem_singleton_iff] at hmem
-      rcases hmem with h | h | h
-      · exact hnegLength h
-      · exact hnegDone h
-      · exact hremNeg h.symm
+    have hne : negPolReg ∉ emitClauseIterTailReserved lengthReg doneReg remainingReg :=
+      emitClauseIterTailReserved_not_mem hnegLength hnegDone hremNeg.symm
     calc
       τ negPolReg = τ₀ negPolReg := emitClauseIterTailProg_frame lengthReg doneReg
         remainingReg _ hne
